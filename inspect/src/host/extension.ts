@@ -6,6 +6,7 @@ import type { EditAsk } from '../messages';
 import { urlOf } from './attach-url';
 import { chosenApp, type Tree } from './app-root';
 import { Command } from './commands';
+import { FIRST_RUN_TEXT, FirstRun, LATER, OPEN_APP, firstRun } from './first-run';
 import { devReload } from './dev-reload';
 import { panelHtml } from './panel-html';
 import { routeOfFile } from './page-route';
@@ -168,6 +169,19 @@ const COMMANDS: Record<Command, (context: vscode.ExtensionContext, target?: vsco
   [Command.InstallPlugin]: installPluginFromSource
 };
 
+const hasPackageJson = async () => (await vscode.workspace.findFiles('package.json', null, 1)).length > 0;
+
+async function greet(context: vscode.ExtensionContext) {
+  if ((await firstRun({ store: context.globalState, hasPackageJson })) === FirstRun.Skip) {
+    return;
+  }
+
+  const choice = await vscode.window.showInformationMessage(FIRST_RUN_TEXT, OPEN_APP, LATER);
+  if (choice === OPEN_APP) {
+    await vscode.commands.executeCommand(Command.Open);
+  }
+}
+
 function settingsChanged(e: vscode.ConfigurationChangeEvent) {
   if (e.affectsConfiguration(DEV_PLUGINS_SETTING)) {
     void opened?.session.pluginsChanged();
@@ -192,6 +206,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.window.registerUriHandler({ handleUri: (uri) => void (uri.path === SIGN_IN_PATH && signInFromUri(uri.query)) })
   );
   void killOrphans(context.workspaceState);
+  void greet(context);
   devReload(context, () => opened && render(opened.panel, context));
 
   return {

@@ -39,7 +39,8 @@
   ],
   "main": "./dist/extension.cjs",
   "activationEvents": [
-    "onUri"
+    "onUri",
+    "onStartupFinished"
   ],
   "contributes": {
     "commands": [
@@ -67,6 +68,35 @@
         "command": "feegaInspect.installPlugin",
         "title": "Install plugin…",
         "category": "Feega"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "feega",
+          "title": "Feega",
+          "icon": "images/sidebar.svg"
+        }
+      ]
+    },
+    "views": {
+      "feega": [
+        {
+          "id": "feegaInspect.start",
+          "name": "Start"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "feegaInspect.start",
+        "contents": "Edit your running app visually, changes land in your code.\n[Open this app](command:feegaInspect.open)\n[Quick start](https://docs.feega.app/getting-started/quick-start/)",
+        "when": "workbenchState != empty"
+      },
+      {
+        "view": "feegaInspect.start",
+        "contents": "Open the folder of your app to start editing it visually.\n[Open folder](command:workbench.action.files.openFolder)\n[Quick start](https://docs.feega.app/getting-started/quick-start/)",
+        "when": "workbenchState == empty"
       }
     ],
     "configuration": {
