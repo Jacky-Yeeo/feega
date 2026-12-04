@@ -3,7 +3,7 @@ import { DEFAULT_EASING, UseKind, type AnimationUse, type Keyframes, type Motion
 import { TAILWIND_ANIMATIONS, TAILWIND_KEYFRAMES, animationOf, parseAnimation, tagsOf, transitionOf } from './motion-tailwind';
 
 const MARKUP = new Set(['tsx', 'jsx', 'svelte', 'vue', 'html', 'astro']);
-const TAILWIND_SIGNS = /@import\s+["']tailwindcss|@tailwind\b|@theme\b/;
+export const TAILWIND_SIGNS = /@import\s+["']tailwindcss|@tailwind\b|@theme\b/;
 const THEME_ANIMATION = /^--animate-([\w-]+)$/;
 const extensionOf = (file: string) => file.slice(file.lastIndexOf('.') + 1);
 

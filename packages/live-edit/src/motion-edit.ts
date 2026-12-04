@@ -2,12 +2,14 @@ import type { FileChange, ReadFile } from './files';
 import { offsetOf } from './class-patch';
 import { blocksOf, declsOf, entriesOf, isEasing, isTime, maskComments, offsetHead, offsetsOf, parseTime, stylesOf, walkKeyframes, walkRules, wordsOf, type Block, type Decl } from './motion-css';
 import { UseKind, type AnimationUse, type TailwindUse, type TransitionUse, type Use } from './motion-model';
+import { planAdd, type AddEdit } from './motion-add';
 import { animateClass, easeClass, parseAnimation, speedClass, tagsOf } from './motion-tailwind';
 
 export enum MotionOp {
   Keyframe = 'keyframe',
   MoveStop = 'move-stop',
-  Timing = 'timing'
+  Timing = 'timing',
+  Add = 'add'
 }
 
 export enum TimingField {
@@ -24,6 +26,7 @@ export enum TimingTarget {
 export type MotionEdit =
   | { op: MotionOp.Keyframe; name: string; file: string; offset: number; prop: string; value: string }
   | { op: MotionOp.MoveStop; name: string; file: string; from: number; to: number }
+  | ({ op: MotionOp.Add } & AddEdit)
   | { op: MotionOp.Timing; use: Use; field: TimingField; value: string; target?: TimingTarget };
 
 export type MotionPlanned = { ok: true; changes: FileChange[] } | { ok: false; reason: string };
@@ -282,7 +285,8 @@ async function planTiming(read: ReadFile, edit: Extract<MotionEdit, { op: Motion
 const PLANNERS: { [K in MotionOp]: (read: ReadFile, edit: Extract<MotionEdit, { op: K }>) => Promise<MotionPlanned> } = {
   [MotionOp.Keyframe]: planKeyframe,
   [MotionOp.MoveStop]: planMove,
-  [MotionOp.Timing]: planTiming
+  [MotionOp.Timing]: planTiming,
+  [MotionOp.Add]: planAdd
 };
 
 export const planMotion = (read: ReadFile, edit: MotionEdit): Promise<MotionPlanned> => (PLANNERS[edit.op] as (read: ReadFile, edit: MotionEdit) => Promise<MotionPlanned>)(read, edit);

@@ -3,7 +3,7 @@
   import { SectionView, rowsOf, sectionView } from './animations-section';
   import { curvePath } from './motion-curves';
   import MotionBar from './MotionBar.svelte';
-  import { allTracks, motion, openMotion } from './motion-state.svelte';
+  import { addMotion, allTracks, motion, openMotion } from './motion-state.svelte';
   import { sourceText } from './page-bridge';
   import SectionHead from './SectionHead.svelte';
   import { builtInKey, isOpen } from './section-folds';
@@ -36,6 +36,7 @@
     {#if isOpen(closed, key)}
       {#if view === SectionView.Empty}
         <p class="empty" data-testid="animations-empty">No animations</p>
+        <button type="button" class="action" data-testid="add-animation" onclick={() => addMotion(at)}>Add animation</button>
       {:else}
         <ul class="rows">
           {#each rows as row (row.id)}

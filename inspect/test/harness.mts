@@ -192,6 +192,13 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       await reply(out.ok ? { kind: ToView.Edited, ok: true, written: out.written } : { kind: ToView.Edited, ok: false, reason: out.reason });
       await reply({ kind: ToView.Motion, model: await edits.motionScan() });
     }
+    if (m.kind === ToHost.MotionAdd) {
+      const out = await edits.motionAdd((m as unknown as { at: string }).at);
+      saves.push(out);
+      await history();
+      await reply(out.ok ? { kind: ToView.Edited, ok: true, written: out.written } : { kind: ToView.Edited, ok: false, reason: out.reason });
+      await reply({ kind: ToView.Motion, model: await edits.motionScan() });
+    }
     if (m.kind === ToHost.ReadProps) {
       const ask = (m as unknown as { ask: ReadAsk }).ask;
       const usage = liveAtOf(ask.usage);

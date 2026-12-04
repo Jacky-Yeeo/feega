@@ -1803,6 +1803,8 @@
     setTimeout(() => (bridge.motionRead(), setTimeout(() => bridge.motionSeek(at), MOTION_READ_GAP_MS)), MOTION_SETTLE_MS);
   };
 
+  const motionAfterAdd = () => setTimeout(() => (bridge.motionRead(motion.focus), setTimeout(() => bridge.motionReplay(), MOTION_READ_GAP_MS)), MOTION_SETTLE_MS);
+
   wireLogs({ clear: () => toHost({ kind: ToHost.LogsClear }) });
   wireMotion({
     read: (source) => bridge.motionRead(source),
@@ -1818,7 +1820,8 @@
       bridge.motionCatch(sourceText(picked.source));
       bridge.force(picked.source, ElementState.Hover);
     },
-    edit: (edit) => (toHost({ kind: ToHost.MotionEdit, edit }), motionAfterWrite())
+    edit: (edit) => (toHost({ kind: ToHost.MotionEdit, edit }), motionAfterWrite()),
+    add: (at) => (toHost({ kind: ToHost.MotionAdd, at }), motionAfterAdd())
   });
 
   const COMMENT_KEY = 'c';

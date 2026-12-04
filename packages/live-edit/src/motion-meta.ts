@@ -13,6 +13,7 @@ const USE_LABEL: Record<UseKind, (use: Use) => string> = {
 const META: { [K in MotionOp]: (edit: Extract<MotionEdit, { op: K }>) => MotionMeta } = {
   [MotionOp.Keyframe]: (edit) => ({ at: `@keyframes ${edit.name}`, prop: `${offsetHead(edit.offset)} ${edit.prop}`, value: edit.value }),
   [MotionOp.MoveStop]: (edit) => ({ at: `@keyframes ${edit.name}`, prop: offsetHead(edit.from), value: offsetHead(edit.to) }),
+  [MotionOp.Add]: (edit) => ({ at: `${edit.file}:${edit.line}`, prop: 'animation', value: 'fade-in' }),
   [MotionOp.Timing]: (edit) => ({ at: USE_LABEL[edit.use.kind](edit.use), prop: edit.field, value: edit.value })
 };
 
