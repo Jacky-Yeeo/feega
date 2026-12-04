@@ -2,6 +2,7 @@ import type { Track } from './motion-timeline';
 
 export enum SectionView {
   Hidden = 'hidden',
+  Off = 'off',
   Empty = 'empty',
   List = 'list',
   Editor = 'editor'
@@ -23,8 +24,11 @@ export const focusTracks = (tracks: Track[], focus: string | null): Track[] => (
 type ViewAsk = { enabled: boolean; selected: boolean; timelineOpen: boolean; rows: Row[] };
 
 export function sectionView({ enabled, selected, timelineOpen, rows }: ViewAsk): SectionView {
-  if (!enabled || !selected) {
+  if (!selected) {
     return SectionView.Hidden;
+  }
+  if (!enabled) {
+    return SectionView.Off;
   }
   if (!rows.length) {
     return SectionView.Empty;

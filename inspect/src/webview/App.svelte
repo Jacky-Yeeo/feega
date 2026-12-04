@@ -1821,7 +1821,7 @@
       bridge.force(picked.source, ElementState.Hover);
     },
     edit: (edit) => (toHost({ kind: ToHost.MotionEdit, edit }), motionAfterWrite()),
-    add: (at) => (toHost({ kind: ToHost.MotionAdd, at }), motionAfterAdd())
+    add: (at) => (motionOn || toHost({ kind: ToHost.Setting, key: SettingKey.Motion, value: true }), toHost({ kind: ToHost.MotionAdd, at }), motionAfterAdd())
   });
 
   const COMMENT_KEY = 'c';

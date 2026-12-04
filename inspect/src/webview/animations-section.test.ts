@@ -46,8 +46,12 @@ describe('text helpers', () => {
 describe('sectionView', () => {
   const rows = rowsOf(tracks, 'src/App.jsx:3:5');
 
-  it('is hidden without the experimental setting', () => {
-    expect(sectionView({ enabled: false, selected: true, timelineOpen: false, rows })).toBe(SectionView.Hidden);
+  it('offers only the add action while Motion is off', () => {
+    expect(sectionView({ enabled: false, selected: true, timelineOpen: false, rows })).toBe(SectionView.Off);
+  });
+
+  it('is hidden without a selected element and Motion off', () => {
+    expect(sectionView({ enabled: false, selected: false, timelineOpen: false, rows })).toBe(SectionView.Hidden);
   });
 
   it('is hidden without a selected element', () => {

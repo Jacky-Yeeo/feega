@@ -31,6 +31,13 @@ describe('tracksOf', () => {
     expect(track.rule).toMatchObject({ name: 'pop' });
   });
 
+  it('joins Vite dev module names that end in a line number', () => {
+    const [track] = tracksOf([live({ name: '_pop_1x2y3_41', classes: '_badge_1x2y3_12' })], scanMotion({ 'src/App.module.css': CSS }));
+
+    expect(track.use).toMatchObject({ selector: '.badge' });
+    expect(track.rule).toMatchObject({ name: 'pop' });
+  });
+
   it('joins a live transition by property and class', () => {
     const [track] = tracksOf([live({ kind: 'transition', name: 'background-color', classes: 'btn', duration: 300, delay: 0, easing: 'ease', stops: [] })], model);
 

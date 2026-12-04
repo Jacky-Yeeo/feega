@@ -34,7 +34,9 @@
   <section data-testid="animations">
     <SectionHead title="Animations" open={isOpen(closed, key)} ontoggle={() => ontoggle(key)} />
     {#if isOpen(closed, key)}
-      {#if view === SectionView.Empty}
+      {#if view === SectionView.Off}
+        <button type="button" class="action" data-testid="add-animation" onclick={() => addMotion(at)}>Add animation</button>
+      {:else if view === SectionView.Empty}
         <p class="empty" data-testid="animations-empty">No animations</p>
         <button type="button" class="action" data-testid="add-animation" onclick={() => addMotion(at)}>Add animation</button>
       {:else}

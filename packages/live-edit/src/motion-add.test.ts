@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MotionOp, planMotion } from './motion-edit';
-import { sheetOf } from './motion-add';
+import { keyframed, sheetOf } from './motion-add';
 import { scanMotion } from './motion-scan';
 import { UseKind } from './motion-model';
 
@@ -68,5 +68,34 @@ describe('sheetOf', () => {
 
   it('is null without tailwind', () => {
     expect(sheetOf({ 'a.css': '.x{}' })).toBeNull();
+  });
+});
+
+describe('keyframed', () => {
+  const change = (path: string, after: string) => ({ path, before: '', after });
+  const RULE = '.p { animation: fade-in 300ms ease-out; }\n';
+
+  it('appends the keyframes to a stylesheet that holds the rule', () => {
+    const [out] = keyframed([change('a.css', RULE)]);
+
+    expect(out.after).toBe(`${RULE}\n@keyframes fade-in {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}\n`);
+  });
+
+  it('puts them inside the style block of a component', () => {
+    const [out] = keyframed([change('A.svelte', `<p class="p">x</p>\n\n<style>\n  ${RULE}</style>\n`)]);
+
+    expect(out.after).toMatch(/\.p \{ animation[^}]*\}\n\n@keyframes fade-in \{[^]*\}\n<\/style>/);
+  });
+
+  it('leaves markup-only changes alone', () => {
+    const markup = change('A.tsx', '<p className="p">x</p>');
+
+    expect(keyframed([markup, change('a.module.css', RULE)])[0]).toBe(markup);
+  });
+
+  it('keeps keyframes already declared', () => {
+    const declared = `@keyframes fade-in { from { opacity: 0.5; } to { opacity: 1; } }\n${RULE}`;
+
+    expect(keyframed([change('a.css', declared)])[0].after).toBe(declared);
   });
 });

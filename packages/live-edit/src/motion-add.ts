@@ -1,4 +1,4 @@
-import type { ReadFile } from './files';
+import type { FileChange, ReadFile } from './files';
 import { offsetOf, openTagEnd } from './class-patch';
 import { stylesOf, walkKeyframes, maskComments } from './motion-css';
 import type { MotionPlanned } from './motion-edit';
@@ -7,8 +7,10 @@ import { animateClass, tagsOf } from './motion-tailwind';
 
 export type AddEdit = { file: string; line: number; col: number; sheet: string };
 
+export const DEFAULT_ANIMATION_CSS = 'fade-in 300ms ease-out';
 const DEFAULT_ANIMATION = { name: 'fade-in', timing: { duration: 300, delay: 0, easing: 'ease-out' }, iterations: '1' };
 const DEFAULT_KEYFRAMES = '@keyframes fade-in {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}\n';
+const USES_DEFAULT = /animation:\s*fade-in\b/;
 const CLASS_WORD = /\s(?:class|className)\s*=/;
 const JSX_FILES = /\.(?:tsx|jsx)$/;
 const TAG_NAME = /^<[a-zA-Z][\w.-]*/;
@@ -62,3 +64,19 @@ export async function planAdd(read: ReadFile, edit: AddEdit): Promise<MotionPlan
 
   return { ok: true, changes: [...changes, { path: edit.sheet, before: sheet, after: `${sheet}${sheet.endsWith('\n') ? '' : '\n'}\n${DEFAULT_KEYFRAMES}` }] };
 }
+
+export const declaresKeyframes = (changes: FileChange[]) => changes.some((c) => stylesOf(c.path, c.after).some((s) => declares(s.text, DEFAULT_ANIMATION.name)));
+
+function keyframedIn(change: FileChange): FileChange {
+  const home = stylesOf(change.path, change.after).filter((s) => USES_DEFAULT.test(s.text)).at(-1);
+  if (!home || declares(home.text, DEFAULT_ANIMATION.name)) {
+    return change;
+  }
+
+  const end = home.start + home.text.length;
+  const gap = home.text.endsWith('\n') ? '\n' : '\n\n';
+
+  return { ...change, after: `${change.after.slice(0, end)}${gap}${DEFAULT_KEYFRAMES}${change.after.slice(end)}` };
+}
+
+export const keyframed = (changes: FileChange[]): FileChange[] => changes.map(keyframedIn);

@@ -27,6 +27,12 @@ The film icon turns the Motion timeline on and off. It flips the same setting as
 
 ### Add an animation
 
-With Motion on, select an element that has no animation. The **Animations** section of the Style tab says "No animations" and offers **Add animation**. It gives the element a 300 ms ease-out fade-in, writes it to your source, and opens the timeline on that element. Edit its duration, delay and keyframes like any other animation.
+Select an element and open the **Animations** section of the Style tab. **Add animation** is there with Motion on or off; with Motion off, clicking it turns Motion on. Feega gives the element a 300 ms ease-out fade-in, writes it to your source, and opens the timeline on that element. Edit its duration, delay and keyframes like any other animation.
 
-The animation is a Tailwind class on the element, for example `animate-[fade-in_300ms_ease-out]`, plus an `@keyframes fade-in` rule appended to the stylesheet that imports Tailwind (skipped if it already exists). Undo removes both in one step. Projects without a stylesheet that imports Tailwind are not supported yet, and neither are elements whose class is not plain text.
+Where it is written follows how your project is styled:
+
+- **Tailwind:** a class such as `animate-[fade-in_300ms_ease-out]` on the element, plus `@keyframes fade-in` in the stylesheet that imports Tailwind.
+- **Svelte, Vue, Astro:** a class and rule in the file's `<style>` block, with the keyframes next to it.
+- **React with CSS:** the element's CSS module class, or its imported stylesheet, gets the rule and the keyframes. An existing class on the element is reused.
+
+Undo removes the animation in one step. Elements whose class is not plain text, and plain HTML files with no stylesheet, are refused with a reason.

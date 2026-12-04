@@ -21,7 +21,7 @@ import { StructureOp, structure } from '@feega/live-edit/structure';
 import { editMany, type Planned } from '@feega/live-edit/edit-many';
 import { MotionOp, planMotion, type MotionEdit } from '@feega/live-edit/motion-edit';
 import { motionMeta } from '@feega/live-edit/motion-meta';
-import { sheetOf } from '@feega/live-edit/motion-add';
+import { DEFAULT_ANIMATION_CSS, declaresKeyframes, keyframed, sheetOf } from '@feega/live-edit/motion-add';
 import { scanMotion } from '@feega/live-edit/motion-scan';
 import { planDesign, scanDesign, type DesignEdit, type Item } from '@feega/live-edit/design-system';
 import { structureMany, type Skipped, type Target } from '@feega/live-edit/structure-many';
@@ -133,7 +133,7 @@ const CHANGED_SINCE = 'a file changed after the edit: not restored';
 const FONT_NOT_LOADED = 'no global stylesheet or page head found: the font is named but not loaded';
 const DESIGN_SCOPE = 'design system';
 const MOTION_SCOPE = 'motion';
-const NO_TAILWIND_SHEET = 'adding an animation needs a stylesheet that imports Tailwind';
+const NO_TAILWIND_SHEET = 'no stylesheet that imports Tailwind to hold the animation';
 const FONT_CONFIGS = ['tailwind.config.mjs', 'tailwind.config.cjs'];
 
 export type Snapshot = { steps: { step: Step; change: Change }[]; undone: { step: Step; change: Change }[] };
@@ -320,10 +320,26 @@ export function fileEdits(root: string, choice: () => StylingChoice = () => Styl
       return { ok: false, reason: `${rawAt} is not a file:line:col inside the workspace` };
     }
 
+    return (await stylingOf(root, choice())) === Styling.Tailwind ? tailwindAdded(at) : stylesheetAdded(at);
+  }
+
+  async function tailwindAdded(at: LiveAt): Promise<Written> {
     const files = await projectSources();
     const sheet = sheetOf(Object.fromEntries(files.map((f) => [f.path, f.text])));
 
     return sheet ? motionWritten({ op: MotionOp.Add, ...at, sheet }) : { ok: false, reason: NO_TAILWIND_SHEET };
+  }
+
+  async function stylesheetAdded(at: LiveAt): Promise<Written> {
+    meta = { ...motionMeta({ op: MotionOp.Add, ...at, sheet: '' }), scope: MOTION_SCOPE };
+    const out = await cssWriterOf(at.file).write(reader(root), at, { animation: DEFAULT_ANIMATION_CSS });
+    if (!out.ok) {
+      return out;
+    }
+
+    const changes = keyframed(out.changes);
+
+    return declaresKeyframes(changes) ? writtenAll(changes, '') : { ok: false, reason: `${at.file}: no stylesheet to hold the animation` };
   }
 
   async function fontReplaced(from: string, to: string, google: boolean): Promise<Written> {

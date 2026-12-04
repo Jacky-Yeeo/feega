@@ -77,6 +77,8 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     page.on('pageerror', (e) => console.log('pageerror', e.message));
   }
   const reply = (m: unknown) => page.evaluate((msg) => window.postMessage(msg, '*'), m);
+  const settingValues = new Map<SettingKey, unknown>(SETTINGS.map((r) => [r.key, r.key === SettingKey.Motion && process.env.MOTION_ON ? true : r.fallback]));
+  const settingsShown = () => reply({ kind: ToView.Settings, values: Object.fromEntries(settingValues), facts: { version: '0.1.0', framework: 'sveltekit', styling } });
   let closed = false;
   void watchServer({ started: running, restarts: new RestartWatch(), current: () => !closed, act: (step) => shownFor(step, undefined, '').forEach(reply) });
   const picks = new Map<number, (p: Pick | null) => void>();
@@ -125,7 +127,11 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       await reply({ kind: ToView.App, url: running.url, styling, prefs: null, breakpoints: await breakpointsOf(appRoot), themes: await themesOf(appRoot) });
       await reply({ kind: ToView.Server, state: ServerState.Running });
       await comments.show();
-      await reply({ kind: ToView.Settings, values: Object.fromEntries(SETTINGS.map((r) => [r.key, r.key === SettingKey.Motion && process.env.MOTION_ON ? true : r.fallback])), facts: { version: '0.1.0', framework: 'sveltekit', styling } });
+      await settingsShown();
+    }
+    if (m.kind === ToHost.Setting) {
+      settingValues.set(m.key as SettingKey, m.value);
+      await settingsShown();
     }
     if (m.kind === ToHost.AiList) {
       ai?.list();

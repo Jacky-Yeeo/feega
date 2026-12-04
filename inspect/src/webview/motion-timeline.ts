@@ -29,7 +29,7 @@ const MIN_TOTAL_MS = 1000;
 const MAX_INTERVALS = 6;
 const TICK_STEPS = [100, 250, 500, 1000, 2000, 5000, 10000];
 
-const hashed = (name: string) => new RegExp(`(^|_)${name}__?[A-Za-z0-9-]{4,}$`);
+const hashed = (name: string) => new RegExp(`(^|_)${name}__?[A-Za-z0-9-]{4,}(_\\d+)?$`);
 
 export const nameMatches = (declared: string, live: string) => declared === live || hashed(declared).test(live);
 
