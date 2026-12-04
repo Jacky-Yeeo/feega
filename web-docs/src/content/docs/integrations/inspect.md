@@ -96,7 +96,7 @@ Feega Inspect is a small editor extension, separate from the Feega canvas. No ac
    chevron next to the devices opens every size, with the width × height field at the top.
 9. When text uses a font that is not installed on your machine, not loaded by the page and not
    available from the page's own CSS, Feega shows "*Font* isn't installed or loaded. Text falls
-   back to *fallback*." as a notice over the page and under **Font** in Typography. **Load from
+   back to *fallback*." in the notice stack at the bottom of the left bar and under **Font** in Typography. **Load from
    Google Fonts** appears when the family is on Google Fonts: it adds the `@import` to your global
    stylesheet, or a `<link>` to `index.html`, `app.html` or the root layout. **Replace everywhere**
    opens a searchable list of your installed fonts and Google Fonts; the choice rewrites that
