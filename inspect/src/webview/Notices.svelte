@@ -2,11 +2,13 @@
   import { fade } from 'svelte/transition';
   import CloseButton from './CloseButton.svelte';
   import type { WhatsNew } from '../host/whats-new';
+  import type { FontChoice, MissingFont as Missing } from '../messages';
+  import MissingFont from './MissingFont.svelte';
   import { NoticeKind, closeNotice, openNotices, peekOf, peekTotalPx, testIdOf } from './notice-stack';
 
-  type Props = { whatsNew: WhatsNew | null; update: string | null; updateHow: string | null; askEmail: boolean; onlink: (url: string) => void; onemail: (email: string | null) => void };
+  type Props = { font: Missing | null; fontProject: string[]; onreplace: (from: string, to: FontChoice) => void; onload: (family: string) => void; ondismissfont: (family: string) => void; whatsNew: WhatsNew | null; update: string | null; updateHow: string | null; askEmail: boolean; onlink: (url: string) => void; onemail: (email: string | null) => void };
 
-  let { whatsNew, update, updateHow, askEmail, onlink, onemail }: Props = $props();
+  let { font, fontProject, onreplace, onload, ondismissfont, whatsNew, update, updateHow, askEmail, onlink, onemail }: Props = $props();
 
   const LEAVE_MS = 160;
   const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -16,7 +18,7 @@
   let thanked = $state(false);
   let frontHeight = $state(0);
 
-  const kinds = $derived(openNotices({ whatsNew, update, askEmail, closed }));
+  const kinds = $derived(openNotices({ font, whatsNew, update, askEmail, closed }));
   const stackHeight = $derived(frontHeight + peekTotalPx(kinds.length));
   const leave = () => ({ duration: matchMedia(REDUCED_MOTION).matches ? 0 : LEAVE_MS });
   const close = (kind: NoticeKind) => (closed = closeNotice(closed, kind));
@@ -45,7 +47,9 @@
         out:fade={leave()}
         bind:clientHeight={() => 0, (h) => depth === 0 && (frontHeight = h)}
       >
-        {#if kind === NoticeKind.Update}
+        {#if kind === NoticeKind.Font && font}
+          <div class="head"><MissingFont missing={font} project={fontProject} {onreplace} {onload} /><CloseButton onclose={() => ondismissfont(font.family)} /></div>
+        {:else if kind === NoticeKind.Update}
           <div class="head"><b>Feega {update} is out</b><CloseButton onclose={() => close(kind)} /></div>
           {#if updateHow}<span class="muted">{updateHow}</span>{/if}
         {:else if kind === NoticeKind.WhatsNew && whatsNew}

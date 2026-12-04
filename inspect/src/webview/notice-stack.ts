@@ -1,14 +1,17 @@
+import type { MissingFont } from '../messages';
 import type { WhatsNew } from '../host/whats-new';
 
 export enum NoticeKind {
+  Font = 'font',
   Update = 'update',
   WhatsNew = 'whats-new',
   Email = 'email'
 }
 
-export type NoticeState = { whatsNew: WhatsNew | null; update: string | null; askEmail: boolean; closed: ReadonlySet<NoticeKind> };
+export type NoticeState = { font: MissingFont | null; whatsNew: WhatsNew | null; update: string | null; askEmail: boolean; closed: ReadonlySet<NoticeKind> };
 
 const NOTICES: { kind: NoticeKind; testId: string; has: (state: NoticeState) => boolean }[] = [
+  { kind: NoticeKind.Font, testId: 'font-notice', has: (state) => !!state.font },
   { kind: NoticeKind.Update, testId: 'update-notice', has: (state) => !!state.update },
   { kind: NoticeKind.WhatsNew, testId: 'whats-new', has: (state) => !!state.whatsNew },
   { kind: NoticeKind.Email, testId: 'email-ask', has: (state) => state.askEmail }
