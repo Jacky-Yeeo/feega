@@ -69,25 +69,37 @@
     gap: 8px;
     min-height: 190px;
     padding: 24px;
-    border: 1px solid rgb(255 255 255 / 0.12);
+    border: 1px solid rgb(255 81 0 / 0.35);
     border-radius: var(--sx-radius-xl);
-    background: var(--sx-tint-blue);
+    background: var(--sx-tint-accent);
     color: var(--sx-ink);
     text-decoration: none;
   }
 
-  .start:first-child {
-    background: var(--sx-tint-accent);
+  .start:hover {
+    background: rgb(255 81 0 / 0.14);
+    border-color: var(--sx-accent);
   }
 
-  .start:hover {
-    border-color: var(--sx-ink-2);
+  .start:first-child {
+    background: var(--sx-tint-blue);
+    border-color: rgb(0 77 255 / 0.35);
+  }
+
+  .start:first-child:hover {
+    background: rgb(0 77 255 / 0.18);
+    border-color: var(--sx-blue);
   }
 
   .logos {
     display: flex;
     gap: 10px;
+    color: #6f94ff;
     margin-bottom: auto;
+  }
+
+  .start:last-child .logos {
+    color: var(--sx-accent);
   }
 
   .logos svg {
