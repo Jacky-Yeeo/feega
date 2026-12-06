@@ -67,7 +67,7 @@ The conversation lives in Claude.ai; the panel mirrors actions, not words. The a
 
 1. Phone: open the project in Cloud (or ask Claude "open my project"), tap the link/QR in the panel, Claude opens prefilled (`https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Feega&connectorUrl=https%3A%2F%2Foh.feega.app%2Fmcp`, [format](https://claude.com/docs/connectors/building/directory-vs-custom); the user must confirm and sign in), then talks to Claude. Steps stream into any open Cloud tab.
 2. Desktop, Claude.ai: same button, same link.
-3. Desktop, local agent: "Connect your local agent" runs the existing setup (`npx/src/mcp/editors.ts`) for the stdio MCP; the same sandbox tools and the same step stream, because they write the same audit rows.
+3. Desktop, local agent: "Connect your local agent" runs the existing setup (`npx/src/mcp/editors.ts`) for the stdio MCP; the same tools, the same host operations and the same step stream.
 
 ## 4. Tools
 
