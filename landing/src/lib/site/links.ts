@@ -75,6 +75,8 @@ export const LISTING_URLS = [
   'https://github.com/andreabuttarelli/amp-feega'
 ];
 
+export const TETA_LINKS = ['https://www.linkedin.com/company/ondateta', 'https://www.instagram.com/teta.so', 'https://www.tiktok.com/@teta.so', 'https://github.com/ondateta'];
+
 export const PERSONAL_LINKS = ['https://x.com/andreabttrll', 'https://www.instagram.com/andrea_buttarelli'];
 
 export const SOCIAL_LINKS = [

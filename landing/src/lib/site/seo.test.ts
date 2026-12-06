@@ -182,6 +182,16 @@ describe('canonical host', () => {
 });
 
 describe('organization markup', () => {
+  it('ties the founder to Teta, a separate company with its own profiles', () => {
+    const blocks = [...HOME_JSON_LD.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]));
+    const person = blocks.find((b) => b['@type'] === 'Person');
+    const org = blocks.find((b) => b['@type'] === 'Organization' && b.name === 'Feega');
+    const teta = person.founderOf ?? blocks.find((b) => b.name === 'Teta');
+    expect(teta).toMatchObject({ '@type': 'Organization', name: 'Teta', url: 'https://teta.so' });
+    expect(teta.sameAs).toContain('https://www.linkedin.com/company/ondateta');
+    expect(org.sameAs).not.toContain('https://teta.so');
+  });
+
   it('links the organization to its profiles', () => {
     expect(HOME_JSON_LD).toContain('"sameAs":["https://github.com/andreabuttarelli/feega"');
   });
