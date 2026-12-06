@@ -34,6 +34,7 @@ function setup(env: Record<string, string | undefined> = READY_ENV) {
     env,
     nowMs: () => clock.nowMs,
     host: { spec: 'feega@0.5.9' },
+    projectEnv: async () => ({}),
     region: 'fra1',
     shares: {
       fresh: async () => fresh,

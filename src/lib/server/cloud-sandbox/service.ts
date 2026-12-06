@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { hide } from '../cloud-env/redact';
 import type { AppStatus } from './bootstrap';
 import { HOST_TARBALL, STAGE_FILE, Stage, appOf, appProbe, bootstrapScript, failureOf, hostEnv, hostScript, hostUpgradeScript, parseFailure, stageOf, storeFailure, wakeProbe } from './bootstrap';
 import { Denial, gateOf, type Account, type Allowance } from './abuse';
@@ -27,6 +28,7 @@ export type Deps = {
   store: SandboxStore;
   shares: SharePort;
   env: Env;
+  projectEnv: (projectId: string) => Promise<Record<string, string>>;
   nowMs: () => number;
   host: { spec: string; bytes?: Uint8Array };
   region: string;
@@ -115,7 +117,7 @@ async function envOf(deps: Deps, share: SharedSession, input: OpenInput): Promis
   const expMs = Math.min(share.expiresAtMs, deps.nowMs() + MAX_SESSION_MS);
   const hostToken = await deps.shares.hostToken({ sid: share.sid, orgId: input.orgId, hostId: input.userId, expMs });
 
-  return hostEnv({ sid: share.sid, hostToken, url: share.url, expiresAt: new Date(expMs).toISOString() });
+  return { ...(await deps.projectEnv(input.project.id)), ...hostEnv({ sid: share.sid, hostToken, url: share.url, expiresAt: new Date(expMs).toISOString() }) };
 }
 
 async function startHost(deps: Deps, name: string, share: SharedSession, input: OpenInput): Promise<void> {
@@ -311,13 +313,21 @@ async function readApp(deps: Deps, row: SandboxRow): Promise<AppStatus | null> {
   try {
     const { stdout } = await deps.provider.run(row.providerName, { cmd: 'bash', args: ['-c', appProbe()] });
 
-    return appOf(stdout);
+    return await shown(deps, row.projectId, appOf(stdout));
   } catch (error) {
     if (error instanceof NotRunning) {
       return null;
     }
     throw error;
   }
+}
+
+async function shown(deps: Deps, projectId: string, app: AppStatus | null): Promise<AppStatus | null> {
+  if (!app?.reason) {
+    return app;
+  }
+
+  return { ...app, reason: hide(app.reason, Object.values(await deps.projectEnv(projectId))) };
 }
 
 const overdue = (deps: Deps, row: SandboxRow): boolean => deps.nowMs() - (row.startedAtMs ?? row.createdAtMs) > STUCK_MS;
@@ -327,7 +337,8 @@ async function advance(deps: Deps, row: SandboxRow): Promise<SandboxRow> {
   const stage = output === null ? null : stageOf(output);
   const failure = output === null ? null : failureOf(output);
   if (stage === Stage.Failed && failure) {
-    await fail(deps, row, storeFailure(failure));
+    const reason = failure.reason ? hide(failure.reason, Object.values(await deps.projectEnv(row.projectId))) : failure.reason;
+    await fail(deps, row, storeFailure({ ...failure, reason }));
 
     return (await deps.store.byProject(row.projectId)) ?? row;
   }

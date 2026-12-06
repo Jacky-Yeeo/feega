@@ -5,7 +5,7 @@
   import { sharePathOf } from '$lib/cloud/links';
   import { PresenceKind, type ProjectCard } from '$lib/projects/card';
   import { CardAction, actionsOf } from '$lib/projects/card-actions';
-  import { desktopLinkOf, projectPathOf } from '$lib/projects/paths';
+  import { desktopLinkOf, envPathOf, projectPathOf } from '$lib/projects/paths';
   import { presenceText } from '$lib/projects/presence-text';
   import { agoAt } from '../../../../packages/desktop-ui/src/ago';
   import { frameworkIconPath } from '../../../../packages/desktop-ui/src/framework-logo';
@@ -65,6 +65,8 @@
             {#each actions.overflow as action (action)}
               {#if action === CardAction.OpenDesktop}
                 <DropdownMenu.Item><a class="entry" href={desktopHref}>{$_('app.projects.openDesktop')}</a></DropdownMenu.Item>
+              {:else if action === CardAction.EnvVars}
+                <DropdownMenu.Item><a class="entry" href={envPathOf(project.id)}>{$_('app.projects.envVars')}</a></DropdownMenu.Item>
               {:else}
                 <DropdownMenu.Item onSelect={copyLive}><span class="entry">{copied ? $_('app.links.copied') : $_('app.projects.copyLive')}</span></DropdownMenu.Item>
               {/if}

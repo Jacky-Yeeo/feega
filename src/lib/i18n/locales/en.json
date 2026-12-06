@@ -112,6 +112,7 @@
       "openBrowser": "Open in browser",
       "pushToOpen": "Push to GitHub to open in browser",
       "openDesktop": "Open on desktop",
+      "envVars": "Environment variables",
       "copyLive": "Copy Live link"
     },
     "connect": {
@@ -256,6 +257,38 @@
       "signOut": "Sign out",
       "billing": "Billing",
       "team": "Team"
+    },
+    "env": {
+      "title": "Environment variables",
+      "lead": "Set once per project. Encrypted, and only the project's sandbox dev server receives them. Visitors never see them.",
+      "viewOnly": "Only people who can edit this project can see its environment variables.",
+      "empty": "No variables yet. Add one below or paste a .env block.",
+      "name": "Name",
+      "value": "Value",
+      "add": "Add",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "delete": "Delete",
+      "show": "Show",
+      "hide": "Hide",
+      "importTitle": "Paste a .env block",
+      "import": "Import",
+      "restartToApply": "The sandbox is running. Restart it to apply the changes.",
+      "restart": "Restart sandbox",
+      "nextStart": "Changes apply the next time the sandbox starts.",
+      "errors": {
+        "generic": "Could not save. Try again.",
+        "bad_name": "{key} is not a valid name. Use capital letters, digits and underscores, not starting with a digit.",
+        "reserved": "{key} is reserved by Feega.",
+        "too_long": "The value of {key} is too long.",
+        "bad_value": "The value of {key} has a character that is not allowed.",
+        "duplicate": "{key} appears twice.",
+        "too_many": "Too many variables for one project.",
+        "shape": "Could not read the variables.",
+        "view_only": "You can view this project but not change it.",
+        "env_not_configured": "Environment variables are not available yet."
+      }
     },
     "links": {
       "title": "Links",

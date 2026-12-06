@@ -4,6 +4,7 @@ export const PROJECT_PATH = '/app/p';
 export const NEW_PROJECT = 'new';
 export const NEW_PROJECT_PATH = `${PROJECT_PATH}/${NEW_PROJECT}`;
 export const SANDBOX_PATH = '/app/sandbox';
+export const ENV_PATH = '/app/env';
 export const LINKS_PATH = '/app/links';
 export const LEGACY_OPEN_PATH = '/app/cloud/open';
 
@@ -11,6 +12,7 @@ const DESKTOP_LINK = 'feega://open';
 const SLUG_SEPARATOR = '--';
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 const SANDBOX_PAGE = /^\/app\/sandbox\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const ENV_PAGE = /^\/app\/env\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PROJECT_PAGE = /^\/app\/p\/[^/]+\/?$/;
 const KEPT_PARAMS = ['ref', 'room', 'path'];
 
@@ -43,6 +45,10 @@ export function desktopLinkOf(repo: string | null, branch: string | null): strin
 }
 
 export const sandboxPathOf = (projectId: string): string => `${SANDBOX_PATH}/${projectId}`;
+
+export const envPathOf = (projectId: string): string => `${ENV_PATH}/${projectId}`;
+
+export const isEnvPath = (pathname: string): boolean => ENV_PAGE.test(pathname);
 
 export const isSandboxPath = (pathname: string): boolean => SANDBOX_PAGE.test(pathname);
 
