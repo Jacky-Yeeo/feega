@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.andreabuttarelli/feega",
+  "title": "Feega",
+  "description": "Design your running web app and let agents read and edit its source. Feega projects over MCP.",
+  "repository": {
+    "url": "https://github.com/andreabuttarelli/feega",
+    "source": "github"
+  },
+  "websiteUrl": "https://www.feega.app",
+  "version": "0.6.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "feega",
+      "version": "0.6.2",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://oh.feega.app/mcp"
+    }
+  ]
+}

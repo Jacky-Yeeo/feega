@@ -77,6 +77,51 @@ More in the [docs](https://docs.feega.app/more/ai-agents/).
 <img src="docs/readme/logos/agent-chatgpt.svg" height="22" alt="ChatGPT"> ChatGPT &nbsp; <img src="docs/readme/logos/agent-claude.svg" height="22" alt="Claude"> Claude &nbsp; <img src="docs/readme/logos/agent-gemini.svg" height="22" alt="Gemini"> Gemini &nbsp; <img src="docs/readme/logos/agent-opencode.svg" height="22" alt="OpenCode"> OpenCode
 </p>
 
+## MCP server
+
+Let your agent list your Feega projects, read and edit their code on GitHub, and see the element you selected in an open session. Remote server, sign in with OAuth the first time:
+
+```
+https://oh.feega.app/mcp
+```
+
+Or run it locally over stdio: `npx -y feega mcp`.
+
+| Client | Install |
+|---|---|
+| Claude | `claude mcp add --transport http feega https://oh.feega.app/mcp`. In claude.ai or Claude Desktop: Settings, Connectors, Add custom connector, paste the URL |
+| Cursor | [Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=feega&config=eyJ1cmwiOiJodHRwczovL29oLmZlZWdhLmFwcC9tY3AifQ%3D%3D) |
+| VS Code | [Install in VS Code](vscode:mcp/install?%7B%22name%22%3A%22feega%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Foh.feega.app%2Fmcp%22%7D) or `code --add-mcp '{"name":"feega","type":"http","url":"https://oh.feega.app/mcp"}'` |
+| Windsurf | Add to `~/.codeium/windsurf/mcp_config.json` |
+| Codex | `codex mcp add feega --url https://oh.feega.app/mcp`, then `codex mcp login feega` |
+| Goose | [Add to Goose](goose://extension?url=https%3A%2F%2Foh.feega.app%2Fmcp&type=streamable_http&id=feega&name=Feega&description=Design%20your%20running%20app%20and%20edit%20its%20source&timeout=300) or, locally, [run over stdio](goose://extension?cmd=npx&arg=-y&arg=feega&arg=mcp&id=feega&name=Feega&description=Design%20your%20running%20app%20and%20edit%20its%20source&timeout=300) |
+| Warp | Settings, Agents, MCP servers, Add, paste the snippet below |
+| Zed | Add to `settings.json` under `context_servers` |
+
+Windsurf, `~/.codeium/windsurf/mcp_config.json`:
+
+```json
+{ "mcpServers": { "feega": { "serverUrl": "https://oh.feega.app/mcp" } } }
+```
+
+Warp:
+
+```json
+{ "Feega": { "url": "https://oh.feega.app/mcp" } }
+```
+
+Zed, `settings.json`:
+
+```json
+{ "context_servers": { "feega": { "url": "https://oh.feega.app/mcp" } } }
+```
+
+Any other client that reads `mcpServers`:
+
+```json
+{ "mcpServers": { "feega": { "command": "npx", "args": ["-y", "feega", "mcp"] } } }
+```
+
 ## Develop
 
 The editor lives in `inspect/` (VS Code extension) and `npx/` (standalone), sharing one host core, on the [`feat/feega-inspect`](https://github.com/andreabuttarelli/feega/tree/feat/feega-inspect) branch until it lands on `main`.

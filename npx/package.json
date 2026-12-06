@@ -28,6 +28,7 @@
     "directory": "npx"
   },
   "homepage": "https://feega.app",
+  "mcpName": "io.github.andreabuttarelli/feega",
   "bugs": "https://github.com/andreabuttarelli/feega/issues",
   "scripts": {
     "build": "node build.mjs"
