@@ -12,7 +12,7 @@ const DESKTOP_LINK = 'feega://open';
 const SLUG_SEPARATOR = '--';
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 const SANDBOX_PAGE = /^\/app\/sandbox\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ENV_PAGE = /^\/app\/env\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const ENV_PAGE = /^\/app\/env\/[^/]+$/;
 const PROJECT_PAGE = /^\/app\/p\/[^/]+\/?$/;
 const KEPT_PARAMS = ['ref', 'room', 'path'];
 

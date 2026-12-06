@@ -210,6 +210,7 @@ export enum CloudAction {
   DisconnectGithub = 'disconnect-github',
   ViewPullRequest = 'view-pull-request',
   RebootVm = 'reboot-vm',
+  EnvVars = 'env-vars',
   Projects = 'projects'
 }
 

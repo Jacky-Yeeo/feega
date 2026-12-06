@@ -12,7 +12,6 @@ vi.mock('$lib/server/cli-auth', () => ({
 
 import { fakeDb } from '$lib/server/cloud/testing/fake-db';
 import { deleteHandler, listHandler, putHandler } from './handlers';
-import { MASK } from './store';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
 const OTHER_ORG = '22222222-2222-4222-8222-222222222222';
@@ -120,48 +119,45 @@ describe('env vars: what is stored and shown', () => {
     expect(table()[0]).toMatchObject({ org_id: ORG, project_id: PROJECT, key: 'DATABASE_URL', created_by: 'ada' });
   });
 
-  it('lists names with a mask and never the value', async () => {
+  it('lists names and update times only', async () => {
     const { env } = world('member');
     await putHandler(put([{ key: 'RESEND_API_KEY', value: 're_abcdef123456' }]), PROJECT, env);
 
-    const response = await listHandler(get(), PROJECT, env);
-    const text = await response.text();
+    const text = await (await listHandler(get(), PROJECT, env)).text();
 
     expect(text).not.toContain('re_abcdef');
-    expect(JSON.parse(text).vars).toEqual([{ key: 'RESEND_API_KEY', masked: MASK, updatedAt: expect.any(String) }]);
+    expect(JSON.parse(text)).toEqual({ vars: [{ key: 'RESEND_API_KEY', updatedAt: expect.any(String) }] });
   });
 
-  it('masks the same way whatever the value length', async () => {
+  it.each(['owner', 'admin', 'member'])('never returns a plaintext value to a %s, whatever the request', async (role) => {
+    const { env } = world(role);
+    const secret = 'plain-secret-9876';
+
+    const written = await putHandler(put([{ key: 'A', value: secret }]), PROJECT, env);
+    const listed = await listHandler(get(), PROJECT, env);
+    const asked = await listHandler(get('?reveal=A'), PROJECT, env);
+    const deleted = await deleteHandler(del('B'), PROJECT, env);
+
+    for (const response of [written, listed, asked, deleted]) {
+      expect(await response.text()).not.toContain(secret);
+    }
+  });
+
+  it('ignores a reveal parameter', async () => {
     const { env } = world('member');
-    await putHandler(put([{ key: 'A', value: 'x' }, { key: 'B', value: 'y'.repeat(500) }]), PROJECT, env);
+    await putHandler(put([{ key: 'A', value: 'one' }]), PROJECT, env);
 
-    const { vars } = await (await listHandler(get(), PROJECT, env)).json();
-
-    expect(vars.map((one: { masked: string }) => one.masked)).toEqual([MASK, MASK]);
+    expect(await (await listHandler(get('?reveal=A'), PROJECT, env)).json()).toEqual({ vars: [{ key: 'A', updatedAt: expect.any(String) }] });
   });
 
-  it('reveals one value on request', async () => {
-    const { env } = world('member');
-    await putHandler(put([{ key: 'A', value: 'one' }, { key: 'B', value: 'two' }]), PROJECT, env);
-
-    const body = await (await listHandler(get('?reveal=B'), PROJECT, env)).json();
-
-    expect(body).toEqual({ key: 'B', value: 'two' });
-  });
-
-  it('does not reveal a name that is not set', async () => {
-    const { env } = world('member');
-
-    expect((await listHandler(get('?reveal=NOPE'), PROJECT, env)).status).toBe(404);
-  });
-
-  it('updates a name in place', async () => {
+  it('replaces a value in place', async () => {
     const { env, table } = world('member');
     await putHandler(put([{ key: 'A', value: 'old' }]), PROJECT, env);
+    const before = table()[0].value_ciphertext;
     await putHandler(put([{ key: 'A', value: 'new' }]), PROJECT, env);
 
     expect(table()).toHaveLength(1);
-    expect(await (await listHandler(get('?reveal=A'), PROJECT, env)).json()).toEqual({ key: 'A', value: 'new' });
+    expect(table()[0].value_ciphertext).not.toBe(before);
   });
 
   it('deletes a name', async () => {

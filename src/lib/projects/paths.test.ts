@@ -87,7 +87,8 @@ describe('env vars page path', () => {
     expect(isEditorPath(envPathOf(ID))).toBe(false);
   });
 
-  it('refuses anything that is not a project id', () => {
-    expect(isEnvPath('/app/env/ada--site')).toBe(false);
+  it('also takes a repo slug, which the page turns into the project id', () => {
+    expect(isEnvPath('/app/env/ada--site')).toBe(true);
+    expect(isEnvPath('/app/env/ada--site/x')).toBe(false);
   });
 });

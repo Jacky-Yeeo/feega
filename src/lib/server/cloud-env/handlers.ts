@@ -6,13 +6,12 @@ import { openOrg } from '$lib/server/cli-auth';
 import { bodyOf, Http, orgRoleOf, reject } from '$lib/server/cloud/access';
 import { isProjectId } from '$lib/server/projects/validate';
 import { keyOf } from './seal';
-import { listEnv, putEnv, removeEnv, revealEnv } from './store';
+import { listEnv, putEnv, removeEnv } from './store';
 
 type Env = Record<string, string | undefined>;
 
 type Opened = { db: SupabaseClient; orgId: string; userId: string; sealKey: string };
 
-const REVEAL = 'reveal';
 const KEY = 'key';
 const FULL = 'too_many';
 const NO_KEY = 'env_not_configured';
@@ -53,14 +52,7 @@ export async function listHandler(request: Request, projectId: string, env: Env)
     return found;
   }
 
-  const name = new URL(request.url).searchParams.get(REVEAL);
-  if (!name) {
-    return json({ vars: await listEnv(found.db, projectId) }, { status: Http.Ok });
-  }
-
-  const value = await revealEnv(found.db, found.sealKey, projectId, name);
-
-  return value === null ? reject('var_not_found', Http.NotFound) : json({ key: name, value }, { status: Http.Ok });
+  return json({ vars: await listEnv(found.db, projectId) }, { status: Http.Ok });
 }
 
 export async function putHandler(request: Request, projectId: string, env: Env): Promise<Response> {

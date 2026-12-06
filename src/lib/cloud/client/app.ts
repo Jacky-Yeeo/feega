@@ -9,7 +9,7 @@ import { CLOUD_API, COMMIT_HEADER } from './api-paths';
 import { editorBundle, forgetEditorBundle } from './editor-bundle';
 import { ACCESS_EVENT, PHASE_EVENT, refusalOf } from './boot-view';
 import { deepLinkOf } from './deeplink';
-import { projectPathOf } from '$lib/projects/paths';
+import { envPathOf, projectPathOf, slugOfRepo } from '$lib/projects/paths';
 import { draftOfInput, type Draft } from '$lib/projects/draft';
 import { GITHUB_CONNECT_PATH } from '$lib/github-account/status';
 import { Waited, untilSignedIn } from './connect-wait';
@@ -794,6 +794,7 @@ const cloudHandlers: CloudHandlers = {
   [CloudAction.ConnectGithub]: () => window.location.assign(linkBack(opened.repo, opened.ref)),
   [CloudAction.DisconnectGithub]: () => signOut().catch(failed('sign out')),
   [CloudAction.RebootVm]: () => leave(Leaving.Reboot),
+  [CloudAction.EnvVars]: () => window.open(envPathOf(slugOfRepo(opened.repo)), '_blank', 'noopener'),
   [CloudAction.Projects]: () => leave(Leaving.Projects)
 };
 

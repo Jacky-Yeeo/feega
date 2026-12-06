@@ -7,7 +7,7 @@ const PROJECT = '33333333-3333-4333-8333-333333333333';
 
 const run = (options: { role?: string | null; user?: { id: string } | null; project?: string }) => {
   const db = fakeDb({
-    team_projects: [{ id: PROJECT, org_id: ORG, name: 'shop' }],
+    team_projects: [{ id: PROJECT, org_id: ORG, name: 'shop', repo: 'ada/shop' }],
     orgs_members: options.role ? [{ org_id: ORG, user_id: 'ada', role: options.role }] : []
   });
   const user = options.user === undefined ? { id: 'ada' } : options.user;
@@ -38,5 +38,13 @@ describe('/app/env/[project] load', () => {
 
   it('does not know a project the caller has no role in', async () => {
     await expect(run({ role: null })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('finds the project by its repo slug and goes to its page, for the Cloud editor menu', async () => {
+    await expect(run({ role: 'member', project: 'ada--shop' })).rejects.toMatchObject({ status: 303, location: `/app/env/${PROJECT}` });
+  });
+
+  it('does not resolve a repo slug nobody on the team has', async () => {
+    await expect(run({ role: 'member', project: 'ada--other' })).rejects.toMatchObject({ status: 404 });
   });
 });

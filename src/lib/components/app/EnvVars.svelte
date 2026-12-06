@@ -5,8 +5,10 @@
   import { parseDotenv, type Var } from '$lib/cloud-env/vars';
   import { sandboxPathOf } from '$lib/projects/paths';
 
-  type Listed = { key: string; masked: string; updatedAt: string };
-  type Reply = { vars?: Listed[]; value?: string; error?: string; key?: string };
+  type Listed = { key: string; updatedAt: string };
+  type Reply = { vars?: Listed[]; error?: string; key?: string };
+
+  const MASK = '••••••••';
 
   const HTTP_OK = 200;
   const RUNNING = 'running';
@@ -22,7 +24,6 @@
   let newValue = $state('');
   let editing = $state<string | null>(null);
   let editValue = $state('');
-  let revealed = $state<Record<string, string>>({});
   let pasted = $state('');
   let importing = $state(false);
   let changed = $state(false);
@@ -77,7 +78,6 @@
     if (await save([{ key, value: editValue }])) {
       editing = null;
       editValue = '';
-      delete revealed[key];
     }
   }
 
@@ -85,21 +85,8 @@
     await send('DELETE', `${path}?key=${encodeURIComponent(key)}`);
   }
 
-  async function reveal(key: string) {
-    if (key in revealed) {
-      delete revealed[key];
-      return;
-    }
-
-    const { status, body } = await apiCall<Reply>(`${path}?reveal=${encodeURIComponent(key)}`);
-    if (status === HTTP_OK && body.value !== undefined) {
-      revealed[key] = body.value;
-    }
-  }
-
-  async function edit(key: string) {
-    const { status, body } = await apiCall<Reply>(`${path}?reveal=${encodeURIComponent(key)}`);
-    editValue = status === HTTP_OK ? (body.value ?? '') : '';
+  function edit(key: string) {
+    editValue = '';
     editing = key;
   }
 
@@ -161,16 +148,15 @@
           <li data-testid="env-row">
             <code class="key">{one.key}</code>
             {#if editing === one.key}
-              <input class="field" type="text" autocomplete="off" spellcheck="false" bind:value={editValue} aria-label={one.key} />
+              <input class="field" type="password" autocomplete="off" spellcheck="false" placeholder={$_('app.env.newValue')} bind:value={editValue} aria-label={one.key} />
               <span class="row-actions">
                 <button type="button" class="fd-pill compact primary" onclick={() => update(one.key)}>{$_('app.env.save')}</button>
                 <button type="button" class="fd-pill compact" onclick={() => (editing = null)}>{$_('app.env.cancel')}</button>
               </span>
             {:else}
-              <code class="value" data-testid="env-value">{one.key in revealed ? revealed[one.key] : one.masked}</code>
+              <code class="value" data-testid="env-value">{MASK}</code>
               <span class="row-actions">
-                <button type="button" class="fd-pill compact" onclick={() => reveal(one.key)}>{one.key in revealed ? $_('app.env.hide') : $_('app.env.show')}</button>
-                <button type="button" class="fd-pill compact" onclick={() => edit(one.key)}>{$_('app.env.edit')}</button>
+                <button type="button" class="fd-pill compact" onclick={() => edit(one.key)}>{$_('app.env.replace')}</button>
                 <button type="button" class="fd-pill compact" onclick={() => remove(one.key)} data-testid="env-delete">{$_('app.env.delete')}</button>
               </span>
             {/if}

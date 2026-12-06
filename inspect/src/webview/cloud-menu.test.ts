@@ -53,6 +53,20 @@ describe('cloudRowsOf', () => {
   });
 });
 
+describe('environment variables row', () => {
+  it('is offered once the project is ready, to anyone in the menu', () => {
+    expect(actions(state())).toContain(CloudAction.EnvVars);
+    expect(actions(state({ signIn: CloudSignIn.SignedIn }))).toContain(CloudAction.EnvVars);
+    expect(actions(state({ ready: false }))).not.toContain(CloudAction.EnvVars);
+  });
+
+  it('sits before the way back to the projects', () => {
+    const rows = actions(state());
+
+    expect(rows.indexOf(CloudAction.EnvVars)).toBeLessThan(rows.indexOf(CloudAction.Projects));
+  });
+});
+
 describe('refusalHintOf', () => {
   it('stays silent when the connect row already says it', () => {
     expect(refusalHintOf(state({ refused: 'private session' }))).toBeUndefined();

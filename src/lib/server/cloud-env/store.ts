@@ -2,12 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { MAX_VARS, type Var } from '$lib/cloud-env/vars';
 import { openValue, sealValue } from './seal';
 
-export const MASK = '••••••••';
-
 const TABLE = 'cloud_project_env';
 const CONFLICT = 'project_id,key';
 
-export type Listed = { key: string; masked: string; updatedAt: string };
+export type Listed = { key: string; updatedAt: string };
 
 type Row = { key: string; value_ciphertext: string; updated_at: string };
 
@@ -19,18 +17,7 @@ export async function listEnv(db: SupabaseClient, projectId: string): Promise<Li
     throw new Error('env: list failed');
   }
 
-  return ((data ?? []) as Pick<Row, 'key' | 'updated_at'>[]).map((row) => ({ key: row.key, masked: MASK, updatedAt: row.updated_at }));
-}
-
-export async function revealEnv(db: SupabaseClient, sealKey: string, projectId: string, name: string): Promise<string | null> {
-  const { data, error } = await db.from(TABLE).select('key, value_ciphertext').eq('project_id', projectId).eq('key', name).maybeSingle();
-  if (error) {
-    throw new Error('env: read failed');
-  }
-
-  const row = data as Pick<Row, 'key' | 'value_ciphertext'> | null;
-
-  return row ? openValue(sealKey, { projectId, name }, row.value_ciphertext) : null;
+  return ((data ?? []) as Pick<Row, 'key' | 'updated_at'>[]).map((row) => ({ key: row.key, updatedAt: row.updated_at }));
 }
 
 export async function putEnv(db: SupabaseClient, sealKey: string, scope: { orgId: string; projectId: string; userId: string }, vars: Var[], nowIso: string): Promise<Written> {
