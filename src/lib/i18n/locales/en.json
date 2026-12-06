@@ -259,7 +259,7 @@
     "env": {
       "title": "Environment variables",
       "lead": "Set once per project. Encrypted and write-only: nobody can read a value back, only replace it. Only the project's sandbox dev server receives them.",
-      "viewOnly": "Only people who can edit this project can see its environment variables.",
+      "viewOnly": "Only owners and admins can change this project's environment variables.",
       "empty": "No variables yet. Add one below or paste a .env block.",
       "name": "Name",
       "value": "Value",

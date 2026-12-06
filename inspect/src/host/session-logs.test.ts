@@ -45,6 +45,27 @@ async function setup() {
   return { session, logged, logsViews, send: async (m: HostMessage) => void (await handle(m)) };
 }
 
+describe('project secrets in the session logs', () => {
+  const SECRET = 'postgres://app:s3cr3t-pass@db.internal/shop';
+
+  it('are hidden in the log file, the logs frame and the last error', async () => {
+    process.env.FEEGA_APP_ENV_NAMES = 'DATABASE_URL';
+    process.env.DATABASE_URL = SECRET;
+    try {
+      const t = await setup();
+
+      dev.hooks!.log(`Error: cannot connect to ${SECRET}\n`, LogStream.Err);
+
+      expect(JSON.stringify(t.logged)).not.toContain('s3cr3t');
+      expect(JSON.stringify(t.logsViews())).not.toContain('s3cr3t');
+      expect(t.logged[0]).toContain('[hidden]');
+    } finally {
+      delete process.env.FEEGA_APP_ENV_NAMES;
+      delete process.env.DATABASE_URL;
+    }
+  });
+});
+
 describe('dev server output in the session', () => {
   it('sends each stderr chunk to the view as error lines', async () => {
     const t = await setup();

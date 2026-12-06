@@ -1,3 +1,4 @@
+import { redactorOf } from './redact';
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { readFile, rm } from 'node:fs/promises';
@@ -800,7 +801,10 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
 
   const postLogs = () => post({ kind: ToView.Logs, mode: LogsMode.Replace, lines: logs.all() });
 
-  function logLine(line: string, stream = LogStream.Out) {
+  const hideSecrets = redactorOf(process.env);
+
+  function logLine(raw: string, stream = LogStream.Out) {
+    const line = hideSecrets(raw);
     platform.log(line);
     const added = logs.add(stream, line);
     if (added.length) {

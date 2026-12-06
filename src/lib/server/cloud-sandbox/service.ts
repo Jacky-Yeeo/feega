@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { EnvProblem, EnvProblemKind } from '../cloud-env/problem';
 import { hide } from '../cloud-env/redact';
 import type { AppStatus } from './bootstrap';
 import { HOST_TARBALL, STAGE_FILE, Stage, appOf, appProbe, bootstrapScript, failureOf, hostEnv, hostScript, hostUpgradeScript, parseFailure, stageOf, storeFailure, wakeProbe } from './bootstrap';
@@ -54,8 +55,17 @@ export enum Refusal {
   NotReady = 'not_ready',
   CapDaily = 'cap_daily',
   CapMonthly = 'cap_monthly',
-  NoCommit = 'no_commit'
+  NoCommit = 'no_commit',
+  EnvKeyMissing = 'env_key_missing',
+  EnvUnreadable = 'env_unreadable'
 }
+
+const ENV_REFUSAL: Record<EnvProblemKind, Refusal> = {
+  [EnvProblemKind.KeyMissing]: Refusal.EnvKeyMissing,
+  [EnvProblemKind.Unreadable]: Refusal.EnvUnreadable
+};
+
+const APP_ENV_NAMES = 'FEEGA_APP_ENV_NAMES';
 
 export type Opened = { outcome: Outcome.Refused; why: Refusal | Denial; retryAtMs?: number | null; rival?: string } | { outcome: Exclude<Outcome, Outcome.Refused>; sid: string | null; state: SandboxState | null; paused?: string };
 
@@ -125,7 +135,10 @@ async function envOf(deps: Deps, share: SharedSession, input: OpenInput): Promis
   const expMs = Math.min(share.expiresAtMs, deps.nowMs() + MAX_SESSION_MS);
   const hostToken = await deps.shares.hostToken({ sid: share.sid, orgId: input.orgId, hostId: input.userId, expMs });
 
-  return { ...(await deps.projectEnv(input.project.id)), ...hostEnv({ sid: share.sid, hostToken, url: share.url, expiresAt: new Date(expMs).toISOString(), project: input.project.id }) };
+  const vars = await deps.projectEnv(input.project.id);
+  const names = Object.keys(vars);
+
+  return { ...vars, ...(names.length && { [APP_ENV_NAMES]: names.join(',') }), ...hostEnv({ sid: share.sid, hostToken, url: share.url, expiresAt: new Date(expMs).toISOString(), project: input.project.id }) };
 }
 
 async function startHost(deps: Deps, name: string, share: SharedSession, input: OpenInput): Promise<void> {
@@ -291,6 +304,11 @@ async function open(deps: Deps, input: OpenInput): Promise<Opened> {
     return refused(Refusal.NoCommit);
   }
 
+  const unusable = await envRefusal(deps, input.project.id);
+  if (unusable) {
+    return unusable;
+  }
+
   const paused = pass.rival ? await pause(deps, pass.rival) : null;
   const started = await (row?.state === SandboxState.Stopped ? wake(deps, input, row) : create(deps, input, row));
 
@@ -360,12 +378,36 @@ async function readApp(deps: Deps, row: SandboxRow): Promise<AppStatus | null> {
   }
 }
 
+async function secretsOf(deps: Deps, projectId: string): Promise<string[]> {
+  try {
+    return Object.values(await deps.projectEnv(projectId));
+  } catch (error) {
+    if (error instanceof EnvProblem) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+async function envRefusal(deps: Deps, projectId: string): Promise<Opened | null> {
+  try {
+    await deps.projectEnv(projectId);
+
+    return null;
+  } catch (error) {
+    if (error instanceof EnvProblem) {
+      return { outcome: Outcome.Refused, why: ENV_REFUSAL[error.kind], ...(error.key && { detail: error.key }) };
+    }
+    throw error;
+  }
+}
+
 async function shown(deps: Deps, projectId: string, app: AppStatus | null): Promise<AppStatus | null> {
   if (!app?.reason) {
     return app;
   }
 
-  return { ...app, reason: hide(app.reason, Object.values(await deps.projectEnv(projectId))) };
+  return { ...app, reason: hide(app.reason, await secretsOf(deps, projectId)) };
 }
 
 const overdue = (deps: Deps, row: SandboxRow): boolean => deps.nowMs() - (row.startedAtMs ?? row.createdAtMs) > STUCK_MS;
@@ -375,7 +417,7 @@ async function advance(deps: Deps, row: SandboxRow): Promise<SandboxRow> {
   const stage = output === null ? null : stageOf(output);
   const failure = output === null ? null : failureOf(output);
   if (stage === Stage.Failed && failure) {
-    const reason = failure.reason ? hide(failure.reason, Object.values(await deps.projectEnv(row.projectId))) : failure.reason;
+    const reason = failure.reason ? hide(failure.reason, await secretsOf(deps, row.projectId)) : failure.reason;
     await fail(deps, row, storeFailure({ ...failure, reason }));
 
     return (await deps.store.byProject(row.projectId)) ?? row;

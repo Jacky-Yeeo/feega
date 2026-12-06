@@ -121,7 +121,7 @@
   });
 </script>
 
-<section class="env" data-testid="env-vars">
+<section class="env ph-no-capture" data-testid="env-vars" data-clarity-mask="True" data-ph-no-capture>
   {#if !editor}
     <p class="empty" data-testid="env-view-only">{$_('app.env.viewOnly')}</p>
   {:else}
@@ -148,7 +148,7 @@
           <li data-testid="env-row">
             <code class="key">{one.key}</code>
             {#if editing === one.key}
-              <input class="field" type="password" autocomplete="off" spellcheck="false" placeholder={$_('app.env.newValue')} bind:value={editValue} aria-label={one.key} />
+              <input class="field" type="password" autocomplete="new-password" spellcheck="false" placeholder={$_('app.env.newValue')} bind:value={editValue} aria-label={one.key} />
               <span class="row-actions">
                 <button type="button" class="fd-pill compact primary" onclick={() => update(one.key)}>{$_('app.env.save')}</button>
                 <button type="button" class="fd-pill compact" onclick={() => (editing = null)}>{$_('app.env.cancel')}</button>
@@ -167,7 +167,7 @@
 
     <form class="add" onsubmit={add}>
       <input class="field" type="text" name="key" placeholder="DATABASE_URL" autocomplete="off" spellcheck="false" bind:value={newKey} aria-label={$_('app.env.name')} />
-      <input class="field" type="text" name="value" placeholder={$_('app.env.value')} autocomplete="off" spellcheck="false" bind:value={newValue} aria-label={$_('app.env.value')} />
+      <input class="field" type="password" name="value" placeholder={$_('app.env.value')} autocomplete="new-password" spellcheck="false" bind:value={newValue} aria-label={$_('app.env.value')} />
       <button type="submit" class="fd-pill compact primary" disabled={!newKey.trim()} data-testid="env-add">{$_('app.env.add')}</button>
     </form>
 

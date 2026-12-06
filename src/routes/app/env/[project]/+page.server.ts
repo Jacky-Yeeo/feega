@@ -38,5 +38,5 @@ export const load: PageServerLoad = async ({ params, url, locals: { safeGetSessi
     throw error(NOT_FOUND, 'Project not found');
   }
 
-  return { project: row.id, name: row.name, editor: can(role, OrgAction.Edit) };
+  return { project: row.id, name: row.name, editor: can(role, OrgAction.ManageSecrets) };
 };

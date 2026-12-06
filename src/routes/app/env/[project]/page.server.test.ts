@@ -20,12 +20,12 @@ const run = (options: { role?: string | null; user?: { id: string } | null; proj
 };
 
 describe('/app/env/[project] load', () => {
-  it.each(['owner', 'admin', 'member'])('lets a %s edit', async (role) => {
+  it.each(['owner', 'admin'])('lets an %s change variables', async (role) => {
     expect(await run({ role })).toEqual({ project: PROJECT, name: 'shop', editor: true });
   });
 
-  it('shows a viewer the page without the means to edit', async () => {
-    expect(await run({ role: 'viewer' })).toEqual({ project: PROJECT, name: 'shop', editor: false });
+  it.each(['member', 'viewer'])('shows a %s the page without the means to change anything', async (role) => {
+    expect(await run({ role })).toEqual({ project: PROJECT, name: 'shop', editor: false });
   });
 
   it('sends a signed-out visitor to sign in', async () => {

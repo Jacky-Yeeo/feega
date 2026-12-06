@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fakeDb } from '$lib/server/cloud/testing/fake-db';
 import { sandboxStore } from './ledger-db';
-import { Outcome, nameOf, openSandbox, statusOf, type Deps, type OpenInput } from './service';
+import { EnvProblem, EnvProblemKind } from '../cloud-env/problem';
+import { Outcome, Refusal, nameOf, openSandbox, statusOf, type Deps, type OpenInput } from './service';
 import { SandboxState } from './states';
 import { fakeProvider } from './testing/fake-provider';
 import { ROOMY_ALLOWANCE, TRUSTED_ACCOUNT } from './testing/trusted';
@@ -16,7 +17,7 @@ const VARS = { DATABASE_URL: SECRET, NEXT_PUBLIC_API: 'https://api.example.com' 
 
 const input = (over: Partial<OpenInput> = {}): OpenInput => ({ userId: 'ada', orgId: ORG, project: { id: PROJECT, name: 'shop', repo: 'acme/shop' }, sha: 'abc123', githubToken: 'ghs_1', account: TRUSTED_ACCOUNT, allowance: ROOMY_ALLOWANCE, ...over });
 
-function setup(vars: Record<string, string> = VARS) {
+function setup(vars: Record<string, string> = VARS, failure: EnvProblem | null = null) {
   const provider = fakeProvider(NOW);
   const store = sandboxStore(fakeDb({}, { unique: UNIQUE }));
   const shareCalls: unknown[] = [];
@@ -28,7 +29,14 @@ function setup(vars: Record<string, string> = VARS) {
     nowMs: () => NOW,
     host: { spec: 'feega@0.5.9' },
     region: 'fra1',
-    projectEnv: async (projectId) => (asked.push(projectId), vars),
+    projectEnv: async (projectId) => {
+      asked.push(projectId);
+      if (failure) {
+        throw failure;
+      }
+
+      return vars;
+    },
     shares: {
       fresh: async () => null,
       session: async () => null,
@@ -59,7 +67,7 @@ describe('project env vars reach the sandbox', () => {
 
     await openSandbox(deps, input());
 
-    expect(asked).toEqual([PROJECT]);
+    expect([...new Set(asked)]).toEqual([PROJECT]);
   });
 
   it('hands them to the host again when a stopped sandbox wakes', async () => {
@@ -151,5 +159,73 @@ describe('project env vars never leak into what the page is told', () => {
     provider.setApp(nameOf(ORG, PROJECT), 'down:feega: port 3000 busy, tried 1 time');
 
     expect((await statusOf(deps, { projectId: PROJECT })).app).toEqual({ state: 'down', reason: 'feega: port 3000 busy, tried 1 time' });
+  });
+});
+
+describe('project env vars that cannot be used', () => {
+  const calls = (provider: ReturnType<typeof setup>['provider']) => provider.calls.filter((call) => ['create', 'wake', 'run', 'write'].includes(call.op));
+
+  it('refuse the boot, with no sandbox made, when rows exist and the key is missing', async () => {
+    const { deps, provider } = setup({}, new EnvProblem(EnvProblemKind.KeyMissing));
+
+    const opened = await openSandbox(deps, input());
+
+    expect(opened).toEqual({ outcome: Outcome.Refused, why: Refusal.EnvKeyMissing });
+    expect(calls(provider)).toEqual([]);
+  });
+
+  it('refuse the boot and name the variable of a row that cannot be opened', async () => {
+    const { deps, provider } = setup({}, new EnvProblem(EnvProblemKind.Unreadable, 'DATABASE_URL'));
+
+    const opened = await openSandbox(deps, input());
+
+    expect(opened).toEqual({ outcome: Outcome.Refused, why: Refusal.EnvUnreadable, detail: 'DATABASE_URL' });
+    expect(calls(provider)).toEqual([]);
+  });
+
+  it('refuse a wake as well', async () => {
+    const world = setup();
+    await openSandbox(world.deps, input());
+    const row = (await world.store.byProject(PROJECT))!;
+    await world.store.move(row.id, [SandboxState.Installing], SandboxState.Stopped, { stoppedAtMs: NOW });
+    world.provider.kill(nameOf(ORG, PROJECT));
+    world.provider.calls.length = 0;
+    const broken = setup({}, new EnvProblem(EnvProblemKind.KeyMissing));
+
+    const opened = await openSandbox({ ...world.deps, projectEnv: broken.deps.projectEnv }, input());
+
+    expect(opened).toMatchObject({ outcome: Outcome.Refused, why: Refusal.EnvKeyMissing });
+    expect(calls(world.provider)).toEqual([]);
+  });
+
+  it('do not break the status poll', async () => {
+    const world = setup();
+    await openSandbox(world.deps, input());
+    world.provider.setStage(nameOf(ORG, PROJECT), 'failed:start:feega: boom');
+    const broken = setup({}, new EnvProblem(EnvProblemKind.KeyMissing));
+
+    const status = await statusOf({ ...world.deps, projectEnv: broken.deps.projectEnv }, { projectId: PROJECT });
+
+    expect(status).toMatchObject({ state: SandboxState.Failed, failedReason: 'feega: boom' });
+  });
+});
+
+describe('the host is told which variables are the app\'s', () => {
+  it('gets the names, never the values', async () => {
+    const { deps, provider } = setup();
+
+    await openSandbox(deps, input());
+
+    const env = runs(provider)[0].env;
+    expect(env.FEEGA_APP_ENV_NAMES).toBe('DATABASE_URL,NEXT_PUBLIC_API');
+    expect(env.FEEGA_APP_ENV_NAMES).not.toContain('s3cr3t');
+  });
+
+  it('gets nothing for a project with no variables', async () => {
+    const { deps, provider } = setup({});
+
+    await openSandbox(deps, input());
+
+    expect(runs(provider)[0].env).not.toHaveProperty('FEEGA_APP_ENV_NAMES');
   });
 });
