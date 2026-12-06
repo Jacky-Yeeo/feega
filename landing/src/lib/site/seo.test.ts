@@ -190,6 +190,8 @@ describe('organization markup', () => {
     expect(teta).toMatchObject({ '@type': 'Organization', name: 'Teta', url: 'https://teta.so' });
     expect(teta.sameAs).toContain('https://www.linkedin.com/company/ondateta');
     expect(org.sameAs).not.toContain('https://teta.so');
+    expect(person.sameAs).toContain('https://www.andreabuttarelli.com/');
+    expect(blocks.find((b) => b.name === 'Build with Theta').sameAs).toContain('https://github.com/buildwiththeta/buildwiththeta');
   });
 
   it('links the organization to its profiles', () => {

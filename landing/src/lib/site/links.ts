@@ -75,9 +75,26 @@ export const LISTING_URLS = [
   'https://github.com/andreabuttarelli/amp-feega'
 ];
 
-export const TETA_LINKS = ['https://www.linkedin.com/company/ondateta', 'https://www.instagram.com/teta.so', 'https://www.tiktok.com/@teta.so', 'https://github.com/ondateta'];
+export const TETA_LINKS = [
+  'https://www.linkedin.com/company/ondateta',
+  'https://www.instagram.com/teta.so',
+  'https://www.tiktok.com/@teta.so',
+  'https://github.com/ondateta',
+  'https://github.com/teta-gh/teta_widgets',
+  'https://www.producthunt.com/posts/teta-beta',
+  'https://www.producthunt.com/posts/teta-cms'
+];
 
-export const PERSONAL_LINKS = ['https://x.com/andreabttrll', 'https://www.instagram.com/andrea_buttarelli'];
+export const THETA_LINKS = ['https://github.com/buildwiththeta/buildwiththeta', 'https://github.com/buildwiththeta/cms-dart', 'https://www.producthunt.com/posts/build-with-theta'];
+
+export const PERSONAL_LINKS = [
+  'https://www.andreabuttarelli.com/',
+  'https://www.linkedin.com/in/andreabuttarelli/',
+  'https://github.com/andreabuttarelli',
+  'https://x.com/andreabttrll',
+  'https://www.instagram.com/andrea_buttarelli',
+  'https://www.threads.net/@andrea_buttarelli'
+];
 
 export const SOCIAL_LINKS = [
   { href: DISCORD_URL, label: 'Discord', icon: DISCORD_ICON },

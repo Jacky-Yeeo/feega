@@ -2,7 +2,7 @@ import { PLAN } from './pricing/plan';
 import { FAQ } from './home';
 import { plainText } from './text';
 import type { Topic } from './topics/topic';
-import { DISCORD_URL, DOWNLOAD_PATH, FEEGA_VERSION, GITHUB_URL, LISTING_URLS, MARKETPLACE_URL, OPEN_VSX_URL, PERSONAL_LINKS, SITE_URL, TETA_LINKS } from './links';
+import { DISCORD_URL, DOWNLOAD_PATH, FEEGA_VERSION, GITHUB_URL, LISTING_URLS, MARKETPLACE_URL, OPEN_VSX_URL, PERSONAL_LINKS, SITE_URL, TETA_LINKS, THETA_LINKS } from './links';
 
 const SITE = `${SITE_URL}/`;
 const FOUNDER_ID = `${SITE}#founder`;
@@ -63,6 +63,15 @@ const TETA = {
   founder: { '@id': FOUNDER_ID }
 };
 
+const THETA = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Build with Theta',
+  applicationCategory: 'DeveloperApplication',
+  sameAs: THETA_LINKS,
+  author: { '@id': FOUNDER_ID }
+};
+
 export const script = (data: object) => `<script type="application/ld+json">${JSON.stringify(data)}</` + 'script>';
 
 export const faqJsonLd = (items: readonly { q: string; a: string }[]) =>
@@ -81,7 +90,7 @@ export const breadcrumbJsonLd = (trail: readonly Crumb[]) =>
     itemListElement: [{ name: 'Feega', path: '/' }, ...trail].map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: `${SITE}${c.path.slice(1)}` }))
   });
 
-export const HOME_JSON_LD = [WEBSITE, ORGANIZATION, APPLICATION, FOUNDER, TETA].map(script).join('') + faqJsonLd(FAQ);
+export const HOME_JSON_LD = [WEBSITE, ORGANIZATION, APPLICATION, FOUNDER, TETA, THETA].map(script).join('') + faqJsonLd(FAQ);
 
 export const articleJsonLd = (article: { title: string; description: string; path: string; checked: string }) =>
   script({
