@@ -1,5 +1,5 @@
 import { GITHUB_CONNECT_ENDPOINT } from '$lib/github-account/status';
-import { sandboxPathOf } from '$lib/projects/paths';
+import { envPathOf, sandboxPathOf } from '$lib/projects/paths';
 import { ProblemKind, type Problem } from './boot-view';
 import { appNotice, failureText, type AppReport, type Failure } from './sandbox-failure';
 
@@ -20,7 +20,8 @@ export enum Action {
   Retry = 'retry',
   Swap = 'swap',
   ConnectGithub = 'connect_github',
-  Dashboard = 'dashboard'
+  Dashboard = 'dashboard',
+  EnvVars = 'env_vars'
 }
 
 export type ViewInput = { state: string | null; warnInMs: number | null; member: boolean; opening?: boolean; failure?: Failure; app?: AppReport };
@@ -39,6 +40,9 @@ const CLIENT_ERROR_FROM = 400;
 const REFUSED = 'refused';
 const ERROR_ID = /^[0-9a-f]{16}$/;
 const DASHBOARD_PATH = '/app';
+const VARIABLE_TOKEN = '{variable}';
+const VARIABLE_NAME = /^[A-Z_][A-Z0-9_]*$/;
+const ANONYMOUS_VARIABLE = 'A variable';
 const BACKOFF_BASE_MS = 2000;
 const BACKOFF_MAX_MS = 30_000;
 
@@ -79,7 +83,9 @@ const BY_REFUSAL: Record<string, Entry> = {
   account_too_new: blocked('Sandboxes open 24 hours after sign-up, or right away on Feega Cloud.'),
   paused_review: blocked('Sandboxes are paused for your account while we review its use.'),
   limit_concurrent: blocked('You have reached the number of sandboxes that can run at once. Stop one first.'),
-  limit_daily: blocked('You used your sandbox hours for today. Try again later.')
+  limit_daily: blocked('You used your sandbox hours for today. Try again later.'),
+  env_key_missing: blocked("Environment variables can't be decrypted right now. We're on it."),
+  env_unreadable: blocked(`${VARIABLE_TOKEN} is unreadable. Replace it in Environment variables.`, Action.EnvVars)
 };
 
 const unknownRefusal = (why: string): Entry => blocked(`Not available right now (${why.replace('_', ' ')}).`);
@@ -108,13 +114,15 @@ export function viewOf({ state, warnInMs, member, opening, failure, app = null }
   return asleep(member);
 }
 
-function blockedView(entry: Entry, projectId: string): View {
+function blockedView(entry: Entry, projectId: string, detail = ''): View {
   const hrefOf: Partial<Record<Action, string>> = {
     [Action.ConnectGithub]: `${GITHUB_CONNECT_ENDPOINT}?next=${encodeURIComponent(sandboxPathOf(projectId))}`,
-    [Action.Dashboard]: DASHBOARD_PATH
+    [Action.Dashboard]: DASHBOARD_PATH,
+    [Action.EnvVars]: envPathOf(projectId)
   };
+  const variable = VARIABLE_NAME.test(detail) ? `Variable ${detail}` : ANONYMOUS_VARIABLE;
 
-  return { phase: Phase.Blocked, message: entry.message, action: entry.action, href: hrefOf[entry.action] };
+  return { phase: Phase.Blocked, message: entry.message.replace(VARIABLE_TOKEN, variable), action: entry.action, href: hrefOf[entry.action] };
 }
 
 function errorIdOf(body: Record<string, unknown>): string | undefined {
@@ -154,7 +162,7 @@ export function problemOf(reply: Reply | null, projectId: string, openName = '')
       return swapView(rival, openName);
     }
 
-    return blockedView(BY_REFUSAL[why] ?? unknownRefusal(why), projectId);
+    return blockedView(BY_REFUSAL[why] ?? unknownRefusal(why), projectId, typeof body.detail === 'string' ? body.detail : '');
   }
 
   const known = typeof body.error === 'string' ? BY_ERROR[body.error] : undefined;
@@ -177,6 +185,7 @@ export type Boot = { phase: string; problem: Problem | null };
 
 const FAILED_PHASE = 'failed';
 const GITHUB_LABEL = 'Connect GitHub';
+const ENV_LABEL = 'Environment variables';
 
 const TITLE_OF: Partial<Record<Phase, string>> = {
   [Phase.Failed]: 'Could not start',
@@ -189,6 +198,10 @@ const RETRY_LABEL: Partial<Record<Action, string>> = { [Action.Retry]: 'Retry', 
 function actionOf(view: View, waitMs: number): Problem['action'] {
   if (view.action === Action.ConnectGithub && view.href) {
     return { kind: ProblemKind.Link, label: GITHUB_LABEL, href: view.href };
+  }
+
+  if (view.action === Action.EnvVars && view.href) {
+    return { kind: ProblemKind.Link, label: ENV_LABEL, href: view.href };
   }
 
   if (view.action === Action.Swap && view.swap) {

@@ -36,6 +36,30 @@ describe('what a failed open shows', () => {
     expect(messages.size).toBe(10);
   });
 
+  it('says environment variables cannot be decrypted, with nothing to press', () => {
+    const view = problemOf(reply(200, { outcome: 'refused', why: 'env_key_missing' }), PROJECT);
+
+    expect(view).toMatchObject({ phase: Phase.Blocked, action: Action.None, message: "Environment variables can't be decrypted right now. We're on it." });
+  });
+
+  it('names the unreadable variable and sends the user to replace it', () => {
+    const view = problemOf(reply(200, { outcome: 'refused', why: 'env_unreadable', detail: 'DATABASE_URL' }), PROJECT);
+
+    expect(view).toMatchObject({ phase: Phase.Blocked, action: Action.EnvVars, message: 'Variable DATABASE_URL is unreadable. Replace it in Environment variables.', href: `/app/env/${PROJECT}` });
+  });
+
+  it('shows the env page as a link button on the boot screen', () => {
+    const boot = bootOf(problemOf(reply(200, { outcome: 'refused', why: 'env_unreadable', detail: 'A' }), PROJECT)!, 0);
+
+    expect(boot?.problem?.action).toEqual({ kind: 'link', label: 'Environment variables', href: `/app/env/${PROJECT}` });
+  });
+
+  it('does not put anything but a name into the message', () => {
+    const view = problemOf(reply(200, { outcome: 'refused', why: 'env_unreadable' }), PROJECT);
+
+    expect(view?.message).toBe('A variable is unreadable. Replace it in Environment variables.');
+  });
+
   it('tells a new account when sandboxes open, and that Feega Cloud skips the wait', () => {
     expect(problemOf(reply(200, { outcome: 'refused', why: 'account_too_new' }), PROJECT)?.message).toBe('Sandboxes open 24 hours after sign-up, or right away on Feega Cloud.');
   });
