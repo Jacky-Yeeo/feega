@@ -4,11 +4,19 @@ Status: draft for approval, 2026-12-06. Spec only, no code. Companion to `docs/s
 
 ## 1. Goal
 
-The AI in Feega Cloud is the remote MCP and nothing else: an agent the user already has (Claude.ai on phone, web or desktop, or a local agent on desktop through MCP) edits a Cloud project end to end: files, commands, dev server, env vars, sandbox lifecycle, editor, git. The conversation lives in the agent's own app. The Cloud chat panel is the window onto what the agent does: live steps, undo, status. No agent CLI runs in the sandbox and no provider key is stored (founder decision, 2026-12-06).
+The AI in Feega Cloud is the remote MCP and nothing else: an agent the user already has (Claude.ai on phone, web or desktop, or a local agent on desktop) edits a Cloud project end to end. The conversation lives in the agent's app. The Cloud chat panel is the window onto what the agent does. No agent CLI runs in the sandbox and no provider key is stored (founder decisions, 2026-12-06).
 
-Already in the repo (verified in code): a remote MCP at `/mcp` (`src/routes/mcp/+server.ts`, `src/lib/server/mcp/http.ts`) with OAuth 2.1, PKCE S256, DCR (`/oauth/register`), audience-bound tokens (`resourceOf` = `${origin}/mcp`), scope `mcp`, 1 h access / 30 d refresh, and 8 tools (`list_projects`, `project_activity`, `read_file`, `edit_file`, `open_project`, `selection`, `changes`, `screenshot`). Local stdio MCP is `npx/src/mcp/*`; it stays. `Caller` carries `editOrgIds`. Missing: sandbox tools, audit log, safety rules, the chat panel as agent window.
+Architecture (founder-approved): Claude.ai, then remote MCP (`oh.feega.app/mcp`), then the relay (Cloudflare Durable Object, `relay/src/*`), then the existing host WebSocket, then the Feega host in the sandbox. The MCP is a participant of the share session with role `agent`; every file tool is a host operation, so it goes through the host's undo journal and shows on every open canvas.
 
-The env vars branch `feat/cloud-env-vars` exists locally with no commits beyond `dev`; the spec assumes a per-project encrypted, write-only store injected per command (cloud-remote-sandbox section 9).
+Already in the repo (verified in code):
+- `/mcp` with OAuth 2.1, PKCE S256, DCR, audience-bound tokens, scope `mcp` (`src/lib/server/mcp/http.ts`, `oauth.ts`); 8 tools (`tools.ts`).
+- Relay `POST /ask?kind=` (`relay/src/index.ts` `ask()`): verifies an `agent` token with `ask` claim equal to the kind, forwards to the session DO (`Session.askHost`, `relay/src/session.ts`), which sends `FrameType.Ask` on the host socket and awaits `FrameType.Answer` (20 s timeout, `MAX_OPEN_ASKS = 32`). `relayAsker` (`src/lib/server/mcp/relay-ask.ts`) mints the 60 s token.
+- Host side: `hostAnswers` (`inspect/src/host/share/host-answers.ts`, table `ANSWERS: Record<AskKind, Answer>`) for `Selection`, `Changes`, `Screenshot`, `ReadFile`, `WriteFile`. `WriteFile` calls `agentWrote(..., REMOTE_AGENT)` in `inspect/src/host/session.ts`, which runs `edits.agentWrite` (the undo journal), `postHistory()` and `ToView.RemoteWrite`. So edit-with-undo through the host already works for whole-file writes.
+- Local stdio MCP (`npx/src/mcp/*`) stays.
+
+So the relay RPC is an extension of `/ask`, not a new transport: more kinds, per-kind limits, a poll pattern for long commands, and the agent shown as a participant.
+
+The env vars branch `feat/cloud-env-vars` exists locally with no commits beyond `dev`; env vars stay web-side (section 6).
 
 ## 2. First-run UX (priority)
 
@@ -47,14 +55,13 @@ Benchmark (public docs): Lovable's dashboard starts at the prompt box, Build sel
 
 ### 2.1 The chat panel as a live window on the agent
 
-The conversation lives in Claude.ai; the panel mirrors actions, not words.
+The conversation lives in Claude.ai; the panel mirrors actions, not words. The agent is a participant like a teammate.
 
-1. Every MCP tool call writes a row to `agent_actions` (section 7) before returning: user, client name (from the OAuth client, "Claude"), project, tool, a human `label` ("edited src/Hero.svelte"), the agent's one-line `summary` (required input on every write tool, so steps explain themselves), status running/done/failed/blocked, undo payload.
-2. The Cloud shell on oh.feega.app (not the sandbox iframe) subscribes to Supabase Realtime for rows of that project. RLS via `auth_org_ids()` decides who sees them; the existing room uses a private channel (`src/lib/cloud/client/room.ts`), same pattern. Whether `postgres_changes` or a server broadcast fits is decided in phase 1; the server writing a broadcast beside the row is the fallback. UNVERIFIED which.
-3. The panel renders rows as compact steps, newest at the bottom, running ones with a spinner, then done. File edits land on the canvas through the dev server's hot reload, so the user sees the change as the step flips to done.
-4. Undo per step: `POST /api/cloud/agent/undo { action }` applies the stored undo payload (previous content hash and bytes, or `git checkout`) with `provider.write`, only if the file still matches the content the agent wrote; otherwise the step says "changed since, review in Changes" instead of overwriting. Undo writes its own row ("undone") so Claude's next `changes` call sees it. Commands have no undo; the row says so.
-5. Pause: a flag on the grant; while paused every tool returns a refusal text ("Paused by the user in Feega") and the panel shows Resume. Disconnect revokes the token.
-6. Presence: the panel header shows connected client and last tool call time; no call for 5 min reads "idle".
+1. Presence: the relay session lists the agent in `Presence` (a `Present` entry with a new `agent: true` marker and the client name, "Claude"), while it has made a call in the last 5 min. The panel header shows it like a collaborator; the canvas can show its last touched file.
+2. Steps come from the host journal: each write the agent makes already produces a journal step (`edits.agentWrite`) and a `ToView.RemoteWrite` message. The panel renders `edits.history()` rows by agent as compact steps, with the agent's one-line `summary` (required input on write tools, carried in the ask args and stored on the step). Commands and other non-file tools are posted as a new `ToView.AgentStep { id, tool, label, status }` from the host, so everything arrives on the editor's existing channel, in order, with no second pipe.
+3. Undo per step: the existing `undoThrough(id)` in `file-edits.ts`. Real undo, real conflict handling (replay refuses if the file moved), the same code the user's own Undo button uses. Commands have no undo; the row says so.
+4. Pause: `ToHost.AgentPause` sets a host flag; while paused every agent ask is answered with an error "Paused by the user". Disconnect revokes the OAuth grant (token revoked at the web app; relay tokens last 60 s).
+5. Canvas: file edits hot reload through the dev server, so all open canvases update as the step flips to done.
 
 ## 3. User flows
 
@@ -64,56 +71,62 @@ The conversation lives in Claude.ai; the panel mirrors actions, not words.
 
 ## 4. Tools
 
-Levels: R read, W write files, X execute, A admin (spend, secrets, git remote). Every tool takes `project`; all are per-user and need edit rights except R (member).
+Levels: R read, W write files, X execute, A admin (spend, secrets, remote). Per-user; all but R need edit rights on the project. Names are final MCP names; each maps to an `AskKind` (section 6).
 
 | Tool | Inputs | Output | Level |
 |---|---|---|---|
-| `sandbox_status` | project | state, deadline, dev server up/down, url | R |
-| `sandbox_start` / `sandbox_pause` | project | state | A (spend; caps apply) |
+| `sandbox_status` | project | state, deadline, dev server, url | R |
+| `sandbox_start` / `sandbox_pause` | project | state | A |
 | `list_files`, `search_files` | project, path/glob, query | paths, matches (capped) | R |
 | `read_file` (exists) | project, path | text | R |
-| `edit_file` (exists) | project, path, old/new or content | applied diff | W |
-| `create_file`, `delete_file` | project, path (, content) | ok | W |
-| `run_command` | project, cmd, timeout | streamed output, exit code | X |
-| `dev_server` | project, action status/restart/logs | status, log tail | X |
-| `env_list` | project | keys only | R |
-| `env_set`, `env_delete` | project, key (, value) | ok; value never echoed or readable | A |
-| `selection`, `screenshot`, `changes` (exist) | project | as today | R |
-| `visual_edit` | project, selector/source loc, style or text patch | applied diff | W |
-| `share_link` | project, role | Live link | A |
+| `edit_file` (exists; becomes host op) | project, path, old/new or content, summary | applied diff, step id | W |
+| `create_file`, `delete_file` | project, path (, content), summary | step id | W |
+| `run_command` | project, cmd, timeout | output chunks, exit code | X |
+| `dev_server` | project, status / restart / logs | status, log tail | X |
+| `selection`, `changes`, `screenshot` (exist) | project | as today | R |
+| `visual_edit` | project, source location, style or text patch, summary | applied diff, step id | W |
+| `undo` | project, step id | result | W |
 | `git_diff`, `git_commit`, `open_pr` | project (, message, title) | diff, sha, PR url | R / W / A |
+| `env_list` | project | keys only | R |
+| `env_set`, `env_delete` | project, key (, value) | ok; value never echoed | A |
 | `audit_recent` | project, n | last actions | R |
 
 ## 5. Auth model
 
-- Reuse `/oauth/*`: DCR and S256 are in place. Claude documents DCR and CIMD, callback `https://claude.ai/api/mcp/auth_callback`, a required `401` with `resource_metadata`, `resource` equal to the URL the user enters, first `authorization_servers` entry only, 10 s endpoint limit ([auth](https://claude.com/docs/connectors/building/authentication)). Spec basis: [MCP authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization) (PKCE, RFC 9728 metadata, RFC 8707 audience, short tokens, rotating refresh).
-- Add scopes `sandbox:read`, `sandbox:write`, `sandbox:exec`, `sandbox:admin`; the consent screen lists them; each tool checks scope plus `Caller.editOrgIds` plus `planOf`. Read-only grant is possible.
-- Per user, never a shared key. `feega_` API keys keep working for stdio only, not for sandbox tools. Revoke in `/app/settings` (and the existing revoke endpoint).
-- No provider keys are stored. Project env vars (write-only, encrypted) are the only secrets Feega holds for the agent.
-- Claude.ai connectors: no secret enters Feega beyond the Feega-issued token; the agent never sees env values.
+- OAuth at `/mcp` is reused (DCR, S256, `resource` audience). Claude's requirements: `401` with `resource_metadata`, `resource` equal to the URL entered, first `authorization_servers` entry, 10 s endpoint limit, callback `https://claude.ai/api/mcp/auth_callback` ([auth](https://claude.com/docs/connectors/building/authentication)). Spec: [MCP authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization).
+- Scopes `sandbox:read`, `sandbox:write`, `sandbox:exec`, `sandbox:admin` on the consent screen.
+- After the OAuth check the web app mints a relay agent token per call: `signToken({ sid, role: 'agent', sub: userId, org, exp: now + 60, ask: kind, aud: Audience.Agent, lvl })`, as `relayAsker` does today. New claim `lvl` (R/W/X) from the granted scopes. Per user, per session, TTL 60 s; the relay never sees the OAuth token.
+- Role check lives in three places that read one table: the relay `ask()` (role `agent`, `ask === kind`, `lvl` allows the kind), `questionOf` in `packages/share-protocol/src/ask.ts` (args shape, `guardedPath`), and the host `hostAnswers` (refuses a kind the table does not give the agent level; the host trusts nothing it is not told by the table).
+- Agent permissions in one table: `AGENT_RULES: Record<AskKind, { level: Level; args: Needs; timeoutMs: number; journaled: boolean }>` in `packages/share-protocol/src/ask.ts`. It replaces `NEEDS` and is imported by relay, host and web, so a new tool is one row. The agent's visibility in the editor channel is declared beside `VIEW_RULES` in `inspect/src/host/share/view-filter.ts` (new `ToView.AgentStep`, `RemoteWrite` already there: shown to everyone).
+- `feega_` API keys stay stdio-only. No provider keys are stored. Revoke in `/app/settings`.
 
-## 6. Mapping to existing code; host release vs web-only
+## 6. Mapping to code, and what ships where
 
-Existing: `SandboxProvider.run(name, {cmd,args,env,cwd,detached})` returns `{exitCode,stdout,stderr}` after completion; `write(name,path,content)`; `bootstrap.ts` owns the dev server scripts, `/vercel/feega.log`, `/vercel/boot.log`, pid file; `service.ts` has wake/stop/CAS state, caps; `placesOf` + `relayAsker` reach the host (20 s `ASK_TIMEOUT_MS`, kinds Selection, Changes, Screenshot, ReadFile, WriteFile).
+**Relay (Cloudflare deploy, `relay/`)**
+- `index.ts` `ask()`: check `lvl` against `AGENT_RULES`; accept a longer body (`MAX_BODY_BYTES` exists); keep `POST /ask`. Add `Route.Agent` only if kinds outgrow `/ask`; not needed in phase 1.
+- `session.ts` `askHost`: per-kind timeout from `AGENT_RULES` (20 s default stays for reads; commands use start/poll, below); `agent` entry in presence.
+- Long commands without long sockets on Vercel: `ExecStart { cmd }` returns `{ id }` within the 20 s ask limit; `ExecRead { id, after }` returns the next output chunk and `done`. The MCP tool polls `ExecRead` and emits MCP progress notifications; each poll is a short HTTP call, so Vercel functions hold nothing open. Output cap per command and per chunk; deny table (below) is checked on the host before spawn.
 
-| Tools | Path | Release |
-|---|---|---|
-| status, start, pause | `service.ts` | web only |
-| list/search/read/create/delete, edit | `provider.run` (find, grep, cat) and `write` | web only |
-| run_command, dev_server | `provider.run`; long ones `detached` plus log tail polling | web only; true streaming needs a `runStream` on the port (UNVERIFIED that the Vercel SDK exposes log streams) |
-| env_* | per-project encrypted table, injected per `run` | web only (needs the env-vars migration) |
-| git_diff/commit/open_pr | `pull()` in `cloud-vm/api.ts` plus brokered GitHub token | web only |
-| screenshot, selection, changes, visual_edit, share_link | relay `/ask`; `AskKind` additions (`Search`, `ApplyEdit`) and `host-answers.ts`, `gate.ts` | host npm release (`feega`), plus a rebuilt base snapshot (`npm run sandbox:base`) |
+**Host (npm release of `feega`, plus a rebuilt base snapshot, `npm run sandbox:base`)**
+- `AskKind` additions: `ListFiles`, `SearchFiles`, `CreateFile`, `DeleteFile`, `ExecStart`, `ExecRead`, `DevServer`, `VisualEdit`, `Undo`, `GitDiff`, `GitCommit`, `GitPr`, `Status`; rows in `ANSWERS` (`host-answers.ts`) and `HostFacts` (`session.ts` wiring, `contained-files.ts` for path safety).
+- Edits via `agentWrote` / `edits.agentWrite`; `VisualEdit` reuses the existing visual edit pipeline (`ToHost.Edit`); `Undo` calls `undoThrough`.
+- `ToView.AgentStep`, `ToHost.AgentPause`, deny table next to `ANSWERS`.
 
-Caveat: file writes through `provider.write` bypass the host edit journal, so Undo for those steps comes from the audit log (stored previous content) or `git`, not the host. Writes via the host (`AskKind.WriteFile`) keep the journal and are preferred when a session is live. MCP responses on `/mcp` today use `enableJsonResponse: true`; streaming `run_command` needs the SSE response mode and a serverless duration limit check (UNVERIFIED).
+**Web only (no host release)**
+- `/mcp` tools (`tools.ts`) turned into asks; scopes and `lvl` claim; `sandbox_start` / wake-and-wait; env tools through the env API (set and delete only, values write-only, injected per command by the host's env, never returned); `audit_recent`.
+- Wake: if the sandbox is paused, the first tool calls the existing open/status flow (`/api/cloud/sandbox/open`, `status`) and waits (poll 1.5 s, cap 90 s, message "waking, about 6 s" while waiting); caps and plan apply. The MCP never extends the lease.
+- Audit table `agent_actions` (history only, not the undo source): written by the web app after each ask returns (user, client, project, tool, redacted args, result); `org_id`, RLS `auth_org_ids()`; declared in `service-role-uses.ts`. The relay does not write to the database.
+- Cloud panel (`/s/[id]` shell and editor webview): presence, steps, undo, pause, connect state.
+
+Version skew: a host without a new kind answers "unknown question"; the web app maps that to "update the project's host; redeploy the sandbox base" and keeps working for older kinds.
 
 ## 7. Safety and limits
 
-- Audit log: one row per tool call (user, client, project, tool, args with secrets redacted, result code, undo payload, time). Table `agent_actions` with `org_id` and RLS via `auth_org_ids()`; written by the server (declared in `service-role-uses.ts`). Shown in the editor as the step rows and a "History" list.
-- Destructive commands: a deny table next to the model (`rm -rf` outside the app dir, `git push --force`, `git reset --hard`, `curl | sh`, writes to `/vercel/feegahost`, reading env files). Blocked ones return a reason; "confirm" ones return a confirmation id the user approves in the editor before the next call. One table, no scattered `if`s.
-- Env values: write-only; `run_command` output is scrubbed of stored values; `printenv`/`.env` reads are on the deny table (best effort; the project's own code can still read them, as in section 9 of the base spec).
-- Spend: tools obey org caps, `MAX_SESSION`, idle lease; MCP never extends the lease (base spec 3.2) but `sandbox_start` counts toward the open limit; per-user rate limit per tool; per-client request cap.
-- Prompt injection: tool results are data; web-fetched or repo text cannot grant scopes; `admin` tools always need an in-editor confirmation.
+- Deny and confirm table (one place, beside `ANSWERS`): `rm -rf` outside the app dir, `git push --force`, `git reset --hard`, `curl | sh`, reads of env files, writes under the host dir. Blocked returns a reason; "confirm" kinds return a confirmation id the user approves in the panel before the agent retries (the host holds the pending ask).
+- Env values: write-only; command output is scrubbed of stored values; the project's own code can still read them (base spec section 9).
+- Spend: org caps, `MAX_SESSION`, idle lease; wake counts toward the open limit; per-user rate limit per tool and `MAX_OPEN_ASKS` per session.
+- Relay isolation: token is per session; an agent cannot address another `sid`; output and file sizes capped (`MAX_FILE_CHARS`, `MAX_PNG_CHARS`).
+- Prompt injection: tool results are data; `admin` tools always need an in-panel confirmation.
 
 ## 8. Terms finding (why connector only)
 
@@ -121,30 +134,38 @@ Primary sources: [Consumer Terms](https://www.anthropic.com/legal/consumer-terms
 
 - Allowed: the Claude.ai connector. Anthropic's own client calls our MCP server; Feega never touches a Claude login or key.
 - Not allowed: offering Claude.ai login in our app, or routing requests through a user's plan credentials. Docs: Anthropic "does not permit third-party developers to offer Claude.ai login", and developers "may not collect, store, or intermediate" Claude credentials.
-- Out of scope by founder decision: any agent CLI in the sandbox and any user API key path. The user's Claude account is used only inside Anthropic's own app.
-- Check before launch: Anthropic reviews connectors for the directory, not for custom ones; a custom connector needs no approval ([add by URL](https://claude.com/docs/connectors/custom/add-unlisted)). Listing in the directory is optional and later.
+- Out of scope by founder decision: any agent CLI in the sandbox and any user API key path.
+- A custom connector needs no Anthropic approval ([add by URL](https://claude.com/docs/connectors/custom/add-unlisted)); directory listing is optional and later.
 
 ## 9. Phases (each shippable)
 
-1. Smallest useful slice, web only, no host release: connect flow, OAuth scopes, audit table, panel with connect state and live steps and Undo; tools `sandbox_status`, `sandbox_start`, `list_files`, `search_files`, `read_file`, `edit_file` (with `summary`), `create_file`, `run_command` (non-streamed, tail, 60 s cap, deny table), `dev_server` (status, restart, logs), `screenshot`. Acceptance: from a phone with the connector added, Claude wakes a project and shortens the hero headline; the editor tab shows the steps and the new headline; Undo restores it; connect from empty chat takes under 60 s.
-2. Env vars (list/set/delete, write-only), git (diff, commit, open PR), share link, confirmation flow for risky commands, streaming command output.
-3. Host release: `visual_edit`, `Search`, `ApplyEdit` (`AskKind`), writes through the host journal; rebuilt base snapshot.
-4. Local agent in the panel: "Connect your local agent" with the same live steps; Anthropic directory listing if wanted.
+0. Relay and host groundwork: `AGENT_RULES` table replacing `NEEDS`, `lvl` claim, per-kind timeouts, presence entry. Relay deploy first (backward compatible), then host release.
+1. Smallest useful slice: from a phone with the connector added, Claude wakes the project, shortens the hero headline, the user sees it live on the canvas and undoes it.
+   - Relay deploy: `lvl` check, `AGENT_RULES` timeouts, agent presence.
+   - Host release: `Status`, `ListFiles`, `SearchFiles` (small), `ReadFile`/`WriteFile` (exist) with `summary` on the step, `Undo`, `ToView.AgentStep`, `AgentPause`; `Screenshot` (exists).
+   - Web: scopes, wake-and-wait, tools `sandbox_status`, `sandbox_start`, `list_files`, `search_files`, `read_file`, `edit_file`, `undo`, `screenshot`; panel with connect state, presence, steps, Undo, Pause; audit table; deep link and QR; suggested prompts.
+2. Commands and dev server: `ExecStart`/`ExecRead`, `DevServer`, deny table, streamed output via progress notifications; `create_file`, `delete_file`.
+3. Git and env vars: `GitDiff`, `GitCommit`, `GitPr` (host release); env API tools (web only); confirmation flow; share link.
+4. Editor tools: `VisualEdit`; local agent in the panel with the same steps; directory listing if wanted.
+
+Releases: relay deploy in phases 0, 1 and 2 (small), host `feega` npm release in phases 1, 2, 3 and 4, web deploy every phase. A sandbox picks up a new host only after a base snapshot rebuild and per-project reinstall of the pinned host (`HOST_PACKAGE` marker), so older sandboxes lag; the version-skew message above covers it.
 
 ## 10. Open questions for the founder
 
-1. Phase 1 writes bypass the host undo journal. Accept audit-log undo, or hold for a host release?
-2. Is "copy a first prompt, then paste in Claude" acceptable as the suggestion mechanism (we cannot prefill Claude chat)? It adds one step to the under-60 s target.
-3. Which commands need confirmation vs block outright (package installs, network calls)? Confirmation happens in the Feega panel, so the agent waits on the user.
-4. Audit rows and redacted args: keep 30 days or forever?
-5. Free plan: Claude Free allows one custom connector; do sandbox tools gate on Cloud plan only?
-6. Should Pause be per project or per connection?
-7. Directory listing with Anthropic (more trust, a review) now or after launch?
+1. Command streaming by start and poll (no long socket) is my design. Acceptable latency of about 1 s per chunk, or do you want a WebSocket from the relay to the MCP later?
+2. Agent edits that conflict with a human typing at the same moment: the existing journal replay rule applies (the agent's write is refused if the file moved). Should the agent instead retry automatically once?
+3. "Copy a first prompt, then paste in Claude" as the suggestion mechanism (we cannot prefill Claude chat). OK, given it adds one step?
+4. Which commands need confirmation vs block outright (package installs, network calls)? Confirmation is in the panel, so the agent waits on a human.
+5. Audit rows and redacted args: keep 30 days or forever?
+6. Pause per project or per connection?
+7. Sandbox base rebuild and host reinstall policy for existing projects after each host release: reinstall on next wake (my recommendation) or only on user action?
+8. Free plan: Claude Free allows one custom connector; do sandbox tools gate on Cloud plan only?
+9. Directory listing with Anthropic now or after launch?
 
 ## 11. Telemetry (add to `EVENTS` and the `usage_event_kinds` registry)
 
-Server: `mcp_connect_started`, `mcp_connect_done` (client, scopes), `mcp_tool_call` and `mcp_session` (exist; add tool, level, ms, result), `mcp_tool_blocked`, `mcp_tool_confirmed`, `agent_step_undone` (ok or conflict), `agent_paused`, `agent_first_edit` (ms from first panel view to first applied edit, clicks).
-Client: `agent_setup_shown`, `agent_connect_clicked` (desktop link, QR, local agent), `agent_prompt_copied`, `agent_panel_state` (connected, idle, working). Stats: time to first AI edit p50/p90, share under 60 s, drop-off between click, Claude dialog and Feega sign-in, tool error rate, undo rate, blocked-command rate, spend per agent session.
+Server: `mcp_connect_started`, `mcp_connect_done` (client, scopes), `mcp_tool_call` and `mcp_session` (exist; add tool, level, ms, result), `mcp_tool_blocked`, `mcp_tool_confirmed`, `mcp_host_outdated` (kind unknown to the host), `mcp_wake_waited` (ms), `agent_step_undone` (ok or conflict), `agent_paused`, `agent_first_edit` (ms from first panel view to first applied edit, clicks).
+Client: `agent_setup_shown`, `agent_connect_clicked` (desktop link, QR, local agent), `agent_prompt_copied`, `agent_panel_state` (connected, idle, working). Stats: time to first AI edit p50/p90, share under 60 s, drop-off between click, Claude dialog and Feega sign-in, ask latency per kind, ask timeouts, undo rate, blocked-command rate.
 
 ## Sources
 
