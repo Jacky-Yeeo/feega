@@ -102,7 +102,7 @@ describe('project env vars reach the sandbox', () => {
 
     await openSandbox(deps, input());
 
-    expect(Object.keys(runs(provider)[0].env).sort()).toEqual(['FEEGA_SHARE_EXPIRES_AT', 'FEEGA_SHARE_HOST_TOKEN', 'FEEGA_SHARE_SID', 'FEEGA_SHARE_URL']);
+    expect(Object.keys(runs(provider)[0].env).sort()).toEqual(['FEEGA_CLOUD_PROJECT', 'FEEGA_SHARE_EXPIRES_AT', 'FEEGA_SHARE_HOST_TOKEN', 'FEEGA_SHARE_SID', 'FEEGA_SHARE_URL']);
   });
 });
 

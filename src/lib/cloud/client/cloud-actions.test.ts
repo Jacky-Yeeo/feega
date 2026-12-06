@@ -40,6 +40,10 @@ describe('onCloudAction', () => {
 });
 
 describe('cloudStateOf', () => {
+  it('names the project for the environment variables row', () => {
+    expect(cloudStateOf({ account: { signIn: SignIn.SignedIn }, ready: true, envProject: 'ada--shop' }).envProject).toBe('ada--shop');
+  });
+
   it('turns the account into the signed-in state with the login', () => {
     expect(cloudStateOf({ account: { signIn: SignIn.SignedIn, login: 'ada' }, ready: true })).toEqual({ signIn: CloudSignIn.SignedIn, login: 'ada', ready: true, refused: undefined, pullRequest: undefined });
   });

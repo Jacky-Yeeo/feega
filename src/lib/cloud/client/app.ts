@@ -487,7 +487,7 @@ const facts: { ready: boolean; refused?: string; pullRequest?: string; draft?: b
 let webEmail = '';
 
 function tellState() {
-  editor.contentWindow?.postMessage({ kind: CLOUD_STATE, state: cloudStateOf({ account, ...facts }) }, location.origin);
+  editor.contentWindow?.postMessage({ kind: CLOUD_STATE, state: cloudStateOf({ account, ...facts, envProject: slugOfRepo(opened.repo) }) }, location.origin);
   if (webEmail) {
     editor.contentWindow?.postMessage(accountMessageOf(webEmail), location.origin);
   }

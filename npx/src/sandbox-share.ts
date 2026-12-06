@@ -1,7 +1,7 @@
 import type { StartedSession } from '../../inspect/src/host/cloud-api';
 import type { ShareApi } from '../../inspect/src/host/share/share-host';
 
-export type AttachedShare = { sid: string; hostToken: string; url: string; expiresAt: string };
+export type AttachedShare = { sid: string; hostToken: string; url: string; expiresAt: string; project?: string };
 
 const HOST_NAME = 'Feega Cloud';
 

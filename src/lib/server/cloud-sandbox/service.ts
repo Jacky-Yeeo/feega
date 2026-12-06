@@ -117,7 +117,7 @@ async function envOf(deps: Deps, share: SharedSession, input: OpenInput): Promis
   const expMs = Math.min(share.expiresAtMs, deps.nowMs() + MAX_SESSION_MS);
   const hostToken = await deps.shares.hostToken({ sid: share.sid, orgId: input.orgId, hostId: input.userId, expMs });
 
-  return { ...(await deps.projectEnv(input.project.id)), ...hostEnv({ sid: share.sid, hostToken, url: share.url, expiresAt: new Date(expMs).toISOString() }) };
+  return { ...(await deps.projectEnv(input.project.id)), ...hostEnv({ sid: share.sid, hostToken, url: share.url, expiresAt: new Date(expMs).toISOString(), project: input.project.id }) };
 }
 
 async function startHost(deps: Deps, name: string, share: SharedSession, input: OpenInput): Promise<void> {

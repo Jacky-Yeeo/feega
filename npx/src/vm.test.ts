@@ -59,6 +59,33 @@ describe('editorWiring in a sandbox', () => {
   });
 });
 
+describe('a Cloud sandbox knows its project', () => {
+  it('reads the project id the server put in the environment', () => {
+    expect(hostModeOf({ ...ATTACH, FEEGA_CLOUD_PROJECT: 'p1' })).toEqual({ mode: HostMode.Sandbox, share: { ...attached, project: 'p1' } });
+  });
+
+  it('tells the editor which project a share belongs to', () => {
+    const sent: ViewMessage[] = [];
+    const wiring = editorWiring({ mode: HostMode.Sandbox, share: { ...attached, project: 'p1' } });
+    const share = { kind: ToView.Share, state: 'live' } as unknown as ViewMessage;
+
+    wiring.transport({ send: (m) => sent.push(m), receive: () => undefined }).send(share);
+
+    expect(sent).toEqual([{ ...share, cloudProject: 'p1' }]);
+  });
+
+  it('leaves every other message and a project-less sandbox alone', () => {
+    const sent: ViewMessage[] = [];
+    const status = { kind: ToView.Status, text: 'hi' } as ViewMessage;
+    const share = { kind: ToView.Share, state: 'live' } as unknown as ViewMessage;
+
+    editorWiring({ mode: HostMode.Sandbox, share: { ...attached, project: 'p1' } }).transport({ send: (m) => sent.push(m), receive: () => undefined }).send(status);
+    editorWiring({ mode: HostMode.Sandbox, share: attached }).transport({ send: (m) => sent.push(m), receive: () => undefined }).send(share);
+
+    expect(sent).toEqual([status, share]);
+  });
+});
+
 describe('previewedTransport', () => {
   it('shows the app through the VM preview address of its port, under the Cloud bar alone', () => {
     const sent: ViewMessage[] = [];
