@@ -40,13 +40,21 @@ export type AgentStep = {
   flash?: Source;
 };
 
+export enum MessageKind {
+  Note = 'note',
+  Question = 'question',
+  Done = 'done'
+}
+
+export type AgentMessage = { id: string; kind: MessageKind; text: string; at: number };
+
 export type CloudAgent = {
   view: AgentView;
   connector: string;
   project: string;
   prompts: string[];
-  summary: string;
   steps: AgentStep[];
+  messages: AgentMessage[];
   problem: Problem | null;
   paused: boolean;
 };
@@ -61,7 +69,7 @@ export const CLAUDE_URL = 'https://claude.ai';
 
 export const connectLink = (): string => `${CONNECTORS_URL}?modal=add-custom-connector&connectorName=${CONNECTOR_NAME}&connectorUrl=${encodeURIComponent(MCP_URL)}`;
 
-export const NOT_CONNECTED: CloudAgent = { view: AgentView.Setup, connector: '', project: '', prompts: [], summary: '', steps: [], problem: null, paused: false };
+export const NOT_CONNECTED: CloudAgent = { view: AgentView.Setup, connector: '', project: '', prompts: [], steps: [], messages: [], problem: null, paused: false };
 
 export type ProblemCopy = { title: string; hint: string; action: string };
 
@@ -81,6 +89,13 @@ export const STEP_VERB: Record<StepKind, string> = {
   [StepKind.Server]: 'Restarted',
   [StepKind.Screenshot]: 'Screenshot'
 };
+
+export type TimelineItem = { at: number; step: AgentStep } | { at: number; message: AgentMessage };
+
+export const timelineOf = (agent: CloudAgent): TimelineItem[] =>
+  [...agent.steps.map((step) => ({ at: step.at, step })), ...agent.messages.map((message) => ({ at: message.at, message }))].sort((a, b) => a.at - b.at);
+
+export const PROMISE = '€0 for AI. Use the Claude you already have.';
 
 export const undoable = (step: AgentStep): boolean => step.kind === StepKind.Edit && step.status === StepStatus.Done;
 

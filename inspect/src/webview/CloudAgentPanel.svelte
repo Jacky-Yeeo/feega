@@ -14,7 +14,8 @@
   import Terminal from '@lucide/svelte/icons/terminal';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Unplug from '@lucide/svelte/icons/unplug';
-  import { AgentView, CLAUDE_URL, CONFLICT_COPY, PROBLEMS, StepKind, StepStatus, STEP_VERB, clockOf, connectLink, promptWithProject, undoable, working, type AgentStep, type CloudAgent } from './cloud-agent';
+  import { markdown } from './ai-markdown';
+  import { AgentView, CLAUDE_URL, MessageKind, PROMISE, timelineOf, CONFLICT_COPY, PROBLEMS, StepKind, StepStatus, STEP_VERB, clockOf, connectLink, promptWithProject, undoable, working, type AgentStep, type CloudAgent } from './cloud-agent';
   import { qrPath } from './qr';
 
   type Props = {
@@ -40,6 +41,7 @@
   const link = connectLink();
   const qr = qrPath(link);
   const busy = $derived(working(agent));
+  const timeline = $derived(timelineOf(agent));
 
   async function copy(prompt: string) {
     await navigator.clipboard?.writeText(promptWithProject(prompt, agent.project));
@@ -75,6 +77,7 @@
       <span class="mark"><Sparkles size={18} /></span>
       <h2>Let Claude edit this page</h2>
       <p class="why">Claude changes your code. Every step lands here, with undo.</p>
+      <p class="promise" data-testid="agent-promise"><Check size={13} />{PROMISE}</p>
     </section>
 
     <div class="actions">
@@ -126,11 +129,18 @@
       </div>
     {/if}
 
-    {#if agent.steps.length}
+    {#if timeline.length}
       <section class="run" data-testid="agent-run">
-        {#if agent.summary}<p class="summary" data-testid="agent-summary">{agent.summary}</p>{/if}
         <ol class="steps">
-          {#each agent.steps as step, i (step.id)}
+          {#each timeline as item, i (item.at)}
+            {#if 'message' in item}
+              {@const message = item.message}
+              <li class="bubble {message.kind}" style={`--i:${i}`} data-testid="agent-message" data-kind={message.kind}>
+                <div class="md">{@html markdown(message.text)}</div>
+                {#if message.kind === MessageKind.Question}<a class="reply" href={CLAUDE_URL} target="_blank" rel="noopener" data-testid="agent-reply">Reply in Claude<ExternalLink size={11} /></a>{/if}
+              </li>
+            {:else}
+            {@const step = item.step}
             {@const Icon = STEP_ICONS[step.kind]}
             <li class="step" class:undone={step.status === StepStatus.Undone} style={`--i:${i}`} data-testid="agent-step" data-status={step.status}>
               <span class="glyph">
@@ -154,6 +164,7 @@
                 </div>
               {/if}
             </li>
+            {/if}
           {/each}
         </ol>
       </section>
@@ -220,6 +231,84 @@
     color: var(--ui-text-2);
     font-size: var(--ui-text-sm);
     line-height: 1.45;
+  }
+
+  .promise {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin-top: 10px;
+    padding: 6px 10px;
+    border-radius: var(--ui-radius-full);
+    background: color-mix(in srgb, var(--agent-orange) 10%, transparent);
+    color: var(--ui-text);
+    font-size: var(--ui-text-xs);
+    line-height: 1.35;
+  }
+
+  .promise :global(svg) {
+    flex: none;
+    color: var(--agent-orange);
+  }
+
+  .bubble {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: fit-content;
+    max-width: 92%;
+    margin: 6px 0;
+    padding: 9px 12px;
+    border-radius: var(--ui-radius-lg);
+    background: var(--ui-input);
+    color: var(--ui-text);
+    font-size: 12.5px;
+    line-height: 1.45;
+    animation: rise 340ms calc(var(--i) * 70ms) var(--ease) both;
+  }
+
+  .bubble.done {
+    background: color-mix(in srgb, var(--agent-blue) 12%, transparent);
+  }
+
+  .bubble.question {
+    background: color-mix(in srgb, var(--agent-orange) 10%, transparent);
+  }
+
+  .md :global(p) {
+    margin: 0;
+  }
+
+  .md :global(p + p) {
+    margin-top: 6px;
+  }
+
+  .md :global(code) {
+    padding: 0 4px;
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-input-hover);
+    font-size: 11.5px;
+  }
+
+  .md :global(ul) {
+    margin: 4px 0 0;
+    padding-left: 16px;
+  }
+
+  .reply {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--agent-orange);
+    font-size: var(--ui-text-xs);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .reply:hover {
+    text-decoration: underline;
   }
 
   .actions {
@@ -314,6 +403,8 @@
   }
 
   .qr-inner {
+    display: flex;
+    justify-content: center;
     overflow: hidden;
     min-height: 0;
   }

@@ -3,10 +3,11 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { ToView, type Source } from '../src/messages.ts';
-import { AgentView, NOT_CONNECTED, Problem, StepKind, StepStatus, type AgentStep, type CloudAgent } from '../src/webview/cloud-agent.ts';
+import { AgentView, MessageKind, NOT_CONNECTED, Problem, StepKind, StepStatus, type AgentStep, type CloudAgent } from '../src/webview/cloud-agent.ts';
 import { openPanel } from './harness.mts';
 
 const SHOTS = process.env.SHOTS_DIR!;
+const SUFFIX = process.env.SHOT_SUFFIX ?? '';
 const APP = process.env.INSPECT_APP_ROOT!;
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
@@ -26,7 +27,11 @@ const steps = (flash: Source): AgentStep[] => [
   { id: 'shot', kind: StepKind.Screenshot, label: '', at: T0 + 8000, status: StepStatus.Running }
 ];
 
-const SUMMARY = 'Cut the hero headline to five words.';
+const messages: CloudAgent['messages'] = [
+  { id: 'm1', kind: MessageKind.Note, text: "Starting: I'll shorten the hero headline.", at: T0 - 1000 },
+  { id: 'm2', kind: MessageKind.Done, text: "**Done.** Headline is now *Edit your app visually*.\n\nWant me to tighten the subtitle too?", at: T0 + 9000 },
+  { id: 'm3', kind: MessageKind.Question, text: 'Keep the **Start free** button as is, or match the brand orange?', at: T0 + 10000 }
+];
 
 const { page, pickAt, reply, close } = await openPanel(APP);
 const hero = (await pickAt('h1'))!;
@@ -38,8 +43,8 @@ const send = async (agent: CloudAgent) => {
 };
 
 const shoot = async (name: string) => {
-  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
-  await page.locator('[data-testid=right-bar]').screenshot({ path: join(SHOTS, `${name}-panel.png`) });
+  await page.screenshot({ path: join(SHOTS, `${name}${SUFFIX}.png`) });
+  await page.locator('[data-testid=right-bar]').screenshot({ path: join(SHOTS, `${name}-panel${SUFFIX}.png`) });
 };
 
 async function openAgentTab(p: Page) {
@@ -74,19 +79,22 @@ async function states(prefix: string) {
     await page.frameLocator('[data-testid=app-frame]').locator('h1').evaluate((el, text) => (el.textContent = text), SHORT_HEADLINE);
     await page.waitForTimeout(300);
   }
-  await reply({ kind: ToView.CloudAgent, agent: { ...CONNECTED, view: AgentView.Working, summary: SUMMARY, steps: steps(hero.source) } });
+  await reply({ kind: ToView.CloudAgent, agent: { ...CONNECTED, view: AgentView.Working, messages: messages.slice(0, 1), steps: steps(hero.source) } });
   await page.waitForTimeout(FLASH_PEAK_MS);
   if (prefix === 'desktop') {
     assert.ok(await page.locator('[data-testid=agent-flash]').count(), 'the canvas flashes the changed element');
   }
   await shoot(`4-working-${prefix}`);
 
+  await send({ ...CONNECTED, view: AgentView.Working, messages, steps: steps(hero.source).map((s) => ({ ...s, status: StepStatus.Done })) });
+  await shoot(`4c-done-${prefix}`);
+
   await page.locator('[data-testid=agent-undo]').click();
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await page.locator('[data-testid=agent-step][data-status=undone]').count(), 1);
   await shoot(`4b-undone-${prefix}`);
 
-  await send({ ...CONNECTED, view: AgentView.Working, summary: SUMMARY, steps: steps(hero.source).map((s) => ({ ...s, status: s.id === 'edit' ? StepStatus.Changed : StepStatus.Done })) });
+  await send({ ...CONNECTED, view: AgentView.Working, steps: steps(hero.source).map((s) => ({ ...s, status: s.id === 'edit' ? StepStatus.Changed : StepStatus.Done })) });
   assert.equal(await page.locator('[data-testid=agent-conflict]').count(), 1);
   await shoot(`5a-undo-conflict-${prefix}`);
 
