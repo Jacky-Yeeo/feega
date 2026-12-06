@@ -13,6 +13,7 @@ import type { AcpAgent, AcpId } from './host/ai/acp-agents';
 import type { AgentEvent, ConfigView, ImageRef, ModeView, Picture } from './host/ai/agent-session';
 import type { Alert } from './host/ai/agent-alert';
 import type { Item } from './host/ai/transcript';
+import type { CloudAgent } from './webview/cloud-agent';
 import type { Policy } from './host/ai/permission-policy';
 import type { LiveEditAsk } from '@feega/live-edit/live-ask';
 import type { Place } from '@feega/live-edit/move-node';
@@ -488,6 +489,7 @@ export enum ToView {
   Peers = 'peers',
   CloudState = 'cloud-state',
   AiAgents = 'ai-agents',
+  CloudAgent = 'cloud-agent',
   AiState = 'ai-state',
   AiEvent = 'ai-event',
   AiPolicy = 'ai-policy',
@@ -724,6 +726,7 @@ export type ViewMessage =
   | { kind: ToView.Peers; peers: Present[] }
   | { kind: ToView.CloudState; state: CloudState }
   | { kind: ToView.AiAgents; agents: AcpAgent[] }
+  | { kind: ToView.CloudAgent; agent: CloudAgent }
   | { kind: ToView.AiState; state: AiState; agent?: AcpId; chat?: string; images?: boolean }
   | { kind: ToView.AiEvent; event: AgentEvent; chat?: string }
   | { kind: ToView.AiPolicy; policy: Policy }
