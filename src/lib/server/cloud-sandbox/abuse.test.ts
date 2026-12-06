@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Denial, ELIGIBILITY, gateOf, type Facts } from './abuse';
+import { Denial, ELIGIBILITY, Takeover, gateOf, swapOf, type Facts, type Rival } from './abuse';
 
 const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 11, 6, 12, 0, 0);
@@ -99,5 +99,52 @@ describe('the gate before a sandbox opens', () => {
 
     expect(gateOf(facts({ paused: true, live, account: { emailConfirmed: false, createdAtMs: NOW } }))).toMatchObject({ why: Denial.EmailUnconfirmed });
     expect(gateOf(facts({ paused: true, live }))).toMatchObject({ why: Denial.Paused });
+  });
+});
+
+const rival = (over: Partial<Rival> = {}): Rival => ({ id: 'r1', projectId: 'p1', startedAtMs: NOW - HOUR, visitors: 0, ...over });
+const mine = { createdBy: 'ada', orgId: 'org' };
+
+describe('what to do with a sandbox that blocks the next one', () => {
+  it('stops the user own sandbox when nobody else is in it', () => {
+    expect(swapOf(facts({ live: [mine] }), [rival()])).toEqual({ takeover: Takeover.Stop, rival: rival() });
+  });
+
+  it('asks before stopping one that has visitors', () => {
+    const busy = rival({ visitors: 2 });
+
+    expect(swapOf(facts({ live: [mine] }), [busy])).toEqual({ takeover: Takeover.Ask, rival: busy });
+  });
+
+  it('stops the oldest of the ones nobody is in', () => {
+    const old = rival({ id: 'old', startedAtMs: NOW - 5 * HOUR });
+    const recent = rival({ id: 'new', startedAtMs: NOW - HOUR });
+
+    expect(swapOf(facts({ allowance: PAID, live: [mine, mine] }), [recent, old])).toMatchObject({ takeover: Takeover.Stop, rival: { id: 'old' } });
+  });
+
+  it('stops the empty one rather than asking about a busier older one', () => {
+    const busyOld = rival({ id: 'busy', startedAtMs: NOW - 5 * HOUR, visitors: 1 });
+    const emptyNew = rival({ id: 'empty', startedAtMs: NOW - HOUR });
+
+    expect(swapOf(facts({ allowance: PAID, live: [mine, mine] }), [busyOld, emptyNew])).toMatchObject({ takeover: Takeover.Stop, rival: { id: 'empty' } });
+  });
+
+  it('refuses when the gate would still be closed with the rival gone', () => {
+    const refusals = [facts({ live: [mine], paused: true }), facts({ live: [mine], account: { emailConfirmed: false, createdAtMs: NOW - 48 * HOUR } })];
+
+    for (const closed of refusals) {
+      expect(swapOf(closed, [rival()])).toEqual({ takeover: Takeover.Refuse });
+    }
+  });
+
+  it('refuses when the org is full of other people sandboxes', () => {
+    const live = [mine, { createdBy: 'bob', orgId: 'org' }, { createdBy: 'eve', orgId: 'org' }];
+
+    expect(swapOf(facts({ live }), [rival()])).toEqual({ takeover: Takeover.Refuse });
+  });
+
+  it('refuses when the user has no sandbox of their own to stop', () => {
+    expect(swapOf(facts({ live: [{ createdBy: 'bob', orgId: 'org' }] }), [])).toEqual({ takeover: Takeover.Refuse });
   });
 });

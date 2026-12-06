@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import BootStatus from '$lib/cloud/ui/BootStatus.svelte';
-  import { Action, Phase, backoffMs, bootOf, enterEditor, pollMsOf, problemOf, viewOf, type Reply, type View } from '$lib/cloud/client/sandbox-view';
+  import { Action, Phase, backoffMs, bootOf, enterEditor, noticeOf, pollMsOf, problemOf, viewOf, type Reply, type View } from '$lib/cloud/client/sandbox-view';
 
   let { data } = $props();
 
   type Status = { state: string | null; sid: string | null; warnInMs: number | null; failedStage?: string | null; failedReason?: string | null };
 
   const TICK_MS = 1000;
-  const post = (path: string) => fetch(`/api/cloud/sandbox/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: data.project }) });
+  const post = (path: string, project: string = data.project) => fetch(`/api/cloud/sandbox/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project }) });
 
   async function replyOf(response: Response): Promise<Reply> {
     const body = await response.json().catch(() => ({}));
@@ -19,6 +19,7 @@
   let status = $state<Status>({ state: null, sid: null, warnInMs: null });
   let problem = $state<View | null>(null);
   let opening = $state(false);
+  let notice = $state<string | null>(null);
   let failures = $state(0);
   let retryAt = $state(0);
   let now = $state(Date.now());
@@ -43,7 +44,7 @@
       return;
     }
 
-    const found = problemOf(await replyOf(response), data.project);
+    const found = problemOf(await replyOf(response), data.project, data.name);
     if (found && found.action !== Action.Retry) {
       problem = found;
     }
@@ -54,7 +55,7 @@
     problem = null;
     const response = await post('open').catch(() => null);
     const reply = response ? await replyOf(response) : null;
-    const found = problemOf(reply, data.project);
+    const found = problemOf(reply, data.project, data.name);
     problem = found;
     if (found?.action === Action.Retry) {
       retryAt = Date.now() + backoffMs(failures);
@@ -62,6 +63,7 @@
     }
     if (!found && reply) {
       failures = 0;
+      notice = noticeOf(reply.body, data.name) ?? notice;
       const { state, sid } = reply.body as { state?: string | null; sid?: string | null };
       status = { ...status, state: state ?? status.state, sid: sid ?? status.sid };
     }
@@ -70,6 +72,10 @@
   }
 
   async function act(action: Action) {
+    if (action === Action.Swap && view.swap) {
+      await post('stop', view.swap.projectId);
+      await open();
+    }
     if (action === Action.Stay) {
       await post('stay');
     }
@@ -100,6 +106,12 @@
 <svelte:head><title>{data.name} - Feega</title></svelte:head>
 
 <BootStatus repo={data.name} phase={boot?.phase ?? EDITOR_LOADER} failure="" exit={null} refused={null} crash={null} problem={boot?.problem ?? null} onretry={() => act(view.action)} log={() => ''} />
+
+{#if notice}
+  <aside class="toast" role="status" data-testid="sandbox-swap-notice">
+    <span>{notice}</span>
+  </aside>
+{/if}
 
 {#if toast}
   <aside class="toast" role="alert" data-testid="sandbox-stay-toast">

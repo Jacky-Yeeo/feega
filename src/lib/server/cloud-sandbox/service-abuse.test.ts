@@ -5,7 +5,7 @@ import { Subject } from './anomaly';
 import { HOUR_MS } from './limits';
 import { sandboxStore } from './ledger-db';
 import { SandboxState } from './states';
-import { Outcome, openSandbox, type Deps, type OpenInput } from './service';
+import { Outcome, openSandbox, stopSandbox, type Deps, type OpenInput } from './service';
 import { fakeProvider } from './testing/fake-provider';
 
 const NOW = Date.UTC(2026, 11, 6, 12, 0, 0);
@@ -28,6 +28,7 @@ const input = (over: Partial<OpenInput> = {}): OpenInput => ({
 });
 
 function setup() {
+  const crowd: Record<string, number> = {};
   const provider = fakeProvider(NOW);
   const store = sandboxStore(fakeDb({}, { unique: UNIQUE }));
   const deps: Deps = {
@@ -39,7 +40,7 @@ function setup() {
     projectEnv: async () => ({}),
     region: 'fra1',
     shares: {
-      fresh: async () => null,
+      fresh: async () => null, visitors: async (sid) => crowd[sid] ?? 0,
       session: async () => null,
       start: async () => ({ sid: 'sid1', url: 'https://oh.feega.app/s/sid1', expiresAtMs: NOW + 12 * HOUR_MS, ended: false }),
       touch: async () => undefined,
@@ -47,7 +48,7 @@ function setup() {
     }
   };
 
-  return { deps, provider, store };
+  return { deps, provider, store, crowd };
 }
 
 const untouched = (provider: ReturnType<typeof fakeProvider>) => provider.calls.filter((call) => ['create', 'wake', 'run', 'write'].includes(call.op));
@@ -93,11 +94,52 @@ describe('opening a sandbox past the abuse gate', () => {
     expect(await openSandbox(deps, input())).toMatchObject({ outcome: Outcome.Started });
   });
 
-  it('refuses a second sandbox of the same user while the first is live', async () => {
-    const { deps } = setup();
+  const OTHER = { id: OTHER_PROJECT, name: 'blog', repo: 'acme/blog' };
+
+  it('stops the sandbox nobody else is in to open the next one', async () => {
+    const { deps, store, provider } = setup();
     await openSandbox(deps, input());
 
-    expect(await openSandbox(deps, input({ project: { id: OTHER_PROJECT, name: 'blog', repo: 'acme/blog' } }))).toMatchObject({ outcome: Outcome.Refused, why: Denial.LimitConcurrent });
+    expect(await openSandbox(deps, input({ project: OTHER }))).toMatchObject({ outcome: Outcome.Started, paused: PROJECT });
+    expect((await store.byProject(PROJECT))?.state).toBe(SandboxState.Stopped);
+    expect((await store.byProject(OTHER_PROJECT))?.state).toBe(SandboxState.Installing);
+    expect(provider.calls.some((call) => call.op === 'stop')).toBe(true);
+  });
+
+  it('wakes the paused sandbox again later by swapping back', async () => {
+    const { deps, store } = setup();
+    await openSandbox(deps, input());
+    await openSandbox(deps, input({ project: OTHER }));
+
+    expect(await openSandbox(deps, input())).toMatchObject({ outcome: Outcome.Waking, paused: OTHER_PROJECT });
+    expect((await store.byProject(OTHER_PROJECT))?.state).toBe(SandboxState.Stopped);
+  });
+
+  it('refuses and names the sandbox when someone else is in it', async () => {
+    const { deps, store, crowd } = setup();
+    await openSandbox(deps, input());
+    crowd.sid1 = 1;
+
+    expect(await openSandbox(deps, input({ project: OTHER }))).toEqual({ outcome: Outcome.Refused, why: Denial.LimitConcurrent, retryAtMs: null, rival: PROJECT });
+    expect((await store.byProject(PROJECT))?.state).toBe(SandboxState.Installing);
+    expect(await store.byProject(OTHER_PROJECT)).toBeNull();
+  });
+
+  it('never stops a sandbox somebody else started', async () => {
+    const { deps, store } = setup();
+    await openSandbox(deps, input({ userId: 'bob' }));
+
+    expect(await openSandbox(deps, input({ project: OTHER }))).toMatchObject({ outcome: Outcome.Started });
+    expect((await store.byProject(PROJECT))?.state).toBe(SandboxState.Installing);
+  });
+
+  it('opens once the user stops the one that had visitors', async () => {
+    const { deps, store, crowd } = setup();
+    await openSandbox(deps, input());
+    crowd.sid1 = 1;
+    await stopSandbox(deps, (await store.byProject(PROJECT))!);
+
+    expect(await openSandbox(deps, input({ project: OTHER }))).toMatchObject({ outcome: Outcome.Started });
   });
 
   it('still lets the same project be joined or reopened while live', async () => {

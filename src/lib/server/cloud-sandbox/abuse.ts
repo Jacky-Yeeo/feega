@@ -63,3 +63,43 @@ export function gateOf(facts: Facts): Gate {
 
   return rule ? { open: false, why: rule.why, retryAtMs: rule.retryAtMs(facts) } : { open: true };
 }
+
+export enum Takeover {
+  Stop = 'stop',
+  Ask = 'ask',
+  Refuse = 'refuse'
+}
+
+enum Occupancy {
+  Empty = 'empty',
+  Visited = 'visited'
+}
+
+export type Rival = { id: string; projectId: string; startedAtMs: number; visitors: number };
+
+export type Swap = { takeover: Takeover.Refuse } | { takeover: Takeover.Stop | Takeover.Ask; rival: Rival };
+
+const TAKEOVER_OF: Record<Occupancy, Takeover.Stop | Takeover.Ask> = {
+  [Occupancy.Empty]: Takeover.Stop,
+  [Occupancy.Visited]: Takeover.Ask
+};
+
+const PRIORITY: Record<Takeover.Stop | Takeover.Ask, number> = { [Takeover.Stop]: 0, [Takeover.Ask]: 1 };
+
+const takeoverOf = (rival: Rival) => TAKEOVER_OF[rival.visitors > 0 ? Occupancy.Visited : Occupancy.Empty];
+
+function withoutOne(facts: Facts): Facts {
+  const at = facts.live.findIndex((one) => one.createdBy === facts.userId);
+
+  return { ...facts, live: facts.live.filter((_, index) => index !== at) };
+}
+
+export function swapOf(facts: Facts, rivals: Rival[]): Swap {
+  if (!rivals.length || !gateOf(withoutOne(facts)).open) {
+    return { takeover: Takeover.Refuse };
+  }
+
+  const [first] = [...rivals].sort((a, b) => PRIORITY[takeoverOf(a)] - PRIORITY[takeoverOf(b)] || a.startedAtMs - b.startedAtMs);
+
+  return { takeover: takeoverOf(first), rival: first };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Action, Phase, backoffMs, bootOf, enterEditor, pollMsOf, problemOf, viewOf, type Reply } from './sandbox-view';
+import { Action, Phase, backoffMs, bootOf, enterEditor, noticeOf, pollMsOf, problemOf, viewOf, type Reply } from './sandbox-view';
 
 const member = true;
 const reply = (status: number, body: Record<string, unknown> = {}): Reply => ({ status, body });
@@ -248,5 +248,38 @@ describe('what the sandbox page shows', () => {
     const app = { state: 'down' as const, reason: 'feega: No dev script in package.json (scripts: build).' };
 
     expect(viewOf({ state: 'running', warnInMs: null, member, app })).toMatchObject({ phase: Phase.Ready, action: Action.OpenEditor, message: 'Your project is live. The app is not running. feega: No dev script in package.json (scripts: build).' });
+  });
+});
+
+describe('opening past the per-user limit', () => {
+  const rival = { id: '7c1f2a90-0000-4000-8000-000000000001', name: 'anomalia-leads' };
+  const refusal = reply(200, { outcome: 'refused', why: 'limit_concurrent', rival });
+
+  it('offers to stop the project that has people in it, and open this one', () => {
+    const view = problemOf(refusal, PROJECT, 'traidue');
+
+    expect(view).toMatchObject({ phase: Phase.Blocked, action: Action.Swap, message: 'anomalia-leads is running with other people in it.', swap: { projectId: rival.id, label: 'Stop anomalia-leads and open traidue' } });
+  });
+
+  it('puts that offer on the button of the refusal page', () => {
+    const boot = bootOf(problemOf(refusal, PROJECT, 'traidue')!, 0);
+
+    expect(boot?.problem).toMatchObject({ title: 'Cannot open', action: { kind: 'retry', label: 'Stop anomalia-leads and open traidue', disabled: false } });
+  });
+
+  it('keeps the plain refusal when no project is named', () => {
+    const view = problemOf(reply(200, { outcome: 'refused', why: 'limit_concurrent' }), PROJECT, 'traidue');
+
+    expect(view).toMatchObject({ phase: Phase.Blocked, action: Action.None });
+    expect(view?.swap).toBeUndefined();
+  });
+
+  it('says which project was paused to open this one', () => {
+    expect(noticeOf({ outcome: 'started', paused: rival }, 'traidue')).toBe('anomalia-leads was paused to open traidue');
+  });
+
+  it('says nothing when nothing was paused', () => {
+    expect(noticeOf({ outcome: 'started' }, 'traidue')).toBeNull();
+    expect(noticeOf({ outcome: 'refused', why: 'limit_concurrent' }, 'traidue')).toBeNull();
   });
 });

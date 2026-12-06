@@ -24,7 +24,7 @@ function setup(db: SupabaseClient = fakeDb({}, { unique: UNIQUE })) {
     host: { spec: 'feega@0.5.9' },
     projectEnv: async () => ({}),
     region: 'fra1',
-    shares: { fresh: async () => null, session: async () => null, start: async () => ({ sid: 's', url: 'u', expiresAtMs: NOW, ended: false }), touch: async () => undefined, hostToken: async () => 'h' }
+    shares: { fresh: async () => null, visitors: async () => 0, session: async () => null, start: async () => ({ sid: 's', url: 'u', expiresAtMs: NOW, ended: false }), touch: async () => undefined, hostToken: async () => 'h' }
   };
 
   return { deps, store };

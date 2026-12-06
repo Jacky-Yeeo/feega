@@ -18,13 +18,16 @@ export enum Action {
   Stay = 'stay',
   Wake = 'wake',
   Retry = 'retry',
+  Swap = 'swap',
   ConnectGithub = 'connect_github',
   Dashboard = 'dashboard'
 }
 
 export type ViewInput = { state: string | null; warnInMs: number | null; member: boolean; opening?: boolean; failure?: Failure; app?: AppReport };
 
-export type View = { phase: Phase; message: string; action: Action; href?: string; errorId?: string };
+export type Swap = { projectId: string; label: string };
+
+export type View = { phase: Phase; message: string; action: Action; href?: string; errorId?: string; swap?: Swap };
 
 export type Reply = { status: number; body: Record<string, unknown> };
 
@@ -120,7 +123,25 @@ function errorIdOf(body: Record<string, unknown>): string | undefined {
   return typeof candidate === 'string' && ERROR_ID.test(candidate) ? candidate : undefined;
 }
 
-export function problemOf(reply: Reply | null, projectId: string): View | null {
+type Named = { id: string; name: string };
+
+const namedOf = (value: unknown): Named | null => {
+  const { id, name } = (value ?? {}) as Partial<Named>;
+
+  return typeof id === 'string' && typeof name === 'string' ? { id, name } : null;
+};
+
+function swapView(rival: Named, openName: string): View {
+  return { phase: Phase.Blocked, message: `${rival.name} is running with other people in it.`, action: Action.Swap, swap: { projectId: rival.id, label: `Stop ${rival.name} and open ${openName}` } };
+}
+
+export function noticeOf(body: Record<string, unknown>, openName: string): string | null {
+  const paused = namedOf(body.paused);
+
+  return paused ? `${paused.name} was paused to open ${openName}` : null;
+}
+
+export function problemOf(reply: Reply | null, projectId: string, openName = ''): View | null {
   if (reply === null) {
     return { phase: Phase.Failed, ...TRANSIENT };
   }
@@ -128,6 +149,10 @@ export function problemOf(reply: Reply | null, projectId: string): View | null {
   const { status, body } = reply;
   if (body.outcome === REFUSED) {
     const why = String(body.why);
+    const rival = namedOf(body.rival);
+    if (why === 'limit_concurrent' && rival) {
+      return swapView(rival, openName);
+    }
 
     return blockedView(BY_REFUSAL[why] ?? unknownRefusal(why), projectId);
   }
@@ -164,6 +189,10 @@ const RETRY_LABEL: Partial<Record<Action, string>> = { [Action.Retry]: 'Retry', 
 function actionOf(view: View, waitMs: number): Problem['action'] {
   if (view.action === Action.ConnectGithub && view.href) {
     return { kind: ProblemKind.Link, label: GITHUB_LABEL, href: view.href };
+  }
+
+  if (view.action === Action.Swap && view.swap) {
+    return { kind: ProblemKind.Retry, label: view.swap.label, disabled: false };
   }
 
   const label = RETRY_LABEL[view.action];

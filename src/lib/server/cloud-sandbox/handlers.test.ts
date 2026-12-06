@@ -24,6 +24,7 @@ import { nameOf, type Deps } from './service';
 const NOW = Date.UTC(2026, 11, 5, 12, 0, 0);
 const ORG = '11111111-1111-4111-8111-111111111111';
 const PROJECT = '33333333-3333-4333-8333-333333333333';
+const OTHER = '44444444-4444-4444-8444-444444444444';
 const UNIQUE = { cloud_sandboxes: ['project_id'], cloud_sandbox_sessions: ['provider_session_id'] };
 const READY_ENV = { SANDBOX_ORG_IDS: ORG, VERCEL_SANDBOX_TOKEN: 't', VERCEL_SANDBOX_TEAM_ID: 'team', VERCEL_SANDBOX_PROJECT_ID: 'prj' };
 
@@ -33,7 +34,10 @@ const noHub = { userId: 'ada', hub: null } as never;
 function world(role = 'member', env: Record<string, string | undefined> = READY_ENV) {
   const provider = fakeProvider(NOW);
   const supabase = fakeDb(
-    { team_projects: [{ id: PROJECT, org_id: ORG, name: 'shop', repo: 'acme/shop' }], orgs_members: [{ org_id: ORG, user_id: 'ada', role }] },
+    { team_projects: [
+      { id: PROJECT, org_id: ORG, name: 'shop', repo: 'acme/shop' },
+      { id: OTHER, org_id: ORG, name: 'blog', repo: 'acme/blog' }
+    ], orgs_members: [{ org_id: ORG, user_id: 'ada', role }] },
     { unique: UNIQUE }
   );
   const store = sandboxStore(supabase);
@@ -45,7 +49,7 @@ function world(role = 'member', env: Record<string, string | undefined> = READY_
     host: { spec: 'feega@0.5.9' },
     projectEnv: async () => ({}),
     region: 'fra1',
-    shares: { fresh: async () => null, session: async () => null, start: async () => ({ sid: 'sid1', url: 'https://oh.feega.app/s/sid1', expiresAtMs: NOW + 3_600_000, ended: false }), touch: async () => undefined, hostToken: async () => 'host' }
+    shares: { fresh: async () => null, visitors: async () => 0, session: async () => null, start: async () => ({ sid: 'sid1', url: 'https://oh.feega.app/s/sid1', expiresAtMs: NOW + 3_600_000, ended: false }), touch: async () => undefined, hostToken: async () => 'host' }
   };
   mocks.db = supabase;
   mocks.deps = deps;
@@ -57,6 +61,23 @@ beforeEach(() => {
   mocks.deps = null;
   mocks.user = { id: 'ada', email_confirmed_at: CREATED_LONG_AGO, created_at: CREATED_LONG_AGO };
   mocks.plan = 'solo_free';
+});
+
+describe('opening past the per-user limit', () => {
+  it('names the project it paused to open this one', async () => {
+    world();
+    await openHandler(call, { project: PROJECT });
+
+    expect(await (await openHandler(call, { project: OTHER })).json()).toEqual({ outcome: 'started', sid: 'sid1', state: 'installing', paused: { id: PROJECT, name: 'shop' } });
+  });
+
+  it('names the project that blocks it when someone is inside', async () => {
+    const { deps } = world();
+    await openHandler(call, { project: PROJECT });
+    deps.shares.visitors = async () => 1;
+
+    expect(await (await openHandler(call, { project: OTHER })).json()).toEqual({ outcome: 'refused', why: 'limit_concurrent', retryAtMs: null, rival: { id: PROJECT, name: 'shop' } });
+  });
 });
 
 describe('the open handler', () => {

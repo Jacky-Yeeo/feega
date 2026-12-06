@@ -9,7 +9,7 @@ import { asBearer } from '$lib/server/projects/handlers';
 import { isProjectId } from '$lib/server/projects/validate';
 import type { Account } from './abuse';
 import { sandboxDeps } from './deps';
-import { activity, openSandbox, statusOf, stopSandbox, type Deps } from './service';
+import { activity, openSandbox, statusOf, stopSandbox, type Deps, type Opened } from './service';
 import { SandboxState } from './states';
 
 type Call = Pick<CloudCall, 'userId' | 'hub'> & { sessionToken?: string };
@@ -51,6 +51,25 @@ async function known(call: Call, body: Record<string, unknown>, action: OrgActio
 
 const accountOf = (user: Signed): Account => ({ emailConfirmed: Boolean(user.email_confirmed_at), createdAtMs: Date.parse(user.created_at ?? '') || Date.now() });
 
+type Named = { id: string; name: string };
+
+async function namedOf(supabase: SupabaseClient, id: string | undefined): Promise<Named | undefined> {
+  if (!id) {
+    return undefined;
+  }
+
+  const { data } = await supabase.from('team_projects').select('name').eq('id', id).maybeSingle();
+
+  return { id, name: (data as { name: string } | null)?.name ?? id };
+}
+
+async function withNames(supabase: SupabaseClient, opened: Opened) {
+  const { rival, paused, ...rest } = opened as Opened & { rival?: string; paused?: string };
+  const [rivalNamed, pausedNamed] = await Promise.all([namedOf(supabase, rival), namedOf(supabase, paused)]);
+
+  return { ...rest, ...(rivalNamed && { rival: rivalNamed }), ...(pausedNamed && { paused: pausedNamed }) };
+}
+
 const shaOf = (call: Call, repo: string) => call.hub?.headOf(repo, DEFAULT_REF).catch(() => null) ?? null;
 
 export async function openHandler(call: Call, body: Record<string, unknown>): Promise<Response> {
@@ -78,7 +97,7 @@ export async function openHandler(call: Call, body: Record<string, unknown>): Pr
     allowance: SANDBOX_ALLOWANCE[state]
   });
 
-  return json(opened);
+  return json(await withNames(supabase, opened));
 }
 
 export async function statusHandler(call: Call, body: Record<string, unknown>): Promise<Response> {

@@ -17,6 +17,12 @@ export function sharesDb(db: SupabaseClient, secret: string): SharePort {
       return live?.id ?? null;
     },
 
+    async visitors(sid, exceptUserId) {
+      const { data } = await db.from('share_members').select('user_id').eq('session_id', sid).neq('user_id', exceptUserId).is('removed_at', null);
+
+      return (data ?? []).length;
+    },
+
     async session(sid) {
       const row = await sessionById(db, sid);
 
