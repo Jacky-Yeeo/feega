@@ -23,6 +23,7 @@ The env vars branch `feat/cloud-env-vars` exists locally with no commits beyond 
 Feega competes with tools that ship a built-in agent. Since the agent lives elsewhere, the connect step is the product. Targets:
 
 - Zero to first AI edit in under 60 s, at most 2 clicks inside Feega: click "Connect Claude.ai", confirm in Claude (the dialog arrives prefilled), sign in to Feega once (OAuth consent), then type in Claude.
+- Promise, shown in the empty chat and the connect dialog copy: "Feega charges EUR 0 for AI. Use the AI you already pay for: Claude today, others later." Facts, verified in Anthropic's docs ([add by URL](https://claude.com/docs/connectors/custom/add-unlisted)): custom connectors work on Free, Pro, Max, Ultra, Team and Enterprise; "On the Free plan, you can add one custom connector", so a free Claude user can connect Feega, within Claude's own usage limits (those limits are Anthropic's, not ours, and the copy says so). The promise covers AI only: Cloud sandbox time stays on the Feega plan and its caps. On Team and Enterprise an Owner adds the connector for the organisation, so a member cannot connect alone; the panel says "ask your Claude owner to add Feega" with the admin deep link (`/admin-settings/connectors?modal=add-custom-connector...`).
 - ONE primary action in the empty chat on every device: "Connect Claude.ai". Secondary: "Connect your local agent" (desktop). Nothing else competes.
 - Desktop: the button opens the prefilled deep link in a new tab. Phone: the same link opens Claude.ai or the app; on a desktop editor the panel also shows a QR so a phone can connect.
 - Once connected, the panel never shows the setup again: it shows the agent state ("Connected: Claude, idle") and a "Copy a first prompt" row: suggestions from the open page ("make the hero headline shorter", "change the button colour to the brand orange"). One click copies the prompt with the project name, ready to paste in Claude; "Open Claude" jumps there. We cannot inject text into Claude.ai, and the spec does not pretend to.
@@ -61,7 +62,8 @@ The conversation lives in Claude.ai; the panel mirrors actions, not words. The a
 2. Steps come from the host journal: each write the agent makes already produces a journal step (`edits.agentWrite`) and a `ToView.RemoteWrite` message. The panel renders `edits.history()` rows by agent as compact steps, with the agent's one-line `summary` (required input on write tools, carried in the ask args and stored on the step). Commands and other non-file tools are posted as a new `ToView.AgentStep { id, tool, label, status }` from the host, so everything arrives on the editor's existing channel, in order, with no second pipe.
 3. Undo per step: the existing `undoThrough(id)` in `file-edits.ts`. Real undo, real conflict handling (replay refuses if the file moved), the same code the user's own Undo button uses. Commands have no undo; the row says so.
 4. Pause: `ToHost.AgentPause` sets a host flag; while paused every agent ask is answered with an error "Paused by the user". Disconnect revokes the OAuth grant (token revoked at the web app; relay tokens last 60 s).
-5. Canvas: file edits hot reload through the dev server, so all open canvases update as the step flips to done.
+5. Messages: `feega_say` is an ask kind `Say { text, kind }` with a row in `AGENT_RULES` (level W, not journaled, short timeout). The host posts it as `ToView.AgentStep { kind: message, say: note|question|done, text }`, so it arrives in the same ordered timeline as the file and command steps, on every open editor. The panel renders plain text with light markdown only (bold, italic, inline code, links, lists; no HTML, no images, links open with `rel=noopener`), as a bubble tagged with the agent name; `question` is styled as a prompt with a hint "answer in Claude" (the reply goes to Claude, not here), `done` closes the run with a summary. Limits: 1,000 characters per message, 6 messages per minute and 40 per session per agent, enforced in the relay (`AGENT_RULES.rate`) and again on the host; over the limit the tool returns an error telling Claude to be briefer. The tool description tells Claude: "Keep the user informed in the Feega editor: say a note at the start of a task, when you ask a question, and when you finish. Keep each message to one or two sentences. Do not repeat what the step rows already show."
+6. Canvas: file edits hot reload through the dev server, so all open canvases update as the step flips to done.
 
 ## 3. User flows
 
@@ -89,6 +91,7 @@ Levels: R read, W write files, X execute, A admin (spend, secrets, remote). Per-
 | `git_diff`, `git_commit`, `open_pr` | project (, message, title) | diff, sha, PR url | R / W / A |
 | `env_list` | project | keys only | R |
 | `env_set`, `env_delete` | project, key (, value) | ok; value never echoed | A |
+| `feega_say` | project, text (plain, light markdown), kind `note`, `question` or `done` | ok, and the user's reply when kind is `question` and one arrives (never blocks) | W |
 | `audit_recent` | project, n | last actions | R |
 
 ## 5. Auth model
@@ -97,7 +100,7 @@ Levels: R read, W write files, X execute, A admin (spend, secrets, remote). Per-
 - Scopes `sandbox:read`, `sandbox:write`, `sandbox:exec`, `sandbox:admin` on the consent screen.
 - After the OAuth check the web app mints a relay agent token per call: `signToken({ sid, role: 'agent', sub: userId, org, exp: now + 60, ask: kind, aud: Audience.Agent, lvl })`, as `relayAsker` does today. New claim `lvl` (R/W/X) from the granted scopes. Per user, per session, TTL 60 s; the relay never sees the OAuth token.
 - Role check lives in three places that read one table: the relay `ask()` (role `agent`, `ask === kind`, `lvl` allows the kind), `questionOf` in `packages/share-protocol/src/ask.ts` (args shape, `guardedPath`), and the host `hostAnswers` (refuses a kind the table does not give the agent level; the host trusts nothing it is not told by the table).
-- Agent permissions in one table: `AGENT_RULES: Record<AskKind, { level: Level; args: Needs; timeoutMs: number; journaled: boolean }>` in `packages/share-protocol/src/ask.ts`. It replaces `NEEDS` and is imported by relay, host and web, so a new tool is one row. The agent's visibility in the editor channel is declared beside `VIEW_RULES` in `inspect/src/host/share/view-filter.ts` (new `ToView.AgentStep`, `RemoteWrite` already there: shown to everyone).
+- Agent permissions in one table: `AGENT_RULES: Record<AskKind, { level: Level; args: Needs; timeoutMs: number; journaled: boolean; rate: { perMinute: number; perSession: number } }>` in `packages/share-protocol/src/ask.ts`. It replaces `NEEDS` and is imported by relay, host and web, so a new tool is one row. The agent's visibility in the editor channel is declared beside `VIEW_RULES` in `inspect/src/host/share/view-filter.ts` (new `ToView.AgentStep`, `RemoteWrite` already there: shown to everyone).
 - `feega_` API keys stay stdio-only. No provider keys are stored. Revoke in `/app/settings`.
 
 ## 6. Mapping to code, and what ships where
@@ -108,7 +111,7 @@ Levels: R read, W write files, X execute, A admin (spend, secrets, remote). Per-
 - Long commands without long sockets on Vercel: `ExecStart { cmd }` returns `{ id }` within the 20 s ask limit; `ExecRead { id, after }` returns the next output chunk and `done`. The MCP tool polls `ExecRead` and emits MCP progress notifications; each poll is a short HTTP call, so Vercel functions hold nothing open. Output cap per command and per chunk; deny table (below) is checked on the host before spawn.
 
 **Host (npm release of `feega`, plus a rebuilt base snapshot, `npm run sandbox:base`)**
-- `AskKind` additions: `ListFiles`, `SearchFiles`, `CreateFile`, `DeleteFile`, `ExecStart`, `ExecRead`, `DevServer`, `VisualEdit`, `Undo`, `GitDiff`, `GitCommit`, `GitPr`, `Status`; rows in `ANSWERS` (`host-answers.ts`) and `HostFacts` (`session.ts` wiring, `contained-files.ts` for path safety).
+- `AskKind` additions: `Say`, `ListFiles`, `SearchFiles`, `CreateFile`, `DeleteFile`, `ExecStart`, `ExecRead`, `DevServer`, `VisualEdit`, `Undo`, `GitDiff`, `GitCommit`, `GitPr`, `Status`; rows in `ANSWERS` (`host-answers.ts`) and `HostFacts` (`session.ts` wiring, `contained-files.ts` for path safety).
 - Edits via `agentWrote` / `edits.agentWrite`; `VisualEdit` reuses the existing visual edit pipeline (`ToHost.Edit`); `Undo` calls `undoThrough`.
 - `ToView.AgentStep`, `ToHost.AgentPause`, deny table next to `ANSWERS`.
 
@@ -142,8 +145,8 @@ Primary sources: [Consumer Terms](https://www.anthropic.com/legal/consumer-terms
 0. Relay and host groundwork: `AGENT_RULES` table replacing `NEEDS`, `lvl` claim, per-kind timeouts, presence entry. Relay deploy first (backward compatible), then host release.
 1. Smallest useful slice: from a phone with the connector added, Claude wakes the project, shortens the hero headline, the user sees it live on the canvas and undoes it.
    - Relay deploy: `lvl` check, `AGENT_RULES` timeouts, agent presence.
-   - Host release: `Status`, `ListFiles`, `SearchFiles` (small), `ReadFile`/`WriteFile` (exist) with `summary` on the step, `Undo`, `ToView.AgentStep`, `AgentPause`; `Screenshot` (exists).
-   - Web: scopes, wake-and-wait, tools `sandbox_status`, `sandbox_start`, `list_files`, `search_files`, `read_file`, `edit_file`, `undo`, `screenshot`; panel with connect state, presence, steps, Undo, Pause; audit table; deep link and QR; suggested prompts.
+   - Host release: `Say` (with `ToView.AgentStep` kind message), `Status`, `ListFiles`, `SearchFiles` (small), `ReadFile`/`WriteFile` (exist) with `summary` on the step, `Undo`, `ToView.AgentStep`, `AgentPause`; `Screenshot` (exists).
+   - Web: scopes, wake-and-wait, tools `feega_say`, `sandbox_status`, `sandbox_start`, `list_files`, `search_files`, `read_file`, `edit_file`, `undo`, `screenshot`; panel with connect state, presence, a timeline of steps and messages, Undo, Pause, and the EUR 0 AI copy; audit table; deep link and QR; suggested prompts.
 2. Commands and dev server: `ExecStart`/`ExecRead`, `DevServer`, deny table, streamed output via progress notifications; `create_file`, `delete_file`.
 3. Git and env vars: `GitDiff`, `GitCommit`, `GitPr` (host release); env API tools (web only); confirmation flow; share link.
 4. Editor tools: `VisualEdit`; local agent in the panel with the same steps; directory listing if wanted.
@@ -159,13 +162,13 @@ Releases: relay deploy in phases 0, 1 and 2 (small), host `feega` npm release in
 5. Audit rows and redacted args: keep 30 days or forever?
 6. Pause per project or per connection?
 7. Sandbox base rebuild and host reinstall policy for existing projects after each host release: reinstall on next wake (my recommendation) or only on user action?
-8. Free plan: Claude Free allows one custom connector; do sandbox tools gate on Cloud plan only?
+8. Free plan: Claude Free allows one custom connector, so free Claude users can connect. Do sandbox tools gate on Cloud plan only? And on Team and Enterprise, only an Owner can add the connector: is the "ask your Claude owner" path enough?
 9. Directory listing with Anthropic now or after launch?
 
 ## 11. Telemetry (add to `EVENTS` and the `usage_event_kinds` registry)
 
 Server: `mcp_connect_started`, `mcp_connect_done` (client, scopes), `mcp_tool_call` and `mcp_session` (exist; add tool, level, ms, result), `mcp_tool_blocked`, `mcp_tool_confirmed`, `mcp_host_outdated` (kind unknown to the host), `mcp_wake_waited` (ms), `agent_step_undone` (ok or conflict), `agent_paused`, `agent_first_edit` (ms from first panel view to first applied edit, clicks).
-Client: `agent_setup_shown`, `agent_connect_clicked` (desktop link, QR, local agent), `agent_prompt_copied`, `agent_panel_state` (connected, idle, working). Stats: time to first AI edit p50/p90, share under 60 s, drop-off between click, Claude dialog and Feega sign-in, ask latency per kind, ask timeouts, undo rate, blocked-command rate.
+Client: `agent_setup_shown`, `agent_connect_clicked` (desktop link, QR, local agent), `agent_prompt_copied`, `agent_panel_state` (connected, idle, working). Server: `agent_say` (kind, length, rate-limited yes/no). Stats: time to first AI edit p50/p90, share under 60 s, drop-off between click, Claude dialog and Feega sign-in, ask latency per kind, ask timeouts, undo rate, blocked-command rate.
 
 ## Sources
 
