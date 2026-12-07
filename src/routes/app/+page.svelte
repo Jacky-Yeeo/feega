@@ -4,6 +4,7 @@
   import DownloadCard from '$lib/components/app/DownloadCard.svelte';
   import ConnectClaude from '$lib/components/app/ConnectClaude.svelte';
   import ProjectCard from '$lib/components/app/ProjectCard.svelte';
+  import { TOUR_REPLAY_PATH } from '$lib/onboarding/tour';
   import { NEW_PROJECT_PATH } from '$lib/projects/paths';
   import { NEW_PROJECT_FLOW_PATH } from '$lib/app-routes';
   import { frameworkIconPath } from '../../../packages/desktop-ui/src/framework-logo';
@@ -57,6 +58,14 @@
   {:else}
     <p class="empty" data-testid="projects-empty">{$_('app.projects.empty')}</p>
   {/if}
+
+  <aside class="tour" data-testid="tour-card">
+    <div class="text">
+      <p class="name">{$_('app.tour.title')}</p>
+      <p class="hint">{$_('app.tour.body')}</p>
+    </div>
+    <a class="watch" href={TOUR_REPLAY_PATH} data-sveltekit-reload>{$_('app.tour.watch')}</a>
+  </aside>
 
   <ConnectClaude />
 </div>
@@ -205,6 +214,46 @@
     margin: 0;
     font-size: 15px;
     line-height: 1.5;
+    color: var(--sx-ink-2);
+  }
+
+  .tour {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin: 14px 0 32px;
+    padding: 18px 20px;
+    border-radius: 20px;
+    background: var(--fd-card);
+  }
+
+  .tour .name {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .watch {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 20px;
+    border-radius: 999px;
+    background: var(--sx-blue);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    text-transform: lowercase;
+  }
+
+  .tour .hint {
+    margin: 4px 0 0;
+    font-size: 14px;
     color: var(--sx-ink-2);
   }
 </style>
