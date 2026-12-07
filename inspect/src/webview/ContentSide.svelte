@@ -3,11 +3,34 @@
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import { Role } from './content-chrome';
+  import type { ContentState } from '../host/content/content-state';
+  import type { PublishPolicy } from '../host/content/publish-policy';
   import type { Entry } from './content-changes';
+  import { liveNotice } from './content-view';
+  import PublishList from './PublishList.svelte';
+  import PublishSettings from './PublishSettings.svelte';
 
-  type Props = { entries: Entry[]; role: Role; finish: string | null; finishReady: boolean; finished: boolean; onundo: (id: number) => void; onfinish: () => void; onagent: () => void };
+  type Props = {
+    entries: Entry[];
+    content: ContentState | null;
+    role: Role;
+    finish: string | null;
+    finishReady: boolean;
+    finished: boolean;
+    onundo: (id: number) => void;
+    onfinish: () => void;
+    onagent: () => void;
+    onpublishundo: (commit: string) => void;
+    onapprove: (branch: string) => void;
+    onreject: (branch: string) => void;
+    onpolicy: (policy: PublishPolicy) => void;
+    ondeploy: (branch: string) => void;
+  };
 
-  let { entries, role, finish, finishReady, finished, onundo, onfinish, onagent }: Props = $props();
+  let { entries, content, role, finish, finishReady, finished, onundo, onfinish, onagent, onpublishundo, onapprove, onreject, onpolicy, ondeploy }: Props = $props();
+
+  const published = $derived(content?.entries ?? []);
+  const count = $derived(entries.length + published.length);
 
   const timeOf = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 </script>
@@ -15,7 +38,7 @@
 <aside class="side" data-testid="content-side">
   <header>
     <h1>Changes</h1>
-    <span class="count">{entries.length}</span>
+    <span class="count">{count}</span>
   </header>
 
   <ul class="list" aria-label="Changes">
@@ -32,13 +55,19 @@
         {/if}
       </li>
     {:else}
-      <li class="none">Nothing changed yet.</li>
+      {#if !published.length}<li class="none">Nothing changed yet.</li>{/if}
     {/each}
+    {#if content && published.length}
+      <li class="published"><PublishList entries={published} notice={liveNotice(content)} approving={role === Role.Agency} onundo={onpublishundo} {onapprove} {onreject} /></li>
+    {/if}
   </ul>
 
   <footer>
     {#if finish}
       <button type="button" class="finish" data-action="finish" disabled={!finishReady} onclick={onfinish}><Send size={14} />{finished ? 'Sent for review' : finish}</button>
+    {/if}
+    {#if role === Role.Agency && content && content.fields.length}
+      <PublishSettings policy={content.policy} deploy={content.deploy} onchange={onpolicy} {ondeploy} />
     {/if}
     <div class="help" data-testid="content-help">
       <strong>How it works</strong>
@@ -141,6 +170,10 @@
   .undo:hover {
     background: var(--ui-input);
     color: var(--ui-text);
+  }
+
+  .published {
+    margin: 0 -8px;
   }
 
   .none {

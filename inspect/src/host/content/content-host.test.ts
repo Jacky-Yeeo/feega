@@ -21,7 +21,7 @@ function setup() {
   git(root, 'commit', '-q', '-m', 'Site');
   const posts: ViewMessage[] = [];
   const edits = fileEdits(root);
-  const host = contentHost({ root, edits, git: nodeGit(root), post: (m) => void posts.push(m), today: () => '2026-12-07', author: () => ({ name: 'Cleo', email: 'cleo@client.example' }) });
+  const host = contentHost({ root, edits, editsAt: (dir) => fileEdits(dir), git: nodeGit(root), post: (m) => void posts.push(m), today: () => '2026-12-07', author: () => ({ name: 'Cleo', email: 'cleo@client.example' }) });
   const state = () => [...posts].reverse().find((m): m is Extract<ViewMessage, { kind: ToView.ContentState }> => m.kind === ToView.ContentState)!.state as ContentState;
   const saved = () => [...posts].reverse().find((m): m is Extract<ViewMessage, { kind: ToView.ContentSaved }> => m.kind === ToView.ContentSaved)!;
   return { root, host, posts, state, saved, html: () => readFileSync(join(root, 'index.html'), 'utf8') };
@@ -64,7 +64,7 @@ describe('contentHost', () => {
 
   it('sends the work for review', async () => {
     const { host, state, root } = setup();
-    await host.handle({ kind: ToHost.ContentSet, id: 'hero.title', value: 'Ship before lunch' });
+    await host.handle({ kind: ToHost.ContentSet, id: 'hero.image', value: '/assets/office.svg' });
 
     await host.handle({ kind: ToHost.ContentSubmit, note: 'Spring copy' });
 

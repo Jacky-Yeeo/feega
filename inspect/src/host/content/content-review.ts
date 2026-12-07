@@ -3,7 +3,7 @@ import { liveAtOf, reader } from '@feega/live-edit/live-ask';
 import type { GitRun } from '../git-panel';
 import { currentValue } from './content-edits';
 import { Review, type ChangedField } from './content-state';
-import type { Manifest } from './manifest';
+import { deployOf, type Manifest } from './manifest';
 
 export type Author = { name: string; email: string };
 
@@ -13,8 +13,15 @@ export type Sent = { ok: true; branch: string; commit: string } | { ok: false; r
 
 export const CONTENT_BRANCH = 'feega/content-';
 
+export const filesOf = (manifest: Manifest) => [...new Set(manifest.fields.map((f) => liveAtOf(f.at)?.file).filter((f): f is string => Boolean(f)))];
+
 const NOTHING = 'There are no changes to send';
 const SUBJECT_FIELDS = 'Update site content';
+
+export const messageOf = (list: ChangedField[], note: string) => ({
+  subject: `${SUBJECT_FIELDS}: ${list.length} field${list.length === 1 ? '' : 's'}`,
+  body: [note.trim(), ...list.map((c) => `- ${c.group} / ${c.label}`)].filter(Boolean).join('\n')
+});
 
 const failure = (what: string, err: string) => `${what}: ${err.trim() || 'git failed'}`;
 
@@ -31,10 +38,10 @@ export function contentReview({ root, git, manifest, today }: Deps) {
 
   const currentBranch = () => run(['branch', '--show-current']);
 
-  const files = () => [...new Set(manifest().fields.map((f) => liveAtOf(f.at)?.file).filter((f): f is string => Boolean(f)))];
+  const files = () => filesOf(manifest());
 
   const atBase: ReadFile = async (path) => {
-    const out = await git(['show', `${manifest().base}:${path}`]);
+    const out = await git(['show', `${deployOf(manifest())}:${path}`]);
     return out.code === 0 ? out.out : null;
   };
 
@@ -58,7 +65,7 @@ export function contentReview({ root, git, manifest, today }: Deps) {
 
   async function status(): Promise<Review> {
     const dirty = await run(['status', '--porcelain', '--', ...files()]);
-    const ahead = Number(await run(['rev-list', '--count', `${manifest().base}..HEAD`]));
+    const ahead = Number(await run(['rev-list', '--count', `${deployOf(manifest())}..HEAD`]));
 
     return dirty || ahead === 0 ? Review.Editing : Review.Sent;
   }
@@ -70,8 +77,7 @@ export function contentReview({ root, git, manifest, today }: Deps) {
     }
     try {
       const branch = await begin();
-      const subject = `${SUBJECT_FIELDS}: ${list.length} field${list.length === 1 ? '' : 's'}`;
-      const body = [note.trim(), ...list.map((c) => `- ${c.group} / ${c.label}`)].filter(Boolean).join('\n');
+      const { subject, body } = messageOf(list, note);
       await run(['add', '--', ...files()]);
       if ((await git(['diff', '--cached', '--quiet'])).code === 0) {
         return { ok: false, reason: NOTHING };
@@ -84,5 +90,18 @@ export function contentReview({ root, git, manifest, today }: Deps) {
     }
   }
 
-  return { begin, changed, status, submit, branch: async () => ((await currentBranch()).startsWith(CONTENT_BRANCH) ? currentBranch() : null) };
+  async function settle(): Promise<void> {
+    const current = await currentBranch();
+    const deploy = deployOf(manifest());
+    const ahead = Number(await run(['rev-list', '--count', `${deploy}..HEAD`]));
+    const same = (await git(['diff', '--quiet', deploy, '--', ...files()])).code === 0;
+    if (!current.startsWith(CONTENT_BRANCH) || ahead > 0 || !same) {
+      return;
+    }
+    await run(['checkout', '--quiet', '--', ...files()]);
+    await run(['switch', '--quiet', deploy]);
+    await run(['branch', '-D', current]);
+  }
+
+  return { begin, changed, status, submit, settle, branch: async () => ((await currentBranch()).startsWith(CONTENT_BRANCH) ? currentBranch() : null) };
 }

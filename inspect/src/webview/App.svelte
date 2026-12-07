@@ -588,6 +588,9 @@
   const showPreview = $derived(cms && cmsPreviewOf(cmsAt, previewChoice));
   const previewPx = $derived(showPreview ? Math.round(Math.min(Math.max(previewWidth || Math.min(viewW * PREVIEW_DEFAULT_SHARE, PREVIEW_DEFAULT_MAX_PX), PREVIEW_MIN_PX), Math.max(PREVIEW_MIN_PX, viewW * PREVIEW_MAX_SHARE))) : 0);
   const allEntries = $derived(inOrder(entries, dataDone));
+  const customDeploy = $derived(contentState && contentState.deploy !== contentState.base ? contentState.deploy : undefined);
+  const draftEntries = $derived(role === Role.Client && contentState !== null && contentState.changed.length === 0 ? [] : allEntries);
+  const changeCount = $derived(draftEntries.length + (contentState?.entries.length ?? 0));
   const formSections = $derived(
     sectionsOf(
       role === Role.Client
@@ -2656,8 +2659,8 @@
     <div class="cms-main" data-testid="cms-main">
       <div class="cms-bar">
         <span class="spacer"></span>
-        <button type="button" class="chip" class:on={changesOpen} aria-expanded={changesOpen} data-testid="changes-toggle" onclick={() => (changesOpen = !changesOpen)}>Changes{#if allEntries.length}<span class="chip-count">{allEntries.length}</span>{/if}</button>
-        {#if look.finish}<button type="button" class="publish" data-action="finish" data-testid="cms-finish" disabled={entries.length === 0 || finished} onclick={finishContent}>{finished ? 'Sent for review' : look.finish}</button>{/if}
+        <button type="button" class="chip" class:on={changesOpen} aria-expanded={changesOpen} data-testid="changes-toggle" onclick={() => (changesOpen = !changesOpen)}>Changes{#if changeCount}<span class="chip-count">{changeCount}</span>{/if}</button>
+        {#if look.finish}<button type="button" class="publish" data-action="finish" data-testid="cms-finish" disabled={(role === Role.Client ? (contentState?.changed.length ?? 0) === 0 : entries.length === 0) || finished} onclick={finishContent}>{finished ? 'Sent for review' : look.finish}</button>{/if}
       </div>
       <div class="cms-body">
         {#if cmsAt.kind === CollectionKind.Data}
@@ -2674,7 +2677,7 @@
       </div>
       {#if changesOpen}
         <div class="cms-changes" data-testid="cms-changes">
-          <ContentSide entries={allEntries} {role} finish={null} finishReady={false} {finished} onundo={(id) => toHost({ kind: ToHost.Revert, id })} onfinish={finishContent} onagent={() => (setEditorMode(EditorMode.Design), (tab = Tab.Ai))} />
+          <ContentSide entries={draftEntries} content={contentState} {role} finish={null} finishReady={false} {finished} onundo={(id) => toHost({ kind: ToHost.Revert, id })} onfinish={finishContent} onagent={() => (setEditorMode(EditorMode.Design), (tab = Tab.Ai))} onpublishundo={(commit) => toHost({ kind: ToHost.ContentUndo, commit })} onapprove={(branch) => toHost({ kind: ToHost.ContentApprove, branch })} onreject={(branch) => toHost({ kind: ToHost.ContentReject, branch })} onpolicy={(policy) => toHost({ kind: ToHost.ContentPolicy, policy, deploy: customDeploy })} ondeploy={(deploy) => toHost({ kind: ToHost.ContentPolicy, policy: contentState?.policy, deploy: deploy === contentState?.base ? undefined : deploy })} />
         </div>
       {/if}
       {#if showPreview}<span class="preview-edge" role="separator" aria-orientation="vertical" aria-label="Resize preview" title="Drag to resize" onpointerdown={(e) => ((e.currentTarget as HTMLElement).setPointerCapture(e.pointerId), (previewSizing = { x: e.clientX, width: previewPx }))} onpointermove={(e) => previewSizing && (previewWidth = previewSizing.width - (e.clientX - previewSizing.x))} onpointerup={() => (previewSizing = null)}></span>{/if}

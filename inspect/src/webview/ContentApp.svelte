@@ -107,7 +107,7 @@
     </div>
   </div>
 
-  <ContentPanel {content} title="Edit your site" {drafts} {outcomes} {active} site={url ?? ''} {note} onfocus={select} ondraft={(id, value) => (drafts[id] = value)} oncommit={commit} onnote={(value) => (note = value)} onsend={send} />
+  <ContentPanel {content} title="Edit your site" {drafts} {outcomes} {active} site={url ?? ''} {note} onfocus={select} ondraft={(id, value) => (drafts[id] = value)} oncommit={commit} onnote={(value) => (note = value)} onsend={send} onundo={(commit) => toHost({ kind: ToHost.ContentUndo, commit })} />
 </div>
 
 <style>

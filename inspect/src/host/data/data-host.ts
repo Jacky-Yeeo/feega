@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { ToHost, ToView, type HostMessage, type ViewMessage } from '../../messages';
+import { Decision } from '../content/publish-policy';
 import { problemWith, typeOfCell } from './column-types';
 import { Audience, ColumnType, ROW_MAX, ROW_PAGE, Shape, SourceKind, ViewMode, type DataResult, type DataSummary, type ViewSpec } from './data-model';
 import { envOf } from './env-file';
@@ -10,16 +11,17 @@ import { readSource, writeSource, type SourceDeps } from './sources';
 import { parseView } from './view-spec';
 
 type DataMessage = Extract<HostMessage, { kind: ToHost.Data | ToHost.DataRun | ToHost.DataWrite }>;
-type Deps = { root: () => string; fence: () => string; appUrl: () => string | null; post: (message: ViewMessage) => unknown; pg: PgPort; http: HttpPort };
+type Deps = { root: () => string; fence: () => string; appUrl: () => string | null; post: (message: ViewMessage) => unknown; pg: PgPort; http: HttpPort; writes: () => Promise<Decision> };
 type Loaded = { ok: true; spec: ViewSpec } | { ok: false; problem: string };
 
 export const VIEWS_DIR = '.feega/views';
 const VIEW_FILE = '.json';
 const SAFE_ID = /^[A-Za-z0-9][\w.-]*$/;
+const NEEDS_APPROVAL = 'Your agency has to approve data changes. Ask them to make this one';
 
 const isScalar = (value: unknown) => value === null || ['string', 'number', 'boolean'].includes(typeof value);
 
-export function dataHost({ root, fence, appUrl, post, pg, http }: Deps) {
+export function dataHost({ root, fence, appUrl, post, pg, http, writes }: Deps) {
   async function ids(): Promise<string[]> {
     const names = await readdir(join(root(), VIEWS_DIR)).catch(() => [] as string[]);
 
@@ -107,6 +109,9 @@ export function dataHost({ root, fence, appUrl, post, pg, http }: Deps) {
     }
     if (!spec.write.columns.includes(m.column)) {
       return refused(m.id, `The view does not allow editing "${m.column}"`, spec.audience);
+    }
+    if (asking === Audience.Client && (await writes()) === Decision.Approval) {
+      return refused(m.id, NEEDS_APPROVAL, Audience.Client);
     }
     const type = spec.write.types?.[m.column] ?? typeOfCell(m.value) ?? ColumnType.Text;
     const problem = isScalar(m.value) ? problemWith(type, m.value) : 'expects a single value';

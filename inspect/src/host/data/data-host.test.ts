@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ToHost, ToView, type HostMessage, type ViewMessage } from '../../messages';
 import { dataHost } from './data-host';
+import { Decision } from '../content/publish-policy';
 import { Audience, ViewMode } from './data-model';
 import type { PgPort } from './pg-port';
 import type { HttpPort } from './source-http';
@@ -21,12 +22,12 @@ async function project(files: Record<string, unknown | string>) {
   return root;
 }
 
-function rig(root: string, rows: Record<string, unknown>[] = [{ id: 1, published: false }]) {
+function rig(root: string, rows: Record<string, unknown>[] = [{ id: 1, published: false }], decision: Decision = Decision.Auto) {
   const posted: ViewMessage[] = [];
   const queries: { sql: string; mode: ViewMode; params: unknown[] }[] = [];
   const pg: PgPort = { run: async (_u, sql, params, mode) => (queries.push({ sql, mode, params }), { rows, count: 1 }) };
   const http: HttpPort = async () => ({ status: 200, text: '[{"n":1}]' });
-  const host = dataHost({ root: () => root, fence: () => root, appUrl: () => 'http://localhost:5199', post: (m) => void posted.push(m), pg, http });
+  const host = dataHost({ root: () => root, fence: () => root, appUrl: () => 'http://localhost:5199', post: (m) => void posted.push(m), pg, http, writes: async () => decision });
   const send = (m: HostMessage, asking?: Audience) => host.handle(m as never, asking);
 
   return { host, send, posted, queries };
@@ -89,7 +90,7 @@ describe('dataHost', () => {
     const root = await project({ '.env': 'DATABASE_URL=postgres://u:hunter2hunter2@localhost/db', [`${VIEWS}/a.json`]: testimonials });
     const { posted } = rig(root);
     const failing: PgPort = { run: async () => Promise.reject(new Error('connect ECONNREFUSED postgres://u:hunter2hunter2@localhost/db')) };
-    const host = dataHost({ root: () => root, fence: () => root, appUrl: () => null, post: (m) => void posted.push(m), pg: failing, http: async () => ({ status: 200, text: '[]' }) });
+    const host = dataHost({ root: () => root, fence: () => root, appUrl: () => null, post: (m) => void posted.push(m), pg: failing, http: async () => ({ status: 200, text: '[]' }), writes: async () => Decision.Auto });
     await host.handle({ kind: ToHost.DataRun, id: 'a' } as never);
     expect(results(posted)[0].error).toBe('connect ECONNREFUSED ***');
   });
@@ -146,6 +147,23 @@ describe('dataHost', () => {
       await send({ ...write, id: 'shared' }, Audience.Client);
       expect(queries.some((q) => q.mode === ViewMode.Write)).toBe(true);
       expect(results(posted).at(-1)?.audience).toBe(Audience.Client);
+    });
+
+    it('refuses a client write while the agency wants to approve data changes', async () => {
+      const { send, posted, queries } = rig(await project(files('')), undefined, Decision.Approval);
+
+      await send({ kind: ToHost.DataWrite, id: 'shared', key: 1, column: 'published', value: true, confirmed: true }, Audience.Client);
+
+      expect(queries).toEqual([]);
+      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'shared', key: 1, column: 'published', ok: false, reason: 'Your agency has to approve data changes. Ask them to make this one', audience: Audience.Client });
+    });
+
+    it('never holds back the agency own writes', async () => {
+      const { send, queries } = rig(await project(files('')), undefined, Decision.Approval);
+
+      await send({ kind: ToHost.DataWrite, id: 'shared', key: 1, column: 'published', value: true, confirmed: true }, Audience.Agency);
+
+      expect(queries.some((q) => q.mode === ViewMode.Write)).toBe(true);
     });
   });
 

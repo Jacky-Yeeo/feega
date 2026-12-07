@@ -22,6 +22,7 @@ import type { MotionEdit } from '@feega/live-edit/motion-edit';
 import { searchIcons } from '../src/host/icon-search.ts';
 import { dataHost } from '../src/host/data/data-host.ts';
 import { Audience } from '../src/host/data/data-model.ts';
+import { Decision } from '../src/host/content/publish-policy.ts';
 import { realPg } from '../src/host/data/pg-port.ts';
 import { realHttp } from '../src/host/data/source-http.ts';
 import { previewQueue } from '../src/host/icon-previews.ts';
@@ -155,9 +156,9 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   const previewIcons = previewQueue(fetch, (name, svg) => reply({ kind: ToView.IconPreview, name, svg }));
 
   let audience = Audience.Agency;
-  const data = dataHost({ root: () => appRoot, fence: () => process.env.DATA_FENCE ?? appRoot, appUrl: () => running.url, post: reply, pg: realPg, http: realHttp });
+  const data = dataHost({ root: () => appRoot, fence: () => process.env.DATA_FENCE ?? appRoot, appUrl: () => running.url, post: reply, pg: realPg, http: realHttp, writes: async () => Decision.Auto });
   const agency = agencyContent({ root: appRoot, edits });
-  const content = contentHost({ root: appRoot, edits, git: nodeGit(appRoot), post: reply, today: () => '2026-12-07', author: () => ({ name: CLIENT.name, email: 'cleo@client.example' }) });
+  const content = contentHost({ root: appRoot, edits, editsAt: (dir) => fileEdits(dir), git: nodeGit(appRoot), post: reply, today: () => '2026-12-07', author: () => ({ name: CLIENT.name, email: 'cleo@client.example' }) });
 
   await page.exposeFunction('toHost', async (m: { kind: ToHost; from?: string; to?: string; google?: boolean; family?: string; ask?: EditAsk; id?: number | string; pick?: Pick | null; query?: string; names?: string[]; text?: string; draft?: CommentDraft; at?: string; place?: string }) => {
     if (visitor && !gate.check(visitor, m).ok) {

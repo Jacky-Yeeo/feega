@@ -3,12 +3,14 @@ import { ToHost, ToView, type EditAsk, type HostMessage, type ViewMessage } from
 import type { Written } from '../file-edits';
 import type { GitRun } from '../git-panel';
 import { contentEdits } from './content-edits';
+import { contentPublish, siteHostOf } from './content-publish';
 import { contentRole } from './content-role';
 import { contentReview, type Author } from './content-review';
 import { Review, type ContentState, type FieldView } from './content-state';
 import { Input, ruleOf } from './field-types';
 import { makeEditable } from './make-editable';
-import { MANIFEST_FILE, parseManifest, serializeManifest, type Manifest } from './manifest';
+import { MANIFEST_FILE, deployOf, parseManifest, serializeManifest, type Manifest } from './manifest';
+import { ChangeKind, DEFAULT_POLICY, Decision, kindOfField, parsePublish, policyOf, sorted, type PublishPolicy } from './publish-policy';
 import { projectImages } from './project-images';
 
 type Pipeline = {
@@ -18,7 +20,7 @@ type Pipeline = {
   agentWrite: (path: string, content: string, agent: string) => Promise<Written>;
 };
 
-type Deps = { root: string; edits: Pipeline; git: GitRun; post: (message: ViewMessage) => unknown; today: () => string; author: (by?: { name: string }) => Author };
+type Deps = { root: string; edits: Pipeline; editsAt: (dir: string) => Omit<Pipeline, 'agentWrite'>; git: GitRun; post: (message: ViewMessage) => unknown; today: () => string; author: (by?: { name: string }) => Author };
 
 type Loaded = { manifest: Manifest | null; problems: string[] };
 
@@ -27,10 +29,17 @@ const AGENT = 'content';
 const DEFAULT_BASE = 'main';
 const NO_BRANCH = 'Could not start a content branch for this change';
 
-const EMPTY_STATE: Omit<ContentState, 'problems'> = { fields: [], branch: null, base: DEFAULT_BASE, review: Review.Editing, changed: [] };
+const EMPTY_STATE: Omit<ContentState, 'problems'> = { fields: [], branch: null, base: DEFAULT_BASE, review: Review.Editing, changed: [], entries: [], policy: DEFAULT_POLICY, deploy: DEFAULT_BASE, site: null, remote: false };
 
-export function contentHost({ root, edits, git, post, today, author }: Deps) {
+export function contentHost({ root, edits, editsAt, git, post, today, author }: Deps) {
   const read = reader(root);
+  let turn: Promise<unknown> = Promise.resolve();
+
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = turn.then(work, work);
+    turn = next.catch(() => undefined);
+    return next;
+  };
 
   async function load(): Promise<Loaded> {
     const text = await read(MANIFEST_FILE);
@@ -42,15 +51,15 @@ export function contentHost({ root, edits, git, post, today, author }: Deps) {
     return parsed.ok ? { manifest: parsed.manifest, problems: [] } : { manifest: null, problems: parsed.problems };
   }
 
-  const scoped = (manifest: Manifest) => ({ content: contentEdits({ root, edits, manifest: () => manifest }), review: contentReview({ root, git, manifest: () => manifest, today }) });
+  const scoped = (manifest: Manifest) => ({ content: contentEdits({ root, edits, manifest: () => manifest }), review: contentReview({ root, git, manifest: () => manifest, today }), publish: contentPublish({ root, git, manifest: () => manifest, editsAt }) });
 
   async function state(): Promise<ContentState> {
     const { manifest, problems } = await load();
     if (!manifest) {
       return { ...EMPTY_STATE, problems };
     }
-    const { content, review } = scoped(manifest);
-    const [values, images, branch, changed, status] = await Promise.all([content.values(), projectImages(root), review.branch().catch(() => null), review.changed().catch(() => []), review.status().catch(() => Review.Editing)]);
+    const { content, review, publish } = scoped(manifest);
+    const [values, images, branch, changed, status, entries, remote] = await Promise.all([content.values(), projectImages(root), review.branch().catch(() => null), review.changed().catch(() => []), review.status().catch(() => Review.Editing), publish.entries().catch(() => []), publish.remote()]);
     const fields: FieldView[] = manifest.fields.map((f) => ({
       id: f.id,
       label: f.label,
@@ -64,7 +73,7 @@ export function contentHost({ root, edits, git, post, today, author }: Deps) {
       ...(values.get(f.id) === null && { problem: 'Changed in the code, ask your agency to refresh it' })
     }));
 
-    return { fields, problems: [], branch, base: manifest.base, review: status, changed };
+    return { fields, problems: [], branch, base: manifest.base, review: status, changed, entries, policy: policyOf(manifest.publish), deploy: deployOf(manifest), site: siteHostOf(root), remote };
   }
 
   const shown = async () => void post({ kind: ToView.ContentState, state: await state() });
@@ -92,10 +101,50 @@ export function contentHost({ root, edits, git, post, today, author }: Deps) {
 
   async function submit(note: string, by?: { name: string }) {
     const { manifest } = await load();
-    if (manifest) {
-      const sent = await scoped(manifest).review.submit(note, author(by));
-      sent.ok || saved('', { ok: false, reason: sent.reason });
+    if (!manifest) {
+      return shown();
     }
+    const { review, publish } = scoped(manifest);
+    const who = author(by);
+    const policy = policyOf(manifest.publish);
+    try {
+      const { auto, gated } = sorted(await review.changed(), (c) => kindOfField(c.type), policy);
+      const out = auto.length ? await publish.publish(auto, who, note) : null;
+      out && !out.ok && saved('', { ok: false, reason: out.reason });
+      if (gated.length || (out && !out.ok)) {
+        const sent = out?.ok ? await publish.park(gated, who, note) : await review.submit(note, who);
+        sent.ok || saved('', { ok: false, reason: sent.reason });
+      } else {
+        await review.settle();
+      }
+    } catch (error) {
+      saved('', { ok: false, reason: (error as Error).message });
+    }
+    await shown();
+  }
+
+  async function act(key: string, work: (parts: ReturnType<typeof scoped>, manifest: Manifest) => Promise<{ ok: true } | { ok: false; reason: string }>) {
+    const { manifest } = await load();
+    if (manifest) {
+      saved(key, await work(scoped(manifest), manifest));
+    }
+    await shown();
+  }
+
+  async function setPolicy(choice: Partial<PublishPolicy> | undefined, deploy: string | undefined) {
+    const { manifest } = await load();
+    if (!manifest) {
+      return saved('', { ok: false, reason: NOT_SHARED });
+    }
+    const parsed = parsePublish({ ...(deploy !== undefined && { deploy }), ...(choice !== undefined && { policy: choice }) });
+    if (!parsed.ok) {
+      return saved('', { ok: false, reason: parsed.problems.join('. ') });
+    }
+    const overrides = Object.entries(parsed.config?.policy ?? {}).filter(([kind, decision]) => DEFAULT_POLICY[kind as ChangeKind] !== decision);
+    const config = { ...(deploy !== undefined && { deploy }), ...(overrides.length > 0 && { policy: Object.fromEntries(overrides) }) };
+    const { publish: _was, ...rest } = manifest;
+    const written = await edits.agentWrite(MANIFEST_FILE, serializeManifest({ ...rest, ...(Object.keys(config).length > 0 && { publish: config }) }), AGENT);
+    saved('', written.ok ? { ok: true } : { ok: false, reason: written.reason });
     await shown();
   }
 
@@ -117,7 +166,15 @@ export function contentHost({ root, edits, git, post, today, author }: Deps) {
     } else if (message.kind === ToHost.ContentSet) {
       await set(message.id, message.value);
     } else if (message.kind === ToHost.ContentSubmit) {
-      await submit(message.note ?? '', message.by);
+      await inTurn(() => submit(message.note ?? '', message.by));
+    } else if (message.kind === ToHost.ContentUndo) {
+      await inTurn(() => act(message.commit, ({ publish }) => publish.undo(message.commit, author(message.by))));
+    } else if (message.kind === ToHost.ContentApprove) {
+      await inTurn(() => act(message.branch, ({ publish }) => publish.approve(message.branch, author(message.by))));
+    } else if (message.kind === ToHost.ContentReject) {
+      await inTurn(() => act(message.branch, ({ publish }) => publish.reject(message.branch)));
+    } else if (message.kind === ToHost.ContentPolicy) {
+      await inTurn(() => setPolicy(message.policy, message.deploy));
     } else if (message.kind === ToHost.ContentMake) {
       await make(message.at, message.label, message.group);
     } else {
@@ -126,5 +183,11 @@ export function contentHost({ root, edits, git, post, today, author }: Deps) {
     return true;
   }
 
-  return { handle, state };
+  async function writeDecision(): Promise<Decision> {
+    const { manifest } = await load();
+
+    return policyOf(manifest?.publish)[ChangeKind.DataWrite];
+  }
+
+  return { handle, state, writeDecision };
 }

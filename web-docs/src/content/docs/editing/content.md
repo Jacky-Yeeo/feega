@@ -63,8 +63,41 @@ Types are `text`, `paragraph`, `price`, `link` and `image`. To add a field, righ
 
 The client role is enforced by the editor, not by the panel. A client cannot send any other edit, even by hand. If the code at a field moved, the edit is refused and the client is told to ask the agency.
 
-## Review before it goes live
+## Publish policy
 
-The first edit by a client moves the project to a new branch, `feega/content-` plus the date. The base branch is never touched.
+The agency decides what a client can publish without approval. In CMS mode, open Changes and Publishing rules. Each kind of change is either Goes live or Needs approval:
 
-The client clicks Send for review and can add a note. Feega makes one commit with the changed fields. The agency reads the diff, then merges the branch. Your host redeploys as it always does.
+| Kind | Default |
+|---|---|
+| Text | Goes live |
+| Links | Goes live |
+| Images | Needs approval |
+| Data | Needs approval |
+| New sections | Needs approval |
+
+The choice is saved in `feega.content.json`, so it is reviewed and versioned with the code:
+
+```json
+{ "version": 1, "base": "main",
+  "publish": { "deploy": "main", "policy": { "image": "auto" } },
+  "fields": [] }
+```
+
+`policy` lists only the kinds that differ from the defaults. `auto` goes live, `approval` waits. `deploy` is the branch that goes live. It defaults to `base`. The editor enforces the policy, a client cannot change it. A data change that needs approval is refused for a client: ask the agency to make it, or set Data to Goes live for that project.
+
+## What happens when a client sends
+
+When a client clicks Send for review, Feega splits the changes by the policy:
+
+- Changes that go live become one small commit on the deploy branch, with a message such as `Content: changed headline on Hero`. It is pushed to the remote. If the push is refused, nothing is lost: those changes wait for approval instead.
+- The rest go to a branch, `feega/content-` plus the date. The deploy branch is not touched.
+
+The Changes list shows each change as Published, Waiting for approval or Reverted. A published change shows Live. If the project has a `vercel.json`, `netlify.toml` or `wrangler.toml`, it also says your site updates in a minute or two. Feega does not call your host.
+
+## Undo a publish
+
+Every published change has Undo publish. It adds a revert commit on the deploy branch and pushes it. Nothing is reset or force-pushed. If a later change touched the same text, the undo stops and says so.
+
+## Approve or reject
+
+The agency sees each waiting change with what was and what is now. Approve merges it into the deploy branch and pushes it. Reject sets the branch aside as `feega/rejected-` plus the date, and the site stays as it is. An approved change can be undone like any other.
