@@ -1,11 +1,12 @@
 import type { ClientRequest } from 'node:http';
 import WebSocket from 'ws';
 import { viewOf, type ViewState } from '../../../../packages/share-protocol/src/view';
-import { FrameType, bytesFrame, decodeFrame, emptyFrame, encodeFrame, jsonFrame, jsonOf, textFrame, textOf, type Frame, type ErrorBody, type Point, type Present, type Presence, type ReqHead, type VisitorInfo, type VisitorRole, type WsClose, type WsOpen, CONTROL_STREAM } from '../../../../packages/share-protocol/src/frame';
-import { NO_ANSWER, isAskKind, type AskArgs } from '../../../../packages/share-protocol/src/ask';
+import { FrameType, bytesFrame, decodeFrame, emptyFrame, encodeFrame, jsonFrame, jsonOf, textFrame, textOf, type AgentPresent, type Frame, type ErrorBody, type Point, type Present, type Presence, type ReqHead, type VisitorInfo, type VisitorRole, type WsClose, type WsOpen, CONTROL_STREAM } from '../../../../packages/share-protocol/src/frame';
+import { NO_ANSWER, UNKNOWN_QUESTION, isAskKind, type AskArgs } from '../../../../packages/share-protocol/src/ask';
 import { CLOUD_BASE } from '../cloud-api';
 import { VISITOR_HEADER, decodeVisitor } from '../../../../packages/share-protocol/src/visitor';
-import { ToHost, ToView, type Author } from '../../messages';
+import { ToHost, ToView } from '../../messages';
+import { authorOf } from '../content/content-role';
 import { editGate } from './gate';
 import type { HostAnswers } from './host-answers';
 import { localHeaders, localRequest } from './local';
@@ -44,6 +45,7 @@ export type ShareClientOptions = {
   webUrl?: string;
   hostName?: string;
   onPresence?: (visitors: Present[]) => void;
+  onAgents?: (agents: AgentPresent[]) => void;
   onEnded?: (why: Ended) => void;
   answers?: HostAnswers;
   sleep?: (ms: number) => Promise<void>;
@@ -74,7 +76,7 @@ const SIGNALS: Record<string, (at: unknown, known: Signal) => Signal> = {
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function shareClient(options: ShareClientOptions): ShareClient {
-  const { relayUrl, hostToken, ticket, editorUrl, visitorOrigin, webUrl = CLOUD_BASE, hostName, onPresence, onEnded, answers, sleep = pause } = options;
+  const { relayUrl, hostToken, ticket, editorUrl, visitorOrigin, webUrl = CLOUD_BASE, hostName, onPresence, onAgents, onEnded, answers, sleep = pause } = options;
   const editor = new URL(editorUrl);
   let app: URL | null = options.appUrl ? new URL(options.appUrl) : null;
   const gate = editGate();
@@ -115,6 +117,7 @@ export function shareClient(options: ShareClientOptions): ShareClient {
 
   async function asked(streamId: number, question: { kind?: unknown; args?: AskArgs } | null) {
     if (!isAskKind(question?.kind)) {
+      sendJson(streamId, FrameType.Answer, { ...NO_ANSWER, error: UNKNOWN_QUESTION });
       return;
     }
     const answer = (await answers?.(question.kind, question.args).catch(() => NO_ANSWER)) ?? NO_ANSWER;
@@ -134,6 +137,13 @@ export function shareClient(options: ShareClientOptions): ShareClient {
   const listed = (): Present[] => present.map((visitor) => ({ ...visitor, ...signals.get(visitor.userId) }));
 
   const signalled = () => onPresence?.(listed());
+
+  const presenceOf = (presence: Presence | null) => {
+    present = presence?.visitors ?? [];
+    forgetGone();
+    signalled();
+    onAgents?.(presence?.agents ?? []);
+  };
 
   function signal(visitor: VisitorInfo, message: { kind: string; at?: unknown }) {
     const known = signals.get(visitor.userId) ?? {};
@@ -155,7 +165,7 @@ export function shareClient(options: ShareClientOptions): ShareClient {
       return;
     }
     if (verdict.ok) {
-      const by: Author = { userId: visitor.userId, name: visitor.name };
+      const by = authorOf(visitor);
       forward(JSON.stringify({ ...message, by }));
       return;
     }
@@ -218,7 +228,7 @@ export function shareClient(options: ShareClientOptions): ShareClient {
       [FrameType.WsClose]: () => release(frame.streamId),
       [FrameType.Error]: () => release(frame.streamId),
       [FrameType.Ask]: () => void asked(frame.streamId, jsonOf<{ kind?: unknown; args?: AskArgs }>(frame)),
-      [FrameType.Presence]: () => ((present = jsonOf<Presence>(frame)?.visitors ?? []), forgetGone(), signalled())
+      [FrameType.Presence]: () => presenceOf(jsonOf<Presence>(frame))
     };
     handlers[frame.type]?.();
   }

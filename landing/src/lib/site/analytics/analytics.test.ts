@@ -31,7 +31,7 @@ const allEventsValid = (html: string) => rendered(html).every(([name, props]) =>
 describe('events table', () => {
   it('names the ten events', () => {
     expect(EVENT_NAMES.sort()).toEqual(
-      ['alt_landing_cta', 'ask_ai_click', 'docs_click', 'download_click', 'github_click', 'install_copy', 'plugin_open', 'pricing_cta', 'template_copy', 'template_view_code'].sort()
+      ['alt_landing_cta', 'ask_ai_click', 'docs_click', 'download_click', 'github_click', 'install_copy', 'plugin_open', 'pricing_cta', 'sign_in_click', 'template_copy', 'template_view_code'].sort()
     );
   });
 

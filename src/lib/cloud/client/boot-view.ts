@@ -1,3 +1,4 @@
+import type { AppChoice } from '../../../../packages/share-protocol/src/apps';
 import type { Refusal } from './account';
 
 export enum BootView {
@@ -34,7 +35,9 @@ export enum ProblemKind {
 
 export type ProblemAction = { kind: ProblemKind.Link; label: string; href: string } | { kind: ProblemKind.Retry; label: string; disabled: boolean };
 
-export type Problem = { title: string; cause: string; errorId?: string; action: ProblemAction | null };
+export type Offer = { upgradeHref: string; computerHref: string };
+
+export type Problem = { title: string; cause: string; errorId?: string; action: ProblemAction | null; choices?: AppChoice[]; offer?: Offer };
 
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;

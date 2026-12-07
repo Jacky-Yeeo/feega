@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Feega</title>
+    <style>
+      :root {
+        --bg: #0b0b0b;
+        --surface: #141414;
+        --line: #262626;
+        --text: #f2f2f2;
+        --muted: #8a8a8a;
+        --orange: #ff5100;
+        --blue: #004dff;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: var(--bg);
+        color: var(--text);
+        font: 13px/1.5 system-ui, sans-serif;
+      }
+      h1 { margin: 0 0 6px; font-size: 18px; font-weight: 600; letter-spacing: -0.04em; }
+      p { margin: 0 0 14px; color: var(--muted); }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+      button {
+        padding: 7px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) { border-color: var(--muted); }
+      button:disabled { opacity: 0.4; cursor: default; }
+      button.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+      button.link { background: var(--blue); border-color: var(--blue); color: #fff; }
+      .status { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+      .dot.starting { background: var(--blue); }
+      .dot.running { background: var(--orange); }
+      .error { color: var(--orange); margin-bottom: 14px; }
+      .card { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin-bottom: 14px; }
+      .card h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+      .card p { margin-bottom: 8px; }
+      code { padding: 1px 5px; border-radius: 4px; background: var(--bg); color: var(--text); user-select: all; }
+      a { color: var(--blue); cursor: pointer; text-decoration: underline; }
+    </style>
+  </head>
+  <body>
+    <h1>Feega</h1>
+    <p>Click any element of your running app and edit it. Changes are written to your code.</p>
+
+    <div class="row">
+      <button id="start" class="primary">Start Feega</button>
+      <button id="stop">Stop</button>
+    </div>
+
+    <div class="status"><span id="dot" class="dot"></span><span id="status"></span></div>
+    <div id="error" class="error"></div>
+    <div class="row"><button id="open" class="link" hidden>Open the editor</button></div>
+    <p><code id="url" hidden></code></p>
+
+    <div class="card">
+      <h2>Connect the MCP server</h2>
+      <p>Let your agents drive Feega. In Orca open Settings, MCP servers, add a custom server and use <code>https://oh.feega.app/mcp</code></p>
+    </div>
+
+    <p>
+      <a data-href="https://docs.feega.app/integrations/orca/">Feega in Orca</a> ·
+      <a data-href="https://docs.feega.app/">docs.feega.app</a>
+    </p>
+
+    <script>
+      'use strict'
+      var POLL_MS = 2000
+      var STATUS = {
+        idle: 'Stopped',
+        starting: 'Starting. The first run downloads Feega, this can take a minute.',
+        running: 'Running'
+      }
+
+      var els = {
+        start: document.getElementById('start'),
+        stop: document.getElementById('stop'),
+        dot: document.getElementById('dot'),
+        status: document.getElementById('status'),
+        error: document.getElementById('error'),
+        open: document.getElementById('open'),
+        url: document.getElementById('url')
+      }
+      var editorUrl = null
+
+      function render(session) {
+        editorUrl = session.url
+        els.dot.className = 'dot ' + session.phase
+        els.status.textContent = STATUS[session.phase]
+        els.start.disabled = session.phase !== 'idle'
+        els.stop.disabled = session.phase === 'idle'
+        els.open.hidden = !session.url
+        els.url.hidden = !session.url
+        els.url.textContent = session.url || ''
+        els.error.textContent = ''
+      }
+
+      function fail(error) {
+        els.error.textContent = error.message
+      }
+
+      function request(name) {
+        return orca.plugin.request(name, {}).then(function (answer) {
+          render(answer)
+        }, fail)
+      }
+
+      els.start.addEventListener('click', function () { request('feega.start') })
+      els.stop.addEventListener('click', function () { request('feega.stop') })
+      els.open.addEventListener('click', function () {
+        orca.shell.openExternal(editorUrl).catch(fail)
+      })
+      document.querySelectorAll('a[data-href]').forEach(function (link) {
+        link.addEventListener('click', function () {
+          orca.shell.openExternal(link.dataset.href).catch(fail)
+        })
+      })
+
+      request('feega.status')
+      setInterval(function () {
+        if (document.visibilityState !== 'hidden') {
+          request('feega.status')
+        }
+      }, POLL_MS)
+    </script>
+  </body>
+</html>

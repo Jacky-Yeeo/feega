@@ -57,6 +57,15 @@ describe('pageAsker', () => {
     expect(toRoom).toHaveBeenCalledTimes(1);
   });
 
+  it('tells the room a question of the remote agent is not for the browser editor', () => {
+    const { asker, toEditor, toRoom } = rig();
+
+    asker.asked({ kind: 'ask', id: 'remote-9', ask: AskKind.Status });
+
+    expect(toEditor).not.toHaveBeenCalled();
+    expect(toRoom).toHaveBeenCalledWith({ kind: 'answer', id: 'remote-9', text: null, png: null, error: expect.stringMatching(/browser editor/) });
+  });
+
   it('ignores a question it does not know', () => {
     const { asker, toEditor } = rig();
 

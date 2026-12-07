@@ -4,7 +4,7 @@ export { Audience };
 
 export type TokenRole = 'host' | 'editor' | 'viewer' | 'agent';
 
-export type TokenClaims = { sid: string; role: TokenRole; sub: string; org: string; exp: number; aud?: Audience; sx?: number; name?: string; avatar?: string; guest?: true; ask?: string };
+export type TokenClaims = { sid: string; role: TokenRole; sub: string; org: string; exp: number; aud?: Audience; sx?: number; name?: string; avatar?: string; guest?: true; ask?: string; lvl?: string };
 
 export type RelayKey = string | { kid: string; secret: string };
 

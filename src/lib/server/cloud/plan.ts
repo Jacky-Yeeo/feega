@@ -45,14 +45,14 @@ export const PLAN_RULES: Record<PlanState, Record<CloudAction, Who>> = {
   [PlanState.Bypass]: { [CloudAction.UseCloud]: Everyone, [CloudAction.ShareLink]: Everyone, [CloudAction.ShareOrg]: Everyone, [CloudAction.AddEditor]: Everyone, [CloudAction.ClientPreview]: Everyone }
 };
 
-const FREE_SANDBOX: Allowance = { concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false };
-const PAID_SANDBOX: Allowance = { concurrentPerUser: 2, concurrentPerOrg: 5, dailyHoursPerUser: 12, skipsAccountAge: true };
+const FREE_SANDBOX: Allowance = { concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false, onCloudPlan: false };
+const PAID_SANDBOX: Allowance = { concurrentPerUser: 2, concurrentPerOrg: 5, dailyHoursPerUser: 12, skipsAccountAge: true, onCloudPlan: true };
 
 export const SANDBOX_ALLOWANCE: Record<PlanState, Allowance> = {
   [PlanState.SoloFree]: FREE_SANDBOX,
   [PlanState.TeamUnpaid]: FREE_SANDBOX,
   [PlanState.TeamPaid]: PAID_SANDBOX,
-  [PlanState.Bypass]: { concurrentPerUser: 5, concurrentPerOrg: 20, dailyHoursPerUser: 24, skipsAccountAge: true }
+  [PlanState.Bypass]: { concurrentPerUser: 5, concurrentPerOrg: 20, dailyHoursPerUser: 24, skipsAccountAge: true, onCloudPlan: true }
 };
 
 const REFUSAL_OF: Record<CloudAction, PlanRefusal> = {

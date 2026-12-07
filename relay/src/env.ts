@@ -9,7 +9,8 @@ export type Env = {
   RELAY_SIGNING_KID_PREVIOUS?: string;
   VISITOR_BASE: string;
   WEB_ORIGIN: string;
-  ASK_TIMEOUT_MS?: string;
+  ASK_TIMEOUT_SCALE?: string;
+  AGENT_PRESENT_MS?: string;
   MESSAGE_BURST?: string;
   MESSAGES_PER_SECOND?: string;
 };
@@ -25,6 +26,7 @@ export const INTENT_HEADER = 'x-feega-intent';
 export const EXP_HEADER = 'x-feega-exp';
 export const SID_HEADER = 'x-feega-sid';
 export const ASK_HEADER = 'x-feega-ask';
+export const AGENT_HEADER = 'x-feega-agent';
 
 export enum Intent {
   Host = 'host',

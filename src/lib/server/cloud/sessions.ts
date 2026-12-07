@@ -1,6 +1,7 @@
 import { avatarOf, fullNameOf } from '$lib/profile/identity';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isEnded } from '$lib/cloud/links';
+import { SHARE_ROLE_CEILING, type OrgRole } from '$lib/org-roles';
 import { newSid } from './sid';
 
 export type VisitorRole = 'viewer' | 'editor';
@@ -183,6 +184,16 @@ export async function mayOpen(db: SupabaseClient, session: SessionRow, userId: s
   return session.visibility !== Visibility.Org || session.host_user_id === userId || isOrgMember(db, session.org_id, userId);
 }
 
+async function orgRoleIn(db: SupabaseClient, orgId: string, userId: string): Promise<OrgRole | null> {
+  const { data } = await db.from('orgs_members').select('role').eq('org_id', orgId).eq('user_id', userId).maybeSingle();
+
+  return (data as { role: OrgRole } | null)?.role ?? null;
+}
+
+function cappedByOrg(role: VisitorRole, orgRole: OrgRole | null): VisitorRole {
+  return orgRole && (SHARE_ROLE_CEILING[orgRole] ?? 'viewer') === 'viewer' ? 'viewer' : role;
+}
+
 export async function roleIn(db: SupabaseClient, session: SessionRow, userId: string): Promise<SessionRole | null> {
   if (session.host_user_id === userId) {
     return 'host';
@@ -193,11 +204,16 @@ export async function roleIn(db: SupabaseClient, session: SessionRow, userId: st
 
   const { data } = await db.from('share_members').select('role, removed_at').eq('session_id', session.id).eq('user_id', userId).maybeSingle();
   const member = data as { role: VisitorRole; removed_at: string | null } | null;
-  if (!member) {
-    return (await isOrgMember(db, session.org_id, userId)) ? session.visitor_role : 'viewer';
+  if (member?.removed_at) {
+    return null;
   }
 
-  return member.removed_at ? null : member.role;
+  const orgRole = await orgRoleIn(db, session.org_id, userId);
+  if (member) {
+    return cappedByOrg(member.role, orgRole);
+  }
+
+  return orgRole ? cappedByOrg(session.visitor_role, orgRole) : 'viewer';
 }
 
 export async function joinSession(db: SupabaseClient, session: SessionRow, userId: string, role: VisitorRole): Promise<void> {

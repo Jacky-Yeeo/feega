@@ -18,6 +18,7 @@ export type TokenGrant = {
   resource: string;
   accessExpiresAt: number;
   refreshExpiresAt: number;
+  createdAt?: number;
 };
 
 export type OAuthStore = {
@@ -29,4 +30,6 @@ export type OAuthStore = {
   grantByAccess: (hash: string) => Promise<TokenGrant | null>;
   takeByRefresh: (hash: string) => Promise<TokenGrant | null>;
   revoke: (hash: string) => Promise<void>;
+  grantsOf: (userId: string) => Promise<TokenGrant[]>;
+  revokeApp: (userId: string, clientId: string) => Promise<void>;
 };

@@ -15,7 +15,7 @@ import { cloudShare } from './share-port-factory';
 const rig = () => {
   const ended: string[] = [];
   const { share, cloud } = cloudShare({ api: {} as never, relayUrl: 'ws://r', send: fetch, editorUrl: async () => 'http://e' });
-  const control = share.control({ onPresence: () => undefined, onEnded: (why) => void ended.push(why) });
+  const control = share.control({ onPresence: () => undefined, onAgents: () => undefined, onEnded: (why) => void ended.push(why) });
   return { control, cloud, ended };
 };
 

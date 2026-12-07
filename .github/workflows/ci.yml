@@ -18,6 +18,7 @@ jobs:
       landing: ${{ steps.filter.outputs.landing }}
       web-docs: ${{ steps.filter.outputs.web-docs }}
       web-blog: ${{ steps.filter.outputs.web-blog }}
+      plugins: ${{ steps.filter.outputs.plugins }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,9 +41,10 @@ jobs:
               echo "$1=false" >> "$GITHUB_OUTPUT"
             fi
           }
-          emit app '^(src/|supabase/|static/|scripts/|cli/|packages/|tests/|package\.json|package-lock\.json|svelte\.config\.js|vite\.config\.ts|tsconfig\.json|\.github/workflows/ci\.yml)'
+          emit app '^(src/|supabase/|static/|scripts/|cli/|packages/|tests/|plugins/orca/|package\.json|package-lock\.json|svelte\.config\.js|vite\.config\.ts|tsconfig\.json|\.github/workflows/ci\.yml)'
           emit landing '^(landing/|packages/site-theme/|packages/library/|src/lib/content/changelog/|\.github/workflows/ci\.yml)'
           emit web-docs '^(web-docs/|packages/site-theme/|docs/|cli/|\.github/workflows/ci\.yml)'
+          emit plugins '^(plugins/|\.github/workflows/(ci|opencode-release|amp-mirror)\.yml)'
           emit web-blog '^(web-blog/|packages/site-theme/|\.github/workflows/ci\.yml)'
 
   test:
@@ -86,6 +88,38 @@ jobs:
       - name: Unit tests
         if: needs.changes.outputs.app == 'true'
         run: npx vitest run
+
+      - name: Orca plugin tests
+        if: needs.changes.outputs.app == 'true'
+        run: node --test 'plugins/orca/test/*.test.mjs'
+
+  plugins:
+    runs-on: ubuntu-24.04
+    needs: changes
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        if: needs.changes.outputs.plugins == 'true'
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        if: needs.changes.outputs.plugins == 'true'
+
+      - name: Layout and Grok tests
+        if: needs.changes.outputs.plugins == 'true'
+        run: node --test plugins/test/layout.test.mjs plugins/grok/test/plugin.test.mjs
+
+      - name: OpenCode plugin
+        if: needs.changes.outputs.plugins == 'true'
+        working-directory: plugins/opencode
+        run: bun install --frozen-lockfile && bun test && bunx tsc
+
+      - name: Amp plugin
+        if: needs.changes.outputs.plugins == 'true'
+        working-directory: plugins/amp
+        run: bun install --frozen-lockfile && bun test && bunx tsc --noEmit
 
   web-docs:
     runs-on: ubuntu-24.04

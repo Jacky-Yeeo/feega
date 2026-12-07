@@ -68,5 +68,5 @@ export default defineConfig(async () => ({
   esbuild: { tsconfigRaw: '{}' },
   plugins: [sveltekit(), changelogEntries()],
   server: { fs: { allow: [CHANGELOG_DIR, LIBRARY_DIR, PLUGIN_REGISTRY_DIR] } },
-  test: { css: { include: [/packages\/library\/.+\.css/] } }
+  test: { exclude: ['e2e/**', 'node_modules/**'], css: { include: [/packages\/library\/.+\.css/] } }
 }));

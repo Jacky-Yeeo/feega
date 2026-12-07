@@ -1,6 +1,8 @@
+import type { AppChoice } from '../../../../packages/share-protocol/src/apps';
+
 export type Failure = { stage: string | null; reason: string | null };
 
-export type AppReport = { state: 'up' | 'down'; reason: string | null } | null;
+export type AppReport = { state: 'up' | 'down' | 'starting'; reason: string | null; apps?: AppChoice[]; env?: string[] } | null;
 
 const FALLBACK = 'The sandbox could not start.';
 
@@ -18,4 +20,6 @@ const sentence = (headline: string, reason: string | null): string => (reason ? 
 
 export const failureText = ({ stage, reason }: Failure): string => sentence((stage && HEADLINE[stage]) || FALLBACK, reason);
 
-export const appNotice = (app: AppReport): string | null => (app?.state === 'down' ? sentence('The app is not running.', app.reason) : null);
+const emptyEnv = (env: string[] | undefined): string => (env?.length ? ` Empty in .env: ${env.join(', ')}.` : '');
+
+export const appNotice = (app: AppReport): string | null => (app?.state === 'down' ? `${sentence('The app is not running.', app.reason)}${emptyEnv(app.env)}` : null);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SOURCES, SOURCE_IDS, clientOf, hostOf, launcherOf } from './sources';
+import { SOURCES, SOURCE_IDS, clientOf, hostOf, hostOfEnv, launcherOf } from './sources';
 
 describe('hostOf', () => {
   it.each([
@@ -95,5 +95,17 @@ describe('the table', () => {
   it('has unique ids and the other fallback', () => {
     expect(new Set(SOURCE_IDS).size).toBe(SOURCES.length);
     expect(SOURCE_IDS).toContain('other');
+  });
+});
+
+describe('hostOfEnv', () => {
+  it('names the Cloud sandbox from FEEGA_HOST', () => {
+    expect(hostOfEnv({ FEEGA_HOST: 'cloud-sandbox' })).toEqual({ host: 'cloud-sandbox' });
+    expect(SOURCE_IDS).toContain('cloud-sandbox');
+  });
+
+  it('names nothing otherwise', () => {
+    expect(hostOfEnv({})).toEqual({});
+    expect(hostOfEnv({ FEEGA_HOST: 'vscode' })).toEqual({});
   });
 });

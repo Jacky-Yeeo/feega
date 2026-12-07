@@ -556,6 +556,37 @@ describe('asking the host', () => {
     expect(await (await pending).json()).toEqual({ text: 'written', png: null });
   });
 
+  it('hands the host the text of a message from the agent, and the step to undo', async () => {
+    const sid = freshSid();
+    const host = await connectHost(sid);
+
+    const say = asking(sid, 'say', { lvl: 'write' }, { text: 'Shortening the headline', say: 'note' });
+    const said = await host.next((f) => f.type === FrameType.Ask);
+    expect(jsonOf(said)).toEqual({ kind: 'say', args: { path: '', text: 'Shortening the headline', say: 'note' } });
+    host.sendJson(said.streamId, FrameType.Answer, { text: 'shown', png: null });
+    await say;
+
+    const undo = asking(sid, 'undo', { lvl: 'write' }, { id: 4 });
+    const undone = await host.next((f) => f.type === FrameType.Ask && jsonOf(f).kind === 'undo');
+    expect(jsonOf(undone)).toEqual({ kind: 'undo', args: { path: '', id: 4 } });
+    host.sendJson(undone.streamId, FrameType.Answer, { text: 'undone', png: null });
+    await undo;
+  });
+
+  it('lets a token that only reads search and list, and refuses it a message or an undo', async () => {
+    const sid = freshSid();
+    const host = await connectHost(sid);
+
+    expect((await asking(sid, 'say', { lvl: 'read' }, { text: 'hi', say: 'note' })).status).toBe(403);
+    expect((await asking(sid, 'undo', { lvl: 'read' }, { id: 1 })).status).toBe(403);
+
+    const search = asking(sid, 'search_files', { lvl: 'read' }, { query: 'hero' });
+    const asked = await host.next((f) => f.type === FrameType.Ask);
+    expect(jsonOf(asked)).toEqual({ kind: 'search_files', args: { path: '', query: 'hero' } });
+    host.sendJson(asked.streamId, FrameType.Answer, { text: 'No matches.', png: null });
+    expect((await search).status).toBe(200);
+  });
+
   it('carries the refusal of a host back to the agent', async () => {
     const sid = freshSid();
     const host = await connectHost(sid);
@@ -602,6 +633,59 @@ describe('asking the host', () => {
     expect((await post(await tokenFor(sid, { role: 'agent' }))).status).toBe(403);
     expect((await post(await tokenFor(sid, { role: 'agent', ask: 'selection', exp: nowS() - 1 }))).status).toBe(401);
     expect((await exports.default.fetch(ASK_URL('selection'), { method: 'GET' })).status).toBe(405);
+  });
+
+  it('refuses a token granted a lower level than the question needs', async () => {
+    const sid = freshSid();
+    await connectHost(sid);
+
+    expect((await asking(sid, 'write_file', { lvl: 'read' }, { path: 'a.ts', content: 'x' })).status).toBe(403);
+    expect((await asking(sid, 'read_file', { lvl: 'bogus' }, { path: 'a.ts' })).status).toBe(401);
+  });
+
+  it('lets a token granted the level of the question through', async () => {
+    const sid = freshSid();
+    const host = await connectHost(sid);
+
+    const pending = asking(sid, 'write_file', { lvl: 'write' }, { path: 'a.ts', content: 'x' });
+    const ask = await host.next((f) => f.type === FrameType.Ask);
+    host.sendJson(ask.streamId, FrameType.Answer, { text: 'written', png: null });
+
+    expect((await pending).status).toBe(200);
+  });
+
+  it('gives each question the time its rule allows', async () => {
+    const sid = freshSid();
+    const host = await connectHost(sid);
+
+    const screenshot = asking(sid, 'screenshot');
+    const ask = await host.next((f) => f.type === FrameType.Ask);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    host.sendJson(ask.streamId, FrameType.Answer, { text: null, png: 'iVBOR' });
+
+    expect((await screenshot).status).toBe(200);
+    expect((await asking(sid, 'selection')).status).toBe(504);
+  });
+
+  it('tells the host an agent is connected while it keeps asking, then that it left', async () => {
+    const sid = freshSid();
+    const host = await connectHost(sid);
+    const agents = async () => jsonOf<{ agents?: { userId: string; name: string }[] }>(await host.next((f) => f.type === FrameType.Presence))!.agents ?? [];
+
+    const pending = asking(sid, 'selection', { name: undefined });
+    const ask = await host.next((f) => f.type === FrameType.Ask);
+    host.sendJson(ask.streamId, FrameType.Answer, { text: null, png: null });
+    await pending;
+
+    let present = await agents();
+    while (present.length === 0) {
+      present = await agents();
+    }
+    expect(present).toEqual([{ userId: 'user-1', name: 'Claude' }]);
+    while (present.length > 0) {
+      present = await agents();
+    }
+    expect(present).toEqual([]);
   });
 
   it('says 503 when the host is not connected', async () => {

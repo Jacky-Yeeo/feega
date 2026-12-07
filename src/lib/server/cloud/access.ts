@@ -6,10 +6,12 @@ import { CloudAction, planOf, refusalFor, type Plan, type PlanRefusal } from './
 import { isSid } from './sid';
 import { roleIn, sessionById, sessionFor, type SessionRole, type SessionRow } from './sessions';
 import { relaySecret } from './relay-key';
-import { TokenCheck, verifyToken } from './token';
+import { Audience, TokenCheck, verifyToken, type TokenClaims } from './token';
+import { legacyAccepted } from '../../../../packages/share-protocol/src/transition';
 import { visitorDb } from './visitor-db';
 
 const BEARER_PREFIX = 'Bearer ';
+const MS_PER_SECOND = 1000;
 
 export enum Http {
   Ok = 200,
@@ -21,6 +23,7 @@ export enum Http {
   NotFound = 404,
   Conflict = 409,
   ServerError = 500,
+  BadGateway = 502,
   Unavailable = 503
 }
 
@@ -68,27 +71,48 @@ export async function openSessionCall(request: Request, id: string): Promise<Ses
 
 export type MemberCall = { db: SupabaseClient; user: { id: string }; session: SessionRow; role: SessionRole };
 
-async function sandboxHostOf(request: Request, sid: string): Promise<{ id: string } | null> {
+export enum HostRoute {
+  Comments = 'comments',
+  Revisions = 'revisions'
+}
+
+const HOST_METHODS: Record<HostRoute, readonly string[]> = {
+  [HostRoute.Comments]: ['GET', 'POST'],
+  [HostRoute.Revisions]: ['GET']
+};
+
+function hostAudience(claims: TokenClaims, nowMs: number): boolean {
+  return claims.aud === undefined ? legacyAccepted(Math.floor(nowMs / MS_PER_SECOND)) : claims.aud === Audience.Host;
+}
+
+async function sandboxHostOf(request: Request, session: SessionRow, route: HostRoute): Promise<{ id: string } | null> {
   const header = request.headers.get('authorization');
   const secret = relaySecret();
-  if (!header?.startsWith(BEARER_PREFIX) || !secret) {
+  if (!header?.startsWith(BEARER_PREFIX) || !secret || !HOST_METHODS[route].includes(request.method)) {
     return null;
   }
 
   const verdict = await verifyToken(header.slice(BEARER_PREFIX.length), secret);
+  if (verdict.check !== TokenCheck.Valid) {
+    return null;
+  }
 
-  return verdict.check === TokenCheck.Valid && verdict.claims.role === 'host' && verdict.claims.sid === sid ? { id: verdict.claims.sub } : null;
+  const { claims } = verdict;
+  const nowMs = Date.now();
+  const bound = claims.role === 'host' && claims.sid === session.id && claims.org === session.org_id && claims.sub === session.host_user_id && hostAudience(claims, nowMs);
+  const live = session.status === 'live' && Date.parse(session.expires_at) > nowMs;
+
+  return bound && live ? { id: claims.sub } : null;
 }
 
-export async function openMemberCall(request: Request, id: string): Promise<MemberCall | Response> {
-  const sandboxHost = await sandboxHostOf(request, id);
+export async function openMemberCall(request: Request, id: string, route: HostRoute): Promise<MemberCall | Response> {
+  const db = visitorDb();
+  const session = isSid(id) ? await sessionById(db, id) : null;
+  const sandboxHost = session ? await sandboxHostOf(request, session, route) : null;
   const { user, error } = sandboxHost ? { user: sandboxHost, error: undefined } : await authenticate(request);
   if (error) {
     return error;
   }
-
-  const db = visitorDb();
-  const session = isSid(id) ? await sessionById(db, id) : null;
   if (!session) {
     return reject('session_not_found', Http.NotFound);
   }

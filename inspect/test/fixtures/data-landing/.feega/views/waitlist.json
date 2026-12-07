@@ -1,0 +1,33 @@
+{
+  "title": "Waitlist signups",
+  "description": "Everyone who joined, newest first",
+  "source": {
+    "kind": "postgres",
+    "urlEnv": "DATABASE_URL",
+    "query": "select id, name, email, source, seats, created_at from waitlist order by created_at desc"
+  },
+  "show": {
+    "shape": "table",
+    "columns": [
+      "name",
+      "email",
+      "source",
+      "seats",
+      "created_at"
+    ]
+  },
+  "mode": "write",
+  "write": {
+    "table": "waitlist",
+    "key": "id",
+    "columns": [
+      "name",
+      "source",
+      "seats",
+      "created_at"
+    ],
+    "types": {
+      "created_at": "date"
+    }
+  }
+}

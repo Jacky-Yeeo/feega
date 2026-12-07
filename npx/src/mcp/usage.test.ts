@@ -6,7 +6,7 @@ const INSTALL = '3f1c9a52-5b0e-4c1d-9a54-0d2f6f1e7a10';
 
 function setup(env: NodeJS.ProcessEnv = {}) {
   const sent: UsageEvent[][] = [];
-  const usage = mcpUsage({ cwd: '/nonexistent-project', env, version: '0.3.0', install: { get: () => INSTALL, set: () => undefined }, send: async (events) => void sent.push(events) });
+  const usage = mcpUsage({ cwd: '/nonexistent-project', env, version: '0.6.4', install: { get: () => INSTALL, set: () => undefined }, send: async (events) => void sent.push(events) });
 
   return { usage, sent };
 }

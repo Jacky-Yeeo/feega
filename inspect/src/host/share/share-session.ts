@@ -9,6 +9,11 @@ import { Ended } from './client';
 import type { HostAnswers } from './host-answers';
 import { SHARES_WHEN, type AppState } from './page-answers';
 
+export enum SignedIn {
+  Yes = 'yes',
+  No = 'no'
+}
+
 type ShareView = Extract<ViewMessage, { kind: ToView.Share }>;
 
 export type ShareSessionDeps = {
@@ -19,6 +24,7 @@ export type ShareSessionDeps = {
   repo?: () => Promise<string | null>;
   appState: (url: string) => Promise<AppState>;
   upgradeShown?: () => void;
+  signIn?: () => Promise<SignedIn>;
   hostAnswers?: HostAnswers;
   post: (message: ViewMessage) => unknown;
 };
@@ -35,7 +41,7 @@ const FAILURE_TEXT: Record<CloudFailure, string | null> = {
   [CloudFailure.SeatsRequired]: null,
     [CloudFailure.SeatsExhausted]: 'All editor seats are in use. Add seats in your Feega plan.',
   [CloudFailure.TeamRequired]: 'Sharing with collaborators only needs a Feega Cloud team. Share by link, or subscribe.',
-  [CloudFailure.NotSignedIn]: 'Sign in to Feega to share',
+  [CloudFailure.NotSignedIn]: null,
   [CloudFailure.Http]: null
 };
 
@@ -45,6 +51,15 @@ const NEEDS_UPGRADE: Record<CloudFailure, boolean> = {
   [CloudFailure.SeatsExhausted]: false,
   [CloudFailure.TeamRequired]: false,
   [CloudFailure.NotSignedIn]: false,
+  [CloudFailure.Http]: false
+};
+
+const SIGNS_IN: Record<CloudFailure, boolean> = {
+  [CloudFailure.PlanRequired]: false,
+  [CloudFailure.SeatsRequired]: false,
+  [CloudFailure.SeatsExhausted]: false,
+  [CloudFailure.TeamRequired]: false,
+  [CloudFailure.NotSignedIn]: true,
   [CloudFailure.Http]: false
 };
 
@@ -58,12 +73,18 @@ const NO_APP = 'The app does not answer. Check its dev server, then share again.
 
 const needsUpgrade = (failure: unknown): boolean => failure instanceof CloudError && NEEDS_UPGRADE[failure.failure];
 
-const reasonOf = (failure: unknown): string => {
+const needsSignIn = (failure: unknown): boolean => failure instanceof CloudError && SIGNS_IN[failure.failure];
+
+const reasonOf = (failure: unknown): string | undefined => {
+  if (needsSignIn(failure)) {
+    return undefined;
+  }
+
   const known = failure instanceof CloudError ? FAILURE_TEXT[failure.failure] : null;
   return known ?? (failure as Error).message;
 };
 
-export function shareSession({ platform, workspace, appUrl, projectId, repo, appState, upgradeShown, hostAnswers, post }: ShareSessionDeps) {
+export function shareSession({ platform, workspace, appUrl, projectId, repo, appState, upgradeShown, signIn, hostAnswers, post }: ShareSessionDeps) {
   const port = platform.share;
   let state = ShareState.Idle;
   let name = basename(workspace);
@@ -77,6 +98,7 @@ export function shareSession({ platform, workspace, appUrl, projectId, repo, app
   const control = port?.control({
     answers: hostAnswers,
     onPresence: (present) => ((visitors = present), show(), showPeers()),
+    onAgents: (agents) => void post({ kind: ToView.AgentPresence, agents }),
     onEnded: (why) => ((state = ShareState.Idle), (live = null), (visitors = []), (visibility = DEFAULT_VISIBILITY), (error = ENDED_TEXT[why]), show())
   });
 
@@ -162,6 +184,10 @@ export function shareSession({ platform, workspace, appUrl, projectId, repo, app
         allowLink(false);
       } else {
         error = reasonOf(failure);
+      }
+
+      if (needsSignIn(failure) && signIn && (await signIn()) === SignedIn.Yes) {
+        return start(projectName, chosen);
       }
     }
     await show();

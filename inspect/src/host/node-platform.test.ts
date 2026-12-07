@@ -1,8 +1,10 @@
 import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Onboarding } from '../messages';
 import { SETTINGS_FILE_ENV, SettingKey } from '../settings';
+import { Editor, SURFACE_ENV } from './usage';
 import { nodePlatform } from './node-platform';
 import type { Transport } from './platform';
 
@@ -91,5 +93,23 @@ describe('nodePlatform teams', () => {
     const platform = nodePlatform({ root, launcher: join(root, 'launcher', 'x.js'), version: '0', transport, print: () => undefined, teams });
 
     expect(platform.teams).toBe(teams);
+  });
+});
+
+describe('nodePlatform onboarding', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("l'editor dentro la desktop app non mostra il proprio onboarding", async () => {
+    vi.stubEnv('HOME', mkdtempSync(join(tmpdir(), 'feega-home-')));
+    const { platform } = platformWith({ [SURFACE_ENV]: Editor.Desktop });
+
+    expect(await platform.onboarding.read()).toBe(Onboarding.Seen);
+  });
+
+  it('npx mostra ancora il proprio onboarding a chi non lo ha visto', async () => {
+    vi.stubEnv('HOME', mkdtempSync(join(tmpdir(), 'feega-home-')));
+    const { platform } = platformWith({ [SURFACE_ENV]: Editor.Npx });
+
+    expect(await platform.onboarding.read()).toBe(Onboarding.Pending);
   });
 });

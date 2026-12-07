@@ -9,14 +9,20 @@ import { asBearer } from '$lib/server/projects/handlers';
 import { isProjectId } from '$lib/server/projects/validate';
 import type { Account } from './abuse';
 import { sandboxDeps } from './deps';
-import { activity, openSandbox, statusOf, stopSandbox, type Deps, type Opened } from './service';
+import { githubFactsOf } from './github-facts';
+import { chosenAppOf } from './bootstrap';
+import { StopCause, StopResult, Switched, activity, openSandbox, statusOf, stopSandbox, switchApp, type Deps, type Opened } from './service';
 import { SandboxState } from './states';
+
+const STOP_FAILURE: Record<StopResult, { error: string; status: number } | null> = {
+  [StopResult.Stopped]: null,
+  [StopResult.Unverified]: { error: 'stop_unverified', status: Http.BadGateway },
+  [StopResult.Unsaved]: { error: 'unsaved_changes', status: Http.Conflict }
+};
 
 type Call = Pick<CloudCall, 'userId' | 'hub'> & { sessionToken?: string };
 
 type Known = { deps: Deps; project: { id: string; orgId: string; name: string; repo: string | null }; userId: string; user: Signed; supabase: SupabaseClient };
-
-const DEFAULT_REF = 'HEAD';
 
 async function known(call: Call, body: Record<string, unknown>, action: OrgAction): Promise<Known | Response> {
   const id = typeof body.project === 'string' ? body.project : '';
@@ -70,8 +76,6 @@ async function withNames(supabase: SupabaseClient, opened: Opened) {
   return { ...rest, ...(rivalNamed && { rival: rivalNamed }), ...(pausedNamed && { paused: pausedNamed }) };
 }
 
-const shaOf = (call: Call, repo: string) => call.hub?.headOf(repo, DEFAULT_REF).catch(() => null) ?? null;
-
 export async function openHandler(call: Call, body: Record<string, unknown>): Promise<Response> {
   const found = await known(call, body, OrgAction.Edit);
   if (found instanceof Response) {
@@ -87,17 +91,35 @@ export async function openHandler(call: Call, body: Record<string, unknown>): Pr
   }
 
   const { state } = await planOf(supabase, project.orgId);
+  const facts = await githubFactsOf(call.hub, project.repo);
   const opened = await openSandbox(deps, {
     userId,
     orgId: project.orgId,
     project: { id: project.id, name: project.name, repo: project.repo },
-    sha: await shaOf(call, project.repo),
-    githubToken: await call.hub.token(),
+    sha: facts?.sha ?? null,
+    githubToken: facts?.githubToken ?? null,
     account: accountOf(user),
     allowance: SANDBOX_ALLOWANCE[state]
   });
 
   return json(await withNames(supabase, opened));
+}
+
+export async function appHandler(call: Call, body: Record<string, unknown>): Promise<Response> {
+  const found = await known(call, body, OrgAction.Edit);
+  if (found instanceof Response) {
+    return found;
+  }
+
+  const appDir = typeof body.app === 'string' ? chosenAppOf(body.app) : null;
+  if (appDir === null) {
+    return reject('invalid_app', Http.BadRequest);
+  }
+
+  const { deps, project, userId } = found;
+  const switched = await switchApp(deps, { projectId: project.id, orgId: project.orgId, userId, appDir });
+
+  return switched === Switched.Restarted ? json({ outcome: switched }) : reject('not_running', Http.Conflict);
 }
 
 export async function statusHandler(call: Call, body: Record<string, unknown>): Promise<Response> {
@@ -134,9 +156,8 @@ export async function stopHandler(call: Call, body: Record<string, unknown>): Pr
   }
 
   const row = await found.deps.store.byProject(found.project.id);
-  if (row) {
-    await stopSandbox(found.deps, row);
-  }
+  const stopped = row ? await stopSandbox(found.deps, row, body.discard === true ? StopCause.Confirmed : StopCause.User) : StopResult.Stopped;
+  const failure = STOP_FAILURE[stopped];
 
-  return json({ ok: true });
+  return failure ? json({ ok: false, error: failure.error }, { status: failure.status }) : json({ ok: true });
 }

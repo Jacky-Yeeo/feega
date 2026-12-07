@@ -2,6 +2,7 @@ import { DISCORD_ICON, GITHUB_ICON, INSTAGRAM_ICON, X_ICON } from './social-icon
 
 export const SITE_URL = 'https://www.feega.app';
 export const APP_URL = 'https://oh.feega.app';
+export const SIGN_IN_URL = `${APP_URL}/login`;
 export const TEAM_URL = `${APP_URL}/app/team`;
 export const GITHUB_URL = 'https://github.com/andreabuttarelli/feega';
 export const DOCS_URL = 'https://docs.feega.app';
@@ -64,6 +65,18 @@ export const HEADER_LINKS = [
   { href: '/pricing', label: 'Pricing' },
   { href: DISCORD_URL, label: 'Community' }
 ] as const;
+
+export const LISTING_URLS = [
+  'https://www.npmjs.com/package/feega',
+  'https://www.npmjs.com/package/feega-source-map',
+  'https://www.npmjs.com/package/opencode-feega',
+  'https://github.com/andreabuttarelli/feega/tree/main/plugins/orca',
+  'https://github.com/andreabuttarelli/feega/tree/main/plugins/grok',
+  'https://github.com/andreabuttarelli/feega/tree/main/plugins/opencode',
+  'https://github.com/andreabuttarelli/feega/tree/main/plugins/amp'
+];
+
+export const PERSONAL_LINKS = ['https://x.com/andreabttrll', 'https://www.instagram.com/andrea_buttarelli'];
 
 export const SOCIAL_LINKS = [
   { href: DISCORD_URL, label: 'Discord', icon: DISCORD_ICON },

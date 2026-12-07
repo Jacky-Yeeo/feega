@@ -1,5 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { exchange, registerClient, revoke, verifyAccess, MCP_SCOPE, type OAuthError } from './oauth';
+import { exchange, registerClient, revoke, verifyAccess, clientNameOf, MCP_SCOPE, SCOPE_LEVEL, type OAuthError } from './oauth';
 import type { OAuthStore } from './oauth-store';
 import type { McpPorts } from './ports';
 import { clientOf } from '../../../../inspect/src/sources';
@@ -155,7 +155,7 @@ export async function handleMcp(request: Request, deps: McpDeps): Promise<Respon
 
   await noteSession(request, deps);
 
-  const caller = { userId: verified.userId, orgIds: await deps.orgIdsOf(verified.userId), editOrgIds: await deps.editOrgIdsOf(verified.userId) };
+  const caller = { userId: verified.userId, orgIds: await deps.orgIdsOf(verified.userId), editOrgIds: await deps.editOrgIdsOf(verified.userId), client: await clientNameOf(deps.store, verified.clientId), grant: SCOPE_LEVEL[MCP_SCOPE] };
   const server = buildServer(deps.ports, caller);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);

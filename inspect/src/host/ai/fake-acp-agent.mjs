@@ -143,6 +143,10 @@ if (flagValue('crash')) {
   dieWith(flagValue('crash'));
 }
 
+if (flagValue('envfile')) {
+  writeFileSync(flagValue('envfile'), JSON.stringify(process.env));
+}
+
 const rewriteOutput = (rewrite) => {
   const write = process.stdout.write.bind(process.stdout);
   process.stdout.write = (chunk, ...rest) => write(rewrite(Buffer.from(chunk).toString()), ...rest);

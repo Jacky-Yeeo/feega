@@ -3,8 +3,8 @@ import { Denial, ELIGIBILITY, Takeover, gateOf, swapOf, type Facts, type Rival }
 
 const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 11, 6, 12, 0, 0);
-const FREE = { concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false };
-const PAID = { concurrentPerUser: 2, concurrentPerOrg: 5, dailyHoursPerUser: 12, skipsAccountAge: true };
+const FREE = { concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false, onCloudPlan: true };
+const PAID = { concurrentPerUser: 2, concurrentPerOrg: 5, dailyHoursPerUser: 12, skipsAccountAge: true, onCloudPlan: true };
 
 const facts = (over: Partial<Facts> = {}): Facts => ({
   account: { emailConfirmed: true, createdAtMs: NOW - 48 * HOUR },
@@ -21,6 +21,10 @@ const facts = (over: Partial<Facts> = {}): Facts => ({
 describe('the gate before a sandbox opens', () => {
   it('opens for a confirmed account older than the minimum age', () => {
     expect(gateOf(facts())).toEqual({ open: true });
+  });
+
+  it('refuses an org without a Cloud plan before anything else', () => {
+    expect(gateOf(facts({ allowance: { ...FREE, onCloudPlan: false }, account: { emailConfirmed: false, createdAtMs: NOW } }))).toEqual({ open: false, why: Denial.NeedsPlan, retryAtMs: null });
   });
 
   it('refuses an unconfirmed email with no retry time', () => {

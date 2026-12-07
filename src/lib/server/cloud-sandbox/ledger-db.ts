@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Subject, keyOf, type Use } from './anomaly';
+import type { ReconcileAction, ReconcileRecord, ReconcileRow } from './reconcile';
 import { SandboxState, isLive } from './states';
 
 export class NotReady extends Error {
@@ -62,9 +63,12 @@ export interface SandboxStore {
   byShare(sid: string): Promise<SandboxRow | null>;
   insert(row: NewSandbox, nowMs: number): Promise<SandboxRow | null>;
   move(id: string, from: SandboxState[], to: SandboxState, patch?: Patch): Promise<SandboxRow | null>;
+  patch(id: string, within: SandboxState[], patch: Patch): Promise<SandboxRow | null>;
+  recordReconcile(record: ReconcileRecord, nowMs: number): Promise<void>;
+  reconcilesSince(sinceMs: number): Promise<ReconcileRow[]>;
   extend(id: string, extension: Extension): Promise<SandboxRow | null>;
   live(): Promise<SandboxRow[]>;
-  names(): Promise<string[]>;
+  byName(providerName: string): Promise<SandboxRow | null>;
   idle(beforeMs: number): Promise<SandboxRow[]>;
   book(session: SessionRecord): Promise<void>;
   sessionsSince(orgId: string, sinceMs: number): Promise<SessionRecord[]>;
@@ -84,6 +88,7 @@ type Raw = Record<string, unknown>;
 
 const MISSING_TABLE_CODES: readonly string[] = ['42P01', 'PGRST205'];
 const UNIQUE_VIOLATION = '23505';
+const REASON_CHARS = 200;
 
 const iso = (ms: number | null | undefined) => (ms === null || ms === undefined ? null : new Date(ms).toISOString());
 const ms = (value: unknown) => (typeof value === 'string' ? Date.parse(value) : null);
@@ -184,6 +189,7 @@ export function sandboxStore(db: SupabaseClient): SandboxStore {
   const sandboxes = () => db.from('cloud_sandboxes');
   const sessions = () => db.from('cloud_sandbox_sessions');
   const flags = () => db.from('cloud_sandbox_flags');
+  const reconciles = () => db.from('cloud_sandbox_reconciles');
 
   const one = async (query: PromiseLike<{ data: unknown; error: Failure | null }>): Promise<SandboxRow | null> => {
     const { data, error } = await query;
@@ -232,6 +238,28 @@ export function sandboxStore(db: SupabaseClient): SandboxStore {
 
     move: (id, from, to, patch = {}) => one(sandboxes().update({ state: to, ...columnsOf(patch) }).eq('id', id).in('state', from).select('*').maybeSingle()),
 
+    patch: (id, within, patch) => one(sandboxes().update(columnsOf(patch)).eq('id', id).in('state', within).select('*').maybeSingle()),
+
+    async recordReconcile(record, nowMs) {
+      const { error } = await reconciles().insert({
+        action: record.action,
+        provider_name: record.providerName,
+        sandbox_id: record.sandboxId,
+        org_id: record.orgId,
+        project_id: record.projectId,
+        reason: record.reason.slice(0, REASON_CHARS),
+        created_at: iso(nowMs)
+      });
+
+      return tolerant(async () => check(error), undefined);
+    },
+
+    async reconcilesSince(sinceMs) {
+      const rows = await tolerant(() => many(reconciles().select('*').gte('created_at', iso(sinceMs) as string).order('created_at', { ascending: false })), []);
+
+      return rows.map((row) => ({ id: row.id as string, action: row.action as ReconcileAction, providerName: row.provider_name as string, reason: row.reason as string, atMs: ms(row.created_at) ?? 0 }));
+    },
+
     extend: (id, { readMs, nextMs, by, atMs }) =>
       one(
         sandboxes()
@@ -249,11 +277,7 @@ export function sandboxStore(db: SupabaseClient): SandboxStore {
       return rows.map(rowOf);
     },
 
-    async names() {
-      const rows = await many(sandboxes().select('provider_name'));
-
-      return rows.map((row) => row.provider_name as string);
-    },
+    byName: (providerName) => one(sandboxes().select('*').eq('provider_name', providerName).maybeSingle()),
 
     async idle(beforeMs) {
       const rows = await many(sandboxes().select('*').eq('state', SandboxState.Stopped).lt('stopped_at', iso(beforeMs)));

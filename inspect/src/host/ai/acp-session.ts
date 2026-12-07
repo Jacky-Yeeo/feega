@@ -1,3 +1,4 @@
+import { childEnvOf } from '../child-env';
 import { spawn } from 'node:child_process';
 import { isAbsolute } from 'node:path';
 import { Readable, Writable } from 'node:stream';
@@ -57,7 +58,7 @@ const CONNECTION_CLOSED = /connection closed/i;
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export const openAcpAgent = async (launch: Launch, deps: AgentDeps): Promise<AgentSession> => {
-  const child = spawn(launch.command, launch.args, { cwd: deps.cwd, env: { ...process.env, ...launch.env }, stdio: ['pipe', 'pipe', 'pipe'], shell: process.platform === 'win32' && !isAbsolute(launch.command) });
+  const child = spawn(launch.command, launch.args, { cwd: deps.cwd, env: { ...childEnvOf(process.env), ...launch.env }, stdio: ['pipe', 'pipe', 'pipe'], shell: process.platform === 'win32' && !isAbsolute(launch.command) });
   const tools = new Map<string, ToolView>();
   const asking = new Map<string, (optionId: string | null) => void>();
   let asked = 0;

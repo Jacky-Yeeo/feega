@@ -98,7 +98,7 @@ describe('sessionFor', () => {
 describe('roleIn', () => {
   it('is host for the host, viewer for a stranger with the link, the session default for an org member, the stored role for a member and nothing for a removed one', async () => {
     const db = fakeDb({
-      orgs_members: [{ org_id: ORG, user_id: 'colleague' }],
+      orgs_members: [{ org_id: ORG, user_id: 'colleague', role: 'member' }],
       share_members: [
         { session_id: 'abcdefghij', user_id: 'promoted', role: 'viewer', removed_at: null },
         { session_id: 'abcdefghij', user_id: 'kicked', role: 'editor', removed_at: '2026-11-21T10:30:00Z' }
@@ -111,6 +111,50 @@ describe('roleIn', () => {
     expect(await roleIn(db, session, 'colleague')).toBe('editor');
     expect(await roleIn(db, session, 'promoted')).toBe('viewer');
     expect(await roleIn(db, session, 'kicked')).toBeNull();
+  });
+});
+
+describe('roleIn for an org viewer', () => {
+  const db = () =>
+    fakeDb({
+      orgs_members: [
+        { org_id: ORG, user_id: 'vera', role: 'viewer' },
+        { org_id: ORG, user_id: 'oscar', role: 'owner' },
+        { org_id: ORG, user_id: 'ada', role: 'admin' }
+      ],
+      share_members: [
+        { session_id: 'abcdefghij', user_id: 'vera', role: 'editor', removed_at: null },
+        { session_id: 'abcdefghij', user_id: 'oscar', role: 'editor', removed_at: null }
+      ]
+    });
+
+  it('gets viewer from an editor session, whatever the share says', async () => {
+    const world = db();
+    const session = row({ visitor_role: 'editor' });
+
+    expect(await roleIn(world, session, 'vera')).toBe('viewer');
+  });
+
+  it('gets viewer when the session default is the only source of the role', async () => {
+    const world = fakeDb({ orgs_members: [{ org_id: ORG, user_id: 'vera', role: 'viewer' }] });
+
+    expect(await roleIn(world, row({ visitor_role: 'editor' }), 'vera')).toBe('viewer');
+  });
+
+  it('leaves owners and admins at the role the session gives', async () => {
+    const world = db();
+    const session = row({ visitor_role: 'editor' });
+
+    expect(await roleIn(world, session, 'oscar')).toBe('editor');
+    expect(await roleIn(world, session, 'ada')).toBe('editor');
+  });
+
+  it('refuses to promote an org viewer', async () => {
+    const world = db();
+
+    await setMemberRole(world, row(), HOST, 'vera', 'editor');
+
+    expect(await roleIn(world, row(), 'vera')).toBe('viewer');
   });
 });
 

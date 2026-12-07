@@ -1,0 +1,5 @@
+{
+  "title": "Orders (missing env)",
+  "source": { "kind": "postgres", "urlEnv": "ORDERS_DATABASE_URL", "query": "select * from orders" },
+  "show": { "shape": "table" }
+}

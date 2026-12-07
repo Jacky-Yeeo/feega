@@ -1,3 +1,6 @@
+import { fail } from '@sveltejs/kit';
+import { dbOAuthStore } from '$lib/server/mcp/oauth-db';
+import { connectedAppsOf, revokeConnectedApp } from '$lib/server/mcp/connected-apps';
 import type { SettingsActions, SettingsEvent } from '../event';
 import type { Db } from '$lib/server/db/client';
 import { removeProfileAvatar, updateProfile, uploadProfileAvatar } from '../profile-actions';
@@ -18,7 +21,7 @@ const chosenNames = (profile: { firstName: string | null; lastName: string | nul
 export const load = async ({ locals }: SettingsEvent) => {
   const { user } = await locals.safeGetSession();
   if (!user) {
-    return { firstName: '', lastName: '', email: null, avatarUrl: null, hasCustomAvatar: false };
+    return { firstName: '', lastName: '', email: null, avatarUrl: null, hasCustomAvatar: false, connectedApps: [] };
   }
 
   const profile = await ensureProfile(locals.supabase as Db, user);
@@ -27,11 +30,26 @@ export const load = async ({ locals }: SettingsEvent) => {
     ...chosenNames(profile),
     email: profile.email,
     avatarUrl: profile.picture,
-    hasCustomAvatar: profile.uploadedAvatarUrl !== null
+    hasCustomAvatar: profile.uploadedAvatarUrl !== null,
+    connectedApps: await connectedAppsOf(dbOAuthStore, user.id)
   };
 };
 
+const UNAUTHORIZED = 401;
+
+async function revokeApp({ locals, request }: Parameters<NonNullable<SettingsActions[string]>>[0]) {
+  const { user } = await locals.safeGetSession();
+  if (!user) {
+    return fail(UNAUTHORIZED, { error: 'unauthorized' });
+  }
+
+  await revokeConnectedApp(dbOAuthStore, user.id, String((await request.formData()).get('clientId') ?? ''));
+
+  return { appRevoked: true };
+}
+
 export const actions: SettingsActions = {
+  revokeApp,
   updateProfile,
   uploadProfileAvatar,
   removeProfileAvatar,

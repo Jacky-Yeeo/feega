@@ -8,7 +8,7 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: './wrangler.toml' },
       miniflare: {
-        bindings: { RELAY_SIGNING_SECRET: TEST_SECRET, RELAY_SIGNING_KID: 'k2', RELAY_SIGNING_SECRET_PREVIOUS: 'relay-previous-secret', RELAY_SIGNING_KID_PREVIOUS: 'k1', VISITOR_BASE: 'localhost:8787', WEB_ORIGIN: 'http://web.test', ASK_TIMEOUT_MS: '300', MESSAGE_BURST: '20', MESSAGES_PER_SECOND: '1' }
+        bindings: { RELAY_SIGNING_SECRET: TEST_SECRET, RELAY_SIGNING_KID: 'k2', RELAY_SIGNING_SECRET_PREVIOUS: 'relay-previous-secret', RELAY_SIGNING_KID_PREVIOUS: 'k1', VISITOR_BASE: 'localhost:8787', WEB_ORIGIN: 'http://web.test', ASK_TIMEOUT_SCALE: '0.01', AGENT_PRESENT_MS: '600', MESSAGE_BURST: '20', MESSAGES_PER_SECOND: '1' }
       }
     })
   ],

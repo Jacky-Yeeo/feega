@@ -1,5 +1,6 @@
 import { APPLE_ICON, LINUX_ICON, WINDOWS_ICON } from './social-icons';
 import { DESKTOP_DMGS, DESKTOP_LINUX, DESKTOP_WINDOWS, DOWNLOAD_PATH } from './links';
+import { thanksPath } from './download/path';
 
 export enum Os {
   Mac = 'mac',
@@ -21,14 +22,16 @@ const OS_PATTERNS: readonly (readonly [Os, RegExp])[] = [
 ];
 
 const DOWNLOADS: Record<Os, DesktopDownload> = {
-  [Os.Mac]: { label: DOWNLOAD_LABEL, href: DESKTOP_DMGS[0].href, target: DESKTOP_DMGS[0].target, icon: APPLE_ICON },
-  [Os.Windows]: { label: DOWNLOAD_LABEL, href: DESKTOP_WINDOWS.href, target: DESKTOP_WINDOWS.target, icon: WINDOWS_ICON },
-  [Os.Linux]: { label: DOWNLOAD_LABEL, href: DESKTOP_LINUX.href, target: DESKTOP_LINUX.target, icon: LINUX_ICON },
+  [Os.Mac]: { label: DOWNLOAD_LABEL, href: thanksPath(DESKTOP_DMGS[0].target), target: DESKTOP_DMGS[0].target, icon: APPLE_ICON },
+  [Os.Windows]: { label: DOWNLOAD_LABEL, href: thanksPath(DESKTOP_WINDOWS.target), target: DESKTOP_WINDOWS.target, icon: WINDOWS_ICON },
+  [Os.Linux]: { label: DOWNLOAD_LABEL, href: thanksPath(DESKTOP_LINUX.target), target: DESKTOP_LINUX.target, icon: LINUX_ICON },
   [Os.Unknown]: { label: DOWNLOAD_LABEL, href: DOWNLOAD_PATH, target: 'download_page', icon: '' }
 };
 
+export const isMobile = (userAgent: string): boolean => MOBILE.test(userAgent);
+
 export const detectOs = (userAgent: string): Os => {
-  if (MOBILE.test(userAgent)) {
+  if (isMobile(userAgent)) {
     return Os.Unknown;
   }
 

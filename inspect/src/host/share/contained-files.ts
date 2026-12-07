@@ -2,7 +2,7 @@ import { realpath } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { Access, guardedPath } from '../../../../packages/share-protocol/src/file-path';
 
-type Files = { read: (path: string) => Promise<string | null>; write: (path: string, content: string) => Promise<void> };
+type Files<Written = void> = { read: (path: string) => Promise<string | null>; write: (path: string, content: string) => Promise<Written> };
 
 const OUTSIDE = 'The path resolves outside the project.';
 
@@ -40,7 +40,7 @@ async function refusalOf(root: string, path: string, access: Access): Promise<st
   return guarded?.ok === false ? guarded.reason : null;
 }
 
-export function contained(root: string, { read, write }: Files): Files {
+export function contained<Written>(root: string, { read, write }: Files<Written>): Files<Written> {
   return {
     read: async (path) => ((await refusalOf(root, path, Access.Read)) === null ? read(path) : null),
     write: async (path, content) => {

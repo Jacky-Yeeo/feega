@@ -50,6 +50,8 @@
   <Notice tone="success">{$_('app.settings.profile.avatarSaved')}</Notice>
 {:else if form?.avatarRemoved}
   <Notice tone="success">{$_('app.settings.profile.avatarRemoved')}</Notice>
+{:else if form?.appRevoked}
+  <Notice tone="success">{$_('app.settings.profile.appRevoked')}</Notice>
 {:else if form?.error === 'too_large'}
   <Notice tone="error">{$_('app.settings.profile.tooLarge')}</Notice>
 {:else if form?.error === 'not_image'}
@@ -143,6 +145,20 @@
       <Button variant="secondary" type="submit">{$_('app.account.signOut')}</Button>
     </form>
   </Field>
+</Panel>
+
+<Panel title={$_('app.settings.profile.connectedApps')}>
+  <p class="m-0 text-[0.8125rem] text-muted-foreground">{$_('app.settings.profile.connectedAppsHint')}</p>
+  {#each data.connectedApps as app (app.clientId)}
+    <Field label={app.name} hint={$_('app.settings.profile.connectedSince', { values: { date: new Date(app.since * 1000).toLocaleDateString() } })} layout={FieldLayout.Row}>
+      <form method="POST" action="?/revokeApp" use:enhance={withBusy(`app-${app.clientId}`)} class="m-0">
+        <input type="hidden" name="clientId" value={app.clientId} />
+        <Button variant="secondary" type="submit" disabled={isBusy(`app-${app.clientId}`)} data-testid="revoke-app">{$_('app.settings.profile.revokeApp')}</Button>
+      </form>
+    </Field>
+  {:else}
+    <p class="m-0 text-[0.8125rem] text-muted-foreground" data-testid="no-connected-apps">{$_('app.settings.profile.noConnectedApps')}</p>
+  {/each}
 </Panel>
 
 <Panel title={$_('app.settings.profile.privacy')}>

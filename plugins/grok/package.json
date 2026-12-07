@@ -1,0 +1,7 @@
+{
+  "name": "grok-feega",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": { "test": "node --test test/plugin.test.mjs" }
+}

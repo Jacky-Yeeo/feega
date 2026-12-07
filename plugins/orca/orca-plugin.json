@@ -1,0 +1,61 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "feega-orca",
+  "name": "Feega",
+  "version": "1.0.1",
+  "description": "Click any element of your running app and edit it. Feega writes the change to your code.",
+  "author": {
+    "name": "Andrea Buttarelli",
+    "url": "https://www.feega.app"
+  },
+  "repository": "https://github.com/andreabuttarelli/feega",
+  "homepage": "https://www.feega.app",
+  "license": "MIT",
+  "icon": "icon.png",
+  "engines": {
+    "orca": ">=1.4.291"
+  },
+  "pluginApi": 1,
+  "main": "main.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "feega",
+        "title": "Feega",
+        "icon": "zap",
+        "entry": "panel.html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "feega-start",
+        "title": "Feega: Start",
+        "when": "workspace"
+      },
+      {
+        "id": "feega-stop",
+        "title": "Feega: Stop"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "terminal:send"
+    },
+    {
+      "kind": "terminal:read"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ],
+  "cover": {
+    "path": "images/cover.png",
+    "alt": "Feega editing a live page: layers, the selected headline and its properties"
+  }
+}

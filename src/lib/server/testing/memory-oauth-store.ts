@@ -28,6 +28,14 @@ export function memoryOAuthStore(): OAuthStore & { grants: TokenGrant[] } {
       if (index >= 0) {
         grants.splice(index, 1);
       }
+    },
+    grantsOf: async (userId) => grants.filter((grant) => grant.userId === userId),
+    revokeApp: async (userId, clientId) => {
+      for (let index = grants.length - 1; index >= 0; index--) {
+        if (grants[index].userId === userId && grants[index].clientId === clientId) {
+          grants.splice(index, 1);
+        }
+      }
     }
   };
 }

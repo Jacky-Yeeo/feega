@@ -48,6 +48,27 @@ const sessions: AgentSession[] = [];
 
 afterEach(() => sessions.splice(0).forEach((s) => s.close()));
 
+describe('the environment of the agent process', () => {
+  it('keeps the host share credentials out and leaves the rest', async () => {
+    const dump = join(mkdtempSync(join(tmpdir(), 'acp-env-')), 'env.json');
+    process.env.FEEGA_SHARE_HOST_TOKEN = 'host-secret';
+    process.env.DATABASE_URL = 'postgres://app';
+
+    try {
+      const { session } = await open(Policy.Ask, [`envfile=${dump}`]);
+      sessions.push(session);
+      await eventually(() => existsSync(dump));
+      const seen = JSON.parse(readFileSync(dump, 'utf8'));
+
+      expect(seen.DATABASE_URL).toBe('postgres://app');
+      expect(seen).not.toHaveProperty('FEEGA_SHARE_HOST_TOKEN');
+    } finally {
+      delete process.env.FEEGA_SHARE_HOST_TOKEN;
+      delete process.env.DATABASE_URL;
+    }
+  });
+});
+
 describe('the ACP session', () => {
   it('streams the reply text then reports the turn done', async () => {
     const { events, session } = await open();

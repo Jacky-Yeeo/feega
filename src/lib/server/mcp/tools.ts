@@ -1,29 +1,16 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { AskKind, type Answered, type AskArgs } from '../../../../packages/share-protocol/src/ask';
 import { Access, guardedPath } from '../../../../packages/share-protocol/src/file-path';
+import { AGENT_TOOLS } from './agent-tools';
+import { MAX_READ_CHARS, READS_FEEGA, READS_GITHUB, WRITES_GITHUB, json, mustEdit, pathOf, projectField, projectOf, replaced, text, type Outcome, type Tool } from './tool-kit';
 import { Surface, ToolRefusal, type Caller, type CloudLink, type CloudPort, type Landed, type McpPorts, type Place, type ProjectInfo, type RepoTarget } from './ports';
-
-type Part = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
-
-type Outcome = Part[];
-
-type Tool = {
-  name: string;
-  title: string;
-  description: string;
-  hints: ToolAnnotations;
-  input: z.ZodRawShape;
-  run: (ports: McpPorts, caller: Caller, input: any) => Promise<Outcome>;
-};
 
 const COMMIT_PREFIX = 'Edit via Feega MCP: ';
 const NO_SESSION = 'Nothing is open to ask. Open the project in Feega locally and start a Live link, or open it in the browser editor at oh.feega.app, then ask again.';
 const NO_SELECTION = 'Nothing is selected in the open session.';
 const NO_CHANGES = 'The open session has no unsaved changes.';
 const NO_SHOT = 'The open session did not return a screenshot. Make sure the preview is visible.';
-const MAX_FILE_CHARS = 200_000;
 const NO_SESSION_FOR_GITHUB = 'No Feega session is open for this project, so the change went to GitHub. Call open_project to give the user a link that opens it live.';
 
 const LANDED_ON: Record<Surface, string> = {
@@ -33,58 +20,12 @@ const LANDED_ON: Record<Surface, string> = {
 
 type FileInput = { path: string; content?: string; old_text?: string; new_text?: string };
 
-const READS_FEEGA: ToolAnnotations = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
-const READS_GITHUB: ToolAnnotations = { readOnlyHint: true, idempotentHint: true, openWorldHint: true };
-const WRITES_GITHUB: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true };
-
-const projectField = z.string().describe('Project name or id');
-
-const text = (value: string): Outcome => [{ type: 'text', text: value }];
-
-const json = (value: unknown): Outcome => text(JSON.stringify(value, null, 2));
-
-function mustEdit({ editOrgIds }: Caller, { orgId }: ProjectInfo): void {
-  if (!editOrgIds.includes(orgId)) {
-    throw new ToolRefusal('You do not have permission to edit this project. Ask a team owner or admin for the member role.');
-  }
-}
-
-async function projectOf({ projects }: McpPorts, { orgIds }: Caller, ref: string): Promise<ProjectInfo> {
-  const found = orgIds.length ? await projects.find(orgIds, ref) : null;
-  if (!found || !orgIds.includes(found.orgId)) {
-    throw new ToolRefusal(`Project "${ref}" not found in your teams.`);
-  }
-
-  return found;
-}
-
 function targetOf({ repo, branch }: ProjectInfo, { userId }: Caller): RepoTarget {
   if (!repo) {
     throw new ToolRefusal('This project has no GitHub repo. Push it to GitHub from Feega first.');
   }
 
   return { repo, branch: branch ?? 'main', userId };
-}
-
-function replaced(source: string, oldText: string, newText: string): string {
-  const first = source.indexOf(oldText);
-  if (first < 0) {
-    throw new ToolRefusal('old_text was not found in the file. Read the file again and copy the snippet exactly.');
-  }
-  if (source.indexOf(oldText, first + 1) >= 0) {
-    throw new ToolRefusal('old_text appears more than once. Include more surrounding lines so it is unique.');
-  }
-
-  return source.slice(0, first) + newText + source.slice(first + oldText.length);
-}
-
-function pathOf(path: string, access: Access): string {
-  const guarded = guardedPath(path, access);
-  if (!guarded.ok) {
-    throw new ToolRefusal(guarded.reason);
-  }
-
-  return guarded.path;
 }
 
 function snippetOf({ old_text, new_text }: FileInput): { oldText: string; newText: string } {
@@ -193,7 +134,7 @@ const TOOLS: Tool[] = [
       const live = await liveFile(ports, caller, found, AskKind.ReadFile, { path });
       const content = live ? (live.text ?? '') : await ports.repo.read(targetOf(found, caller), path);
 
-      return text(content.length > MAX_FILE_CHARS ? `${content.slice(0, MAX_FILE_CHARS)}\n[truncated]` : content);
+      return text(content.length > MAX_READ_CHARS ? `${content.slice(0, MAX_READ_CHARS)}\n[truncated]` : content);
     }
   },
   {
@@ -285,7 +226,7 @@ const isRefusal = (error: unknown): error is Error => error instanceof ToolRefus
 export function buildServer(ports: McpPorts, caller: Caller): McpServer {
   const server = new McpServer({ name: 'feega', version: '1.0.0' });
 
-  for (const tool of TOOLS) {
+  for (const tool of [...TOOLS, ...AGENT_TOOLS]) {
     server.registerTool(tool.name, { title: tool.title, description: tool.description, inputSchema: tool.input, annotations: { title: tool.title, ...tool.hints } }, async (input: unknown) => {
       try {
         return { content: await tool.run(ports, caller, input) };

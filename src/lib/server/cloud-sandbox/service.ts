@@ -2,15 +2,16 @@ import { createHash } from 'node:crypto';
 import { EnvProblem, EnvProblemKind } from '../cloud-env/problem';
 import { hide } from '../cloud-env/redact';
 import type { AppStatus } from './bootstrap';
-import { HOST_TARBALL, STAGE_FILE, Stage, appOf, appProbe, bootstrapScript, failureOf, hostEnv, hostScript, hostUpgradeScript, parseFailure, stageOf, storeFailure, wakeProbe } from './bootstrap';
+import { HOST_TARBALL, STAGE_FILE, Stage, appOf, appProbe, bootstrapScript, changesProbe, failureOf, hostEnv, hostRestart, hostScript, hostUpgradeScript, parseFailure, stageOf, storeFailure, wakeProbe } from './bootstrap';
 import { Denial, Takeover, gateOf, swapOf, type Account, type Allowance, type Facts, type Rival } from './abuse';
 import { CapHit, headroomOf } from './caps';
 import { Availability, availabilityOf, capsOf, type Env } from './config';
 import { bookSession } from './cost';
 import { LeaseMove, leaseOf, warningIn } from './lease';
-import { DAY_WINDOW_MS, MAX_SESSION_MS, MONTH_WINDOW_MS, SANDBOX_TIMEOUT_MS, STUCK_MS } from './limits';
+import { DAY_WINDOW_MS, MAX_SESSION_MS, MONTH_WINDOW_MS, SANDBOX_TIMEOUT_MS, STOP_ATTEMPTS, STUCK_MS } from './limits';
+import { ReconcileAction } from './reconcile';
 import { NotReady, type SandboxRow, type SandboxStore } from './ledger-db';
-import { networkPolicyOf } from './policy';
+import { networkPolicyOf, type Brokering } from './policy';
 import { NotRunning, RunState, type ProviderSession, type SandboxProvider } from './provider';
 import { SandboxState, isLive, statesFrom } from './states';
 
@@ -22,6 +23,7 @@ export type SharePort = {
   visitors: (sid: string, exceptUserId: string) => Promise<number>;
   start: (request: { orgId: string; hostId: string; projectName: string; projectId: string }, nowMs: number) => Promise<SharedSession>;
   touch: (sid: string, nowMs: number) => Promise<void>;
+  close: (sid: string, nowMs: number) => Promise<void>;
   hostToken: (input: { sid: string; orgId: string; hostId: string; expMs: number }) => Promise<string>;
 };
 
@@ -37,13 +39,12 @@ export type Deps = {
   baseSnapshotId?: string | null;
 };
 
-export type OpenInput = { userId: string; orgId: string; project: { id: string; name: string; repo: string }; sha: string | null; githubToken: string | null; account: Account; allowance: Allowance };
+export type OpenInput = { userId: string; orgId: string; project: { id: string; name: string; repo: string }; sha: string | null; githubToken: string | null; account: Account; allowance: Allowance; appDir?: string | null };
 
 export enum Outcome {
   Refused = 'refused',
   Joined = 'joined',
   Started = 'started',
-  Waking = 'waking',
   Running = 'running',
   Busy = 'busy'
 }
@@ -56,6 +57,7 @@ export enum Refusal {
   CapDaily = 'cap_daily',
   CapMonthly = 'cap_monthly',
   NoCommit = 'no_commit',
+  UnsavedChanges = 'unsaved_changes',
   EnvKeyMissing = 'env_key_missing',
   EnvUnreadable = 'env_unreadable'
 }
@@ -69,7 +71,12 @@ const APP_ENV_NAMES = 'FEEGA_APP_ENV_NAMES';
 
 export type Opened = { outcome: Outcome.Refused; why: Refusal | Denial; retryAtMs?: number | null; rival?: string } | { outcome: Exclude<Outcome, Outcome.Refused>; sid: string | null; state: SandboxState | null; paused?: string };
 
-export type Status = { state: SandboxState | null; sid: string | null; deadlineMs: number | null; warnInMs: number | null; failedStage: string | null; failedReason: string | null; app: AppStatus | null };
+export enum Readiness {
+  Live = 'live',
+  NoApp = 'ready-no-app'
+}
+
+export type Status = { state: SandboxState | null; sid: string | null; deadlineMs: number | null; warnInMs: number | null; failedStage: string | null; failedReason: string | null; app: AppStatus | null; readiness: Readiness | null };
 
 const TAG_APP = 'feega-sandbox';
 const NAME_PREFIX = 'fs-';
@@ -78,6 +85,9 @@ const FAILED_STAGE_CREATE = 'create';
 const FAILED_STAGE_WAKE = 'wake';
 const FAILED_STAGE_TIMEOUT = 'timeout';
 const MINUTE_MS = 60_000;
+const STAGE_STOP_FAILED = 'stop_failed';
+const QUIET: ReadonlySet<RunState> = new Set([RunState.Stopped, RunState.Stopping, RunState.Missing, RunState.Failed]);
+const HOST_DOWN: ReadonlySet<SandboxState> = new Set([SandboxState.Stopping, SandboxState.Stopped, SandboxState.Failed, SandboxState.Deleted]);
 
 const REFUSAL_OF: Record<Availability, Refusal | null> = {
   [Availability.Open]: null,
@@ -87,6 +97,8 @@ const REFUSAL_OF: Record<Availability, Refusal | null> = {
 };
 
 const CAP_REFUSAL: Record<CapHit, Refusal> = { [CapHit.Daily]: Refusal.CapDaily, [CapHit.Monthly]: Refusal.CapMonthly };
+
+const READY_STAGES: ReadonlySet<Stage | null> = new Set([Stage.Ready, Stage.ReadyNoApp]);
 
 const PROBE_OF: Partial<Record<SandboxState, string>> = {
   [SandboxState.Creating]: `cat ${STAGE_FILE}`,
@@ -131,7 +143,9 @@ async function sharedFor(deps: Deps, input: OpenInput): Promise<SharedSession> {
   return deps.shares.start({ orgId: input.orgId, hostId: input.userId, projectName: input.project.name, projectId: input.project.id }, deps.nowMs());
 }
 
-async function envOf(deps: Deps, share: SharedSession, input: OpenInput): Promise<Record<string, string>> {
+type Hosted = Pick<OpenInput, 'userId' | 'orgId'>;
+
+async function envOf(deps: Deps, share: SharedSession, input: Hosted): Promise<Record<string, string>> {
   const expMs = Math.min(share.expiresAtMs, deps.nowMs() + MAX_SESSION_MS);
   const hostToken = await deps.shares.hostToken({ sid: share.sid, orgId: input.orgId, hostId: input.userId, expMs });
 
@@ -142,7 +156,7 @@ async function envOf(deps: Deps, share: SharedSession, input: OpenInput): Promis
 }
 
 async function startHost(deps: Deps, name: string, share: SharedSession, input: OpenInput): Promise<void> {
-  await deps.provider.run(name, { cmd: 'bash', args: ['-c', hostScript()], env: await envOf(deps, share, input), detached: true });
+  await deps.provider.run(name, { cmd: 'bash', args: ['-c', hostScript(input.appDir ?? null)], env: await envOf(deps, share, input), detached: true });
 }
 
 async function upgradeHost(deps: Deps, name: string): Promise<void> {
@@ -153,6 +167,8 @@ async function upgradeHost(deps: Deps, name: string): Promise<void> {
   await deps.provider.run(name, { cmd: 'bash', args: ['-c', hostUpgradeScript(deps.host.spec)] });
 }
 
+const brokeringOf = ({ githubToken, sha, project }: OpenInput): Brokering | null => (githubToken && sha ? { token: githubToken, repo: project.repo, sha } : null);
+
 async function bootstrap(deps: Deps, name: string, share: SharedSession, input: OpenInput): Promise<void> {
   const env = await envOf(deps, share, input);
   const hostPackage = deps.host.bytes ? HOST_TARBALL : deps.host.spec;
@@ -161,11 +177,36 @@ async function bootstrap(deps: Deps, name: string, share: SharedSession, input: 
     await deps.provider.write(name, HOST_TARBALL, deps.host.bytes);
   }
 
-  await deps.provider.run(name, { cmd: 'bash', args: ['-c', bootstrapScript({ repo: input.project.repo, sha: input.sha as string, hostPackage })], env, detached: true });
+  await deps.provider.run(name, { cmd: 'bash', args: ['-c', bootstrapScript({ repo: input.project.repo, sha: input.sha as string, hostPackage, appDir: input.appDir ?? null })], env, detached: true });
+}
+
+export enum Switched {
+  Restarted = 'restarted',
+  NotRunning = 'not_running'
+}
+
+export type SwitchInput = { projectId: string; orgId: string; userId: string; appDir: string | null };
+
+export async function switchApp(deps: Deps, { projectId, orgId, userId, appDir }: SwitchInput): Promise<Switched> {
+  const row = await deps.store.byProject(projectId);
+  if (!row || ![SandboxState.Running, SandboxState.Warning].includes(row.state) || !row.shareSessionId) {
+    return Switched.NotRunning;
+  }
+
+  const share = await deps.shares.session(row.shareSessionId);
+  if (!share || share.ended) {
+    return Switched.NotRunning;
+  }
+
+  await deps.provider.run(row.providerName, { cmd: 'bash', args: ['-c', hostRestart(appDir)], env: await envOf(deps, share, { userId, orgId }), detached: true });
+
+  return Switched.Restarted;
 }
 
 export async function fail(deps: Deps, row: SandboxRow, stage: string): Promise<void> {
-  await deps.provider.stop(row.providerName).catch(() => undefined);
+  if (!(await confirmedStopped(deps, row.providerName))) {
+    await noteReconcile(deps, ReconcileAction.StopUnverified, { row, providerName: row.providerName }, `still running after ${STOP_ATTEMPTS} stops while failing at ${stage}`);
+  }
   await bookSessions(deps, row);
   await deps.store.move(row.id, statesFrom(SandboxState.Failed), SandboxState.Failed, { failedStage: stage, stoppedAtMs: deps.nowMs() });
 }
@@ -174,7 +215,7 @@ async function create(deps: Deps, input: OpenInput, row: SandboxRow | null): Pro
   const nowMs = deps.nowMs();
   const name = nameOf(input.orgId, input.project.id);
   const claimed = row
-    ? await deps.store.move(row.id, [SandboxState.Failed, SandboxState.Deleted], SandboxState.Creating, { failedStage: null })
+    ? await deps.store.move(row.id, [SandboxState.Stopped, SandboxState.Failed, SandboxState.Deleted], SandboxState.Creating, { failedStage: null, startedAtMs: nowMs })
     : await deps.store.insert({ orgId: input.orgId, projectId: input.project.id, providerName: name, region: deps.region, repo: input.project.repo, shareSessionId: null, hostVersion: deps.host.spec, createdBy: input.userId, baseSha: input.sha }, nowMs);
   if (!claimed) {
     return opened(Outcome.Busy, await deps.store.byProject(input.project.id));
@@ -187,7 +228,7 @@ async function create(deps: Deps, input: OpenInput, row: SandboxRow | null): Pro
 
     const [share, view] = await Promise.all([
       sharedFor(deps, input),
-      deps.provider.create({ name, tags: { app: TAG_APP, org: input.orgId, project: input.project.id }, timeoutMs: SANDBOX_TIMEOUT_MS, networkPolicy: networkPolicyOf({ githubToken: input.githubToken }), baseSnapshotId: deps.baseSnapshotId })
+      deps.provider.create({ name, tags: { app: TAG_APP, org: input.orgId, project: input.project.id }, timeoutMs: SANDBOX_TIMEOUT_MS, networkPolicy: networkPolicyOf({ github: brokeringOf(input) }), baseSnapshotId: deps.baseSnapshotId })
     ]);
     const moved = await deps.store.move(claimed.id, [SandboxState.Creating], SandboxState.Installing, { shareSessionId: share.sid, providerSessionId: view.sessionId, startedAtMs: nowMs, deadlineAtMs: view.deadlineMs, baseSha: input.sha, stoppedAtMs: null });
     await recordStart(deps, moved ?? claimed, view.sessionId, nowMs);
@@ -196,32 +237,6 @@ async function create(deps: Deps, input: OpenInput, row: SandboxRow | null): Pro
     return opened(Outcome.Started, moved, share.sid);
   } catch (error) {
     await fail(deps, claimed, FAILED_STAGE_CREATE);
-    throw error;
-  }
-}
-
-async function wake(deps: Deps, input: OpenInput, row: SandboxRow): Promise<Started> {
-  const claimed = await deps.store.move(row.id, [SandboxState.Stopped], SandboxState.Starting, { stoppedAtMs: null });
-  if (!claimed) {
-    return opened(Outcome.Busy, await deps.store.byProject(input.project.id));
-  }
-
-  try {
-    const nowMs = deps.nowMs();
-    const [share, view] = await Promise.all([sharedFor(deps, input), deps.provider.wake(row.providerName)]);
-    if (view.state !== RunState.Running) {
-      throw new NotRunning(row.providerName, view.state);
-    }
-
-    await deps.provider.retarget(row.providerName, networkPolicyOf({ githubToken: input.githubToken }));
-    await upgradeHost(deps, row.providerName);
-    await startHost(deps, row.providerName, share, input);
-    const moved = await deps.store.move(claimed.id, [SandboxState.Starting], SandboxState.Starting, { shareSessionId: share.sid, providerSessionId: view.sessionId, startedAtMs: nowMs, deadlineAtMs: view.deadlineMs, hostVersion: deps.host.spec });
-    await recordStart(deps, moved ?? claimed, view.sessionId, nowMs);
-
-    return opened(Outcome.Waking, moved, share.sid);
-  } catch (error) {
-    await fail(deps, claimed, FAILED_STAGE_WAKE);
     throw error;
   }
 }
@@ -271,19 +286,16 @@ async function passOf(deps: Deps, input: OpenInput): Promise<Pass> {
   return { rival: live.find((row) => row.id === swap.rival.id) ?? null };
 }
 
-async function pause(deps: Deps, row: SandboxRow): Promise<string> {
-  await stopSandbox(deps, row);
-
-  return row.projectId;
+async function pause(deps: Deps, row: SandboxRow): Promise<{ projectId: string; stopped: StopResult }> {
+  return { projectId: row.projectId, stopped: await stopSandbox(deps, row, StopCause.Swap) };
 }
 
 async function open(deps: Deps, input: OpenInput): Promise<Opened> {
+  const row = await deps.store.byProject(input.project.id);
   const live = await deps.shares.fresh(input.project.id, deps.nowMs());
-  if (live) {
+  if (live && !(row?.shareSessionId === live && HOST_DOWN.has(row.state))) {
     return { outcome: Outcome.Joined, sid: live, state: null };
   }
-
-  const row = await deps.store.byProject(input.project.id);
   if (row && [SandboxState.Running, SandboxState.Warning].includes(row.state)) {
     return opened(Outcome.Running, row);
   }
@@ -300,7 +312,7 @@ async function open(deps: Deps, input: OpenInput): Promise<Opened> {
   if (hit) {
     return refused(CAP_REFUSAL[hit]);
   }
-  if (!input.sha && (!row || row.state !== SandboxState.Stopped)) {
+  if (!input.sha) {
     return refused(Refusal.NoCommit);
   }
 
@@ -309,8 +321,13 @@ async function open(deps: Deps, input: OpenInput): Promise<Opened> {
     return unusable;
   }
 
-  const paused = pass.rival ? await pause(deps, pass.rival) : null;
-  const started = await (row?.state === SandboxState.Stopped ? wake(deps, input, row) : create(deps, input, row));
+  const swap = pass.rival ? await pause(deps, pass.rival) : null;
+  if (swap?.stopped === StopResult.Unsaved) {
+    return refused(Refusal.UnsavedChanges, null, swap.projectId);
+  }
+
+  const paused = swap?.projectId ?? null;
+  const started = await create(deps, input, row);
 
   return paused ? { ...started, paused } : started;
 }
@@ -335,16 +352,101 @@ export async function closeRow(deps: Deps, row: SandboxRow): Promise<void> {
   const snapshotBytes = await deps.provider.snapshotBytes(row.providerName).catch(() => null);
 
   await deps.store.move(row.id, statesFrom(SandboxState.Stopped), SandboxState.Stopped, { stoppedAtMs: deps.nowMs(), ...(snapshotBytes !== null && { snapshotBytes }) });
+
+  if (row.shareSessionId) {
+    await deps.shares.close(row.shareSessionId, deps.nowMs());
+  }
 }
 
-export async function stopSandbox(deps: Deps, row: SandboxRow): Promise<void> {
-  const parked = await deps.store.move(row.id, statesFrom(SandboxState.Stopping), SandboxState.Stopping);
-  if (!parked) {
-    return;
+export enum StopResult {
+  Stopped = 'stopped',
+  Unverified = 'unverified',
+  Unsaved = 'unsaved'
+}
+
+export enum StopCause {
+  User = 'user',
+  Confirmed = 'confirmed',
+  Swap = 'swap',
+  Idle = 'idle',
+  Overdue = 'overdue',
+  Expired = 'expired',
+  Capped = 'capped',
+  Restop = 'restop',
+  Stray = 'stray'
+}
+
+enum Discard {
+  Refuse = 'refuse',
+  Allow = 'allow'
+}
+
+const DISCARD_OF: Record<StopCause, Discard> = {
+  [StopCause.User]: Discard.Refuse,
+  [StopCause.Confirmed]: Discard.Allow,
+  [StopCause.Swap]: Discard.Refuse,
+  [StopCause.Idle]: Discard.Refuse,
+  [StopCause.Overdue]: Discard.Refuse,
+  [StopCause.Expired]: Discard.Allow,
+  [StopCause.Capped]: Discard.Allow,
+  [StopCause.Restop]: Discard.Allow,
+  [StopCause.Stray]: Discard.Allow
+};
+
+async function unsavedOf(deps: Deps, row: SandboxRow): Promise<number> {
+  try {
+    const { stdout } = await deps.provider.run(row.providerName, { cmd: 'bash', args: ['-c', changesProbe()] });
+
+    return Number.parseInt(stdout.trim(), 10) || 0;
+  } catch (error) {
+    if (error instanceof NotRunning) {
+      return 0;
+    }
+    throw error;
+  }
+}
+
+type Subject = { row: SandboxRow | null; providerName: string };
+
+export async function noteReconcile(deps: Deps, action: ReconcileAction, { row, providerName }: Subject, reason: string): Promise<void> {
+  const log = action === ReconcileAction.StopUnverified ? console.error : console.warn;
+  log(JSON.stringify({ event: 'sandbox_reconcile', action, providerName, reason }));
+
+  await deps.store.recordReconcile({ action, providerName, sandboxId: row?.id ?? null, orgId: row?.orgId ?? null, projectId: row?.projectId ?? null, reason }, deps.nowMs());
+}
+
+async function confirmedStopped(deps: Deps, name: string): Promise<boolean> {
+  for (let attempt = 0; attempt < STOP_ATTEMPTS; attempt++) {
+    await deps.provider.stop(name).catch(() => undefined);
+    const view = await deps.provider.view(name).catch(() => null);
+    if (view && QUIET.has(view.state)) {
+      return true;
+    }
   }
 
-  await deps.provider.stop(row.providerName);
-  await closeRow(deps, parked);
+  return false;
+}
+
+async function refuseToStop(deps: Deps, row: SandboxRow): Promise<void> {
+  await deps.store.move(row.id, statesFrom(SandboxState.Failed), SandboxState.Failed, { failedStage: STAGE_STOP_FAILED });
+  await noteReconcile(deps, ReconcileAction.StopUnverified, { row, providerName: row.providerName }, `still running after ${STOP_ATTEMPTS} stops`);
+}
+
+export async function stopSandbox(deps: Deps, row: SandboxRow, cause: StopCause = StopCause.Confirmed): Promise<StopResult> {
+  if (DISCARD_OF[cause] === Discard.Refuse && (await unsavedOf(deps, row)) > 0) {
+    return StopResult.Unsaved;
+  }
+
+  const parked = await deps.store.move(row.id, [...statesFrom(SandboxState.Stopping), SandboxState.Stopping], SandboxState.Stopping);
+  if (!(await confirmedStopped(deps, row.providerName))) {
+    await refuseToStop(deps, parked ?? row);
+
+    return StopResult.Unverified;
+  }
+
+  await (parked ? closeRow(deps, parked) : bookSessions(deps, row));
+
+  return StopResult.Stopped;
 }
 
 async function readStage(deps: Deps, row: SandboxRow): Promise<string | null> {
@@ -410,6 +512,8 @@ async function shown(deps: Deps, projectId: string, app: AppStatus | null): Prom
   return { ...app, reason: hide(app.reason, await secretsOf(deps, projectId)) };
 }
 
+const readinessOf = (app: AppStatus | null): Readiness => (app?.state === 'down' ? Readiness.NoApp : Readiness.Live);
+
 const overdue = (deps: Deps, row: SandboxRow): boolean => deps.nowMs() - (row.startedAtMs ?? row.createdAtMs) > STUCK_MS;
 
 async function advance(deps: Deps, row: SandboxRow): Promise<SandboxRow> {
@@ -422,12 +526,12 @@ async function advance(deps: Deps, row: SandboxRow): Promise<SandboxRow> {
 
     return (await deps.store.byProject(row.projectId)) ?? row;
   }
-  if (stage !== Stage.Ready && overdue(deps, row)) {
+  if (!READY_STAGES.has(stage) && overdue(deps, row)) {
     await fail(deps, row, storeFailure({ stage: FAILED_STAGE_TIMEOUT, reason: `Did not start within ${STUCK_MS / MINUTE_MS} minutes` }));
 
     return (await deps.store.byProject(row.projectId)) ?? row;
   }
-  if (stage !== Stage.Ready) {
+  if (!READY_STAGES.has(stage)) {
     return row;
   }
 
@@ -439,7 +543,7 @@ async function advance(deps: Deps, row: SandboxRow): Promise<SandboxRow> {
 export async function statusOf(deps: Deps, { projectId }: { projectId: string }): Promise<Status> {
   const first = await deps.store.byProject(projectId);
   if (!first) {
-    return { state: null, sid: null, deadlineMs: null, warnInMs: null, failedStage: null, failedReason: null, app: null };
+    return { state: null, sid: null, deadlineMs: null, warnInMs: null, failedStage: null, failedReason: null, app: null, readiness: null };
   }
 
   const row = [SandboxState.Creating, SandboxState.Installing, SandboxState.Starting].includes(first.state) ? await advance(deps, first) : first;
@@ -451,7 +555,7 @@ export async function statusOf(deps: Deps, { projectId }: { projectId: string })
   const failure = row.state === SandboxState.Failed && row.failedStage ? parseFailure(row.failedStage) : null;
   const app = running ? await readApp(deps, row) : null;
 
-  return { state: row.state, sid: row.shareSessionId, deadlineMs: row.deadlineAtMs, warnInMs: running ? warningIn(row.deadlineAtMs, deps.nowMs()) : null, failedStage: failure?.stage ?? null, failedReason: failure?.reason || null, app };
+  return { state: row.state, sid: row.shareSessionId, deadlineMs: row.deadlineAtMs, warnInMs: running ? warningIn(row.deadlineAtMs, deps.nowMs()) : null, failedStage: failure?.stage ?? null, failedReason: failure?.reason || null, app, readiness: running ? readinessOf(app) : null };
 }
 
 export async function activity(deps: Deps, { projectId, userId }: { projectId: string; userId: string }): Promise<{ extended: boolean }> {
@@ -463,6 +567,11 @@ export async function activity(deps: Deps, { projectId, userId }: { projectId: s
   const nowMs = deps.nowMs();
   const lease = leaseOf({ state: row.state, deadlineMs: row.deadlineAtMs, startedAtMs: row.startedAtMs }, nowMs);
   if (lease.move !== LeaseMove.Extend) {
+    return { extended: false };
+  }
+
+  const share = row.shareSessionId ? await deps.shares.session(row.shareSessionId) : null;
+  if (share?.ended) {
     return { extended: false };
   }
 

@@ -1,5 +1,7 @@
 import type { VisitorInfo } from '../../../../packages/share-protocol/src/frame';
 import { canEdit, isGuest } from '../../../../packages/share-protocol/src/visitor';
+import { CLIENT_ROLE, viewAllowed } from '../content/content-role';
+import { Audience } from '../data/data-model';
 import { AccountState, ToView, VisitorKind } from '../../messages';
 
 type View = { kind?: string; [key: string]: unknown };
@@ -29,6 +31,21 @@ const toOthers = (message: View, _origin: string, visitor: VisitorInfo): Filtere
 const PROFILE_PATH = '/app/settings/profile';
 
 const sidOf = (origin: string) => new URL(origin).hostname.split('.')[0];
+
+const forClient = (open: (message: View) => View | null): Filter => (message, _origin, visitor) => {
+  if (visitor.role !== CLIENT_ROLE) {
+    return hidden();
+  }
+  const shown = open(message);
+
+  return shown ? { text: JSON.stringify(shown) } : hidden();
+};
+
+const isClientView = (view: unknown) => (view as { audience?: unknown }).audience === Audience.Client;
+
+const toClientList = forClient((message) => ({ ...message, views: (message.views as unknown[]).filter(isClientView) }));
+const toClientResult = forClient((message) => (isClientView(message.result) ? message : null));
+const toClientWritten = forClient((message) => (isClientView(message) ? message : null));
 
 const MEMBER = (visitor: VisitorInfo, webUrl: string, host?: string) => ({ state: AccountState.SignedIn, email: visitor.name, visitor: { role: visitor.role, kind: VisitorKind.Member, url: `${webUrl}${PROFILE_PATH}`, host } });
 
@@ -80,6 +97,12 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.ComponentExamples]: Show.Everyone,
   [ToView.UsageProps]: Show.Everyone,
   [ToView.Reload]: Show.Everyone,
+  [ToView.AgentPresence]: Show.Everyone,
+  [ToView.AgentStep]: Show.Everyone,
+  [ToView.AgentPause]: Show.Everyone,
+  [ToView.ContentState]: Show.Everyone,
+  [ToView.ContentSaved]: Show.Everyone,
+  [ToView.ContentProbed]: Show.Editors,
   [ToView.Library]: Show.Editors,
   [ToView.RevertNeeds]: Show.Editors,
   [ToView.ImageSaved]: Show.Editors,
@@ -90,6 +113,9 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.Github]: Show.Nobody,
   [ToView.CloudState]: Show.Nobody,
   [ToView.Share]: Show.Nobody,
+  [ToView.DataList]: toClientList,
+  [ToView.DataResult]: toClientResult,
+  [ToView.DataWritten]: toClientWritten,
   [ToView.Settings]: Show.Nobody,
   [ToView.History]: Show.Nobody,
   [ToView.Logs]: Show.Editors,
@@ -131,6 +157,9 @@ const treated = (treatment: Treatment, text: string, message: View, origin: stri
 export function viewForVisitor(text: string, origin: string, visitor: VisitorInfo, webUrl: string, host?: string): Filtered {
   try {
     const message = JSON.parse(text) as View;
+    if (visitor.role === CLIENT_ROLE && !viewAllowed(message?.kind)) {
+      return hidden();
+    }
     const treatment = message?.kind !== undefined && Object.hasOwn(VIEW_RULES, message.kind) ? VIEW_RULES[message.kind as ToView] : Show.Nobody;
     return treated(treatment, text, message, origin, visitor, webUrl, host);
   } catch {

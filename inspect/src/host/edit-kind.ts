@@ -23,7 +23,11 @@ const EDIT_KIND_OF: Partial<Record<ToHost, EditKind>> = {
   [ToHost.Attribute]: EditKind.Attribute,
   [ToHost.Retag]: EditKind.Attribute,
   [ToHost.ApplyProps]: EditKind.Attribute,
-  [ToHost.LibraryInsert]: EditKind.Template
+  [ToHost.LibraryInsert]: EditKind.Template,
+  [ToHost.ContentSet]: EditKind.Text,
+  [ToHost.ContentInsert]: EditKind.Structure,
+  [ToHost.ContentMedia]: EditKind.Image,
+  [ToHost.ContentUpload]: EditKind.Image
 };
 
 export function editKindOf(message: HostMessage): EditKind {
@@ -48,7 +52,10 @@ const ELEMENT_EDITS = new Set<ToHost>([
   ToHost.Link,
   ToHost.Attribute,
   ToHost.Retag,
-  ToHost.ApplyProps
+  ToHost.ApplyProps,
+  ToHost.ContentInsert,
+  ToHost.ContentMedia,
+  ToHost.ContentUpload
 ]);
 
 export const editsElement = (message: HostMessage): boolean => ELEMENT_EDITS.has(message.kind);

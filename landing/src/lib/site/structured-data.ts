@@ -2,11 +2,11 @@ import { PLAN } from './pricing/plan';
 import { FAQ } from './home';
 import { plainText } from './text';
 import type { Topic } from './topics/topic';
-import { DISCORD_URL, DOWNLOAD_PATH, FEEGA_VERSION, GITHUB_URL, SITE_URL, SOCIAL_LINKS } from './links';
+import { DISCORD_URL, DOWNLOAD_PATH, FEEGA_VERSION, GITHUB_URL, LISTING_URLS, MARKETPLACE_URL, OPEN_VSX_URL, PERSONAL_LINKS, SITE_URL } from './links';
 
 const SITE = `${SITE_URL}/`;
 
-const SAME_AS = [...new Set([GITHUB_URL, DISCORD_URL, ...SOCIAL_LINKS.map((l) => l.href)])];
+const SAME_AS = [...new Set([GITHUB_URL, DISCORD_URL, MARKETPLACE_URL, OPEN_VSX_URL, ...LISTING_URLS])];
 
 const ORGANIZATION = {
   '@context': 'https://schema.org',
@@ -48,6 +48,7 @@ const FOUNDER = {
   name: 'Andrea Buttarelli',
   url: SITE,
   jobTitle: 'Founder',
+  sameAs: PERSONAL_LINKS,
   worksFor: { '@type': 'Organization', name: 'Feega', url: SITE }
 };
 

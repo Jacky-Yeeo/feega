@@ -4,6 +4,13 @@ Lezioni imparate lavorando a questo repo: problemi veri, il segnale che li fa ri
 
 ## Ambiente e worktree
 
+### Un override d'ambiente per i timeout nasconde i timeout per tipo
+Segnale: il relay legge i tempi dalla tabella `AGENT_RULES`, ma un test con `ASK_TIMEOUT_MS` fisso
+passa lo stesso anche se tutti i tipi hanno lo stesso limite. Mossa: l'override è una scala
+(`ASK_TIMEOUT_SCALE`) che moltiplica il tempo di ogni tipo, così il test distingue uno screenshot da
+una selezione. E i test di `inspect/` si lanciano dalla radice del repo (`npx vitest run inspect/...`),
+non da `inspect/`: lì manca `src/test/no-live-supabase.ts`.
+
 ### `context.route` di Playwright non intercetta i salti di un redirect
 Segnale: una route che rimappa un'origine non scatta quando ci si arriva con un 302 (il ritorno da
 un provider OAuth), e la pagina finisce sull'origine originale. Mossa: nel fixture far arrivare la
@@ -1331,7 +1338,6 @@ Signal: a test of code under `packages/` hangs or ignores your edit in a worktre
 
 **Signal:** clicking the action in a dialog closes it and nothing happens; `pageerror` says `Cannot read properties of null (reading 'history')`, no network request, no notice. **Move:** the handler called `onclose()` and then read props derived from the dialog's own state (`session`, `doc`); closing unmounts the component and the props turn null. Read and compute everything first, close last (`insertThenClose`); capture what a later `await` needs before closing.
 
-
 ## A derived reruns on every tick although none of its inputs changed
 
 **Signal:** a `$derived` (or a template expression with a call) runs about once per camera tick while an `$effect` watching each of its inputs sees them change a handful of times. **Cause:** Svelte 5 (5.56 and 5.57) keeps a derived's write version when it recomputes to an equal value; once one input changed while its value did not, `is_dirty` finds that input newer on every later `MAYBE_DIRTY` mark and reruns it. Marks travel through deriveds: any derived that reads `view` (`tier`, `labelZoom`, `liveCode`) marked the whole card and frame graph on each tick. **Move:** a camera-driven value that feeds other state is plain `$state` written by `$effect` (it bumps only when the value changes), never a `$derived` of `view`. Not `$effect.pre`: it runs at its declaration, so a `const` declared further down the script is still in its TDZ and the component throws on mount. To find the source, hook `internal_set` in the prebundled Svelte chunk (`.vite-deps/deps/chunk-*.js`, restart the server) to record written sources, then walk `.reactions` from each to the rerunning derived. Guard: `a pan after a change that left the waiting count alone walks none of them` in `core-frames-camera.svelte.test.ts`.
@@ -1354,7 +1360,6 @@ Signal: a test of code under `packages/` hangs or ignores your edit in a worktre
 
 ## A service-role credential carries no role unless the request re-derives it
 **Signal:** a token row (`api_keys`) is checked for hash, revocation and expiry, then the request runs on the service-role client. RLS role rules (viewers read-only) do not apply, and a demotion or removal changes nothing for the token. **Move:** derive the effective scopes from the holder's current membership on every request (`scopesOfHolder`); never trust what was stored at mint time.
-
 
 ## A worktree sees the main checkout's workspace packages, and `vite dev` misses in-place edits
 
@@ -1640,6 +1645,12 @@ Signal: the GitHub path refused `package.json` and the live-session path did not
 
 ## Sandbox
 
+### Il ponte Feega non trova `vite` sotto pnpm: un import runtime dentro `node_modules/.feega-inspect`
+Segnale: `Cannot find package 'vite' imported from …/node_modules/.feega-inspect/vite.js` su un progetto Astro con pnpm (astro-paper); il messaggio mostrato era «Dependencies aren't installed». Il launcher sta in una cartella che risolve solo i pacchetti di primo livello, e pnpm non rende `vite` di primo livello se non è una dipendenza diretta. Mossa: il bundle del plugin non importa `vite` a runtime (`workspaceRootOf` sostituisce `searchForWorkspaceRoot`), e un test fa il build e cerca `from "vite"`.
+
+### «ready» non diceva se l'app girava, e la sonda della porta non scattava mai
+Segnale: 18 repo su 33 «ready» con anteprima vuota. `share live` esce anche senza dev server, e `appProbe` leggeva la porta con `[0-9]*$` mentre l'URL del log finisce con `/`: la porta restava vuota e l'app risultava sempre su. Mossa: lo stage finale è `ready-no-app` se la sonda non dice `up`, e il test apre una porta vera per il caso su e una chiusa per il caso giù.
+
 ### Il bootstrap in `sh -c` muore in silenzio sull'immagine Vercel Sandbox
 Segnale: la sandbox resta `installing`, `/vercel/app` non esiste, nessun errore. `/bin/sh` è dash e rifiuta `trap … ERR`; con `set -e` lo script esce alla prima riga e il comando detached non lascia traccia. Mossa: lanciare ogni script con `bash -c`, e provarlo in una sandbox vera prima di fidarsi dei test con il provider finto.
 
@@ -1724,3 +1735,45 @@ Una app con Paraglide carica i plugin inlang da `cdn.jsdelivr.net` a dev time; l
 
 ### Comments said "not signed in" in a Cloud sandbox while the logo menu showed an account
 **Signal:** red `not signed in to Feega` and a round-line blob in the Comments tab of a `feega.link` sandbox share. The account in the menu is the visitor's; the sandbox host holds no Feega login by design, so `cloudApi` had no bearer. **Move:** the host sends its share host token (`callerTokenOf` in `npx/src/cloud.ts`) and `openMemberCall` accepts it for its own session. A scoped class named like a global one (`.round` in `AiPanel.svelte`) restyles another panel: name classes by what they are.
+
+### The app, its install scripts and the AI agent could read the sandbox host token
+**Signal:** `printenv` in a dependency `postinstall`, the dev server or the agent showed `FEEGA_SHARE_HOST_TOKEN`: `dev-server.ts` and `acp-session.ts` passed `process.env` to every child. **Move:** `HOST_ONLY` in `inspect/src/host/child-env.ts` is the one table of names and prefixes that never reach a child; `childEnvOf` filters at the three spawn sites and `claimHostEnv` deletes them from the host after `hostModeOf` and returns the copy the host keeps. Residual: a same-user child can still read the start-up block through `/proc/<host pid>/environ`; closing it needs the token handed over by file or stdin, not env.
+
+### The GitHub token brokered into a sandbox worked for the whole GitHub API
+**Signal:** a network policy rule on `api.github.com` or `codeload.github.com` with `transform` and no `match`: code in the sandbox could read other private repos, open PRs or push through the git data API with the user token (a GitHub App user-to-server token, so every repo of every installation the user reaches). **Move:** `networkPolicyOf` takes a `Brokering` (token, repo, sha) and `BROKERED_PATH` is the one table of what the token may fetch: `GET` of that tarball only, on both hosts. Wake brokers nothing, and its `retarget` overwrites the policy the snapshot restored. Vercel rules run in order and `match` takes `method` and `path` (`exact`, `startsWith`, `regex`), so scope a transform instead of removing it.
+
+### An org viewer opened a sandbox share as an editor
+**Signal:** a `viewer` of the org reads terminal Logs or edits code in a `/s/<sid>` sandbox: `roleIn` handed `session.visitor_role` (`editor`) to every org member without a share row, and kept a stored `editor` row as is. **Move:** `SHARE_ROLE_CEILING` in `org-roles.ts` is the one table of the highest share role per org role, and `roleIn` applies it to both paths. A new org role needs a row there, and a missing row reads as `viewer`.
+
+### A token with no audience works until a date in the code, then every sandbox host is refused
+**Signal:** `LEGACY_CUTOFF_S` in `packages/share-protocol/src/transition.ts` (2026-12-26): after it `audienceOk` rejects a token with no `aud`, and the relay and the comments API refuse sandbox hosts that connected fine the day before. Nothing fails before the date. **Move:** every signing site names its audience (`hostToken` signs `Audience.Host`), and a test asserts the signed claims. `sandboxHostOf` binds the token to the session org, host user, live status and a route table (`HOST_METHODS`), and `closeRow` closes the share and the relay so a leaked token dies with the sandbox.
+
+### A woken sandbox showed Host offline for hours while the row said running
+**Signal:** a stopped project reopens, the page joins its share and the host never answers; `cloud_sandboxes` says `running` with the old `started_at` and the old share, and a newer share sits `live` beside it. The wake probe read the share-live line left in `feega.log` by the previous session, `statusOf` flipped `starting` to `running`, and the wake's own write (`move` from `starting`) then matched no row, so the new share and session were never recorded. **Move:** the wake probe also needs the host pid alive, and the wake records its share with `store.patch` (keeps the state) before it starts the host. Two checks on any "row stuck running" report: `cloud_sandbox_sessions` shows what the provider really billed, and the Supabase api log shows every PATCH on the row.
+
+### "The project is not open" on a screenshot while the sandbox was running
+**Signal:** `agent_actions` shows `feega_screenshot` refused with "The project is not open" at the same millisecond for three projects, and the project in use fine seconds before. Claude passed names of other projects (`fixture`, `anomalia-leads`) that have no live `share_sessions` row: `LivePort.ask` returns null for a project with no place, which is the right answer, worded as if it were about the project in use. **Move:** the refusal names the project (`traidue is not open. Call feega_open with project traidue`) so a wrong name is seen. Check `share_sessions` of the named project before suspecting routing.
+
+### A browser in the sandbox base image is invisible to every sandbox already running
+**Signal:** `feega_screenshot` with a route answers "No headless browser is installed here" on a sandbox that was fine yesterday. The browser lives in the base snapshot (`scripts/sandbox-base.ts`, `baseSetupScript`) and a project's own snapshot keeps the base it was made from. **Move:** rebuild the base, set the new `SANDBOX_BASE_SNAPSHOT_ID`, and expect old sandboxes to show the message until they are recreated.
+
+## Cloud sandbox
+
+### Gli snapshot si fatturano dopo la fine del test
+Segnale: lo storage snapshot Vercel arriva a 30 GB con 3 snapshot necessari; test (parity, sweep) e
+vecchie basi restano vivi 30 giorni. Mossa: i sandbox di progetto sono non persistenti (nessuno
+snapshot allo stop), il reaper cancella ogni snapshot tranne la base oltre un'ora, e ogni sandbox di
+prova si elimina con `deleteOrphanSnapshots`. Lo stato sta in `/app/admin/stats/sandboxes`.
+
+## A Svelte effect that reads a prop object re-runs on every new object
+
+**Signal:** a panel resets its draft, sort or open sheet each time the host re-posts the same view; or the page freezes (an `$effect` that reads and writes the same `$state` through a function that returns a fresh object each time). **Cause:** `result.id` inside `$effect` tracks `result`, and so does anything else the body reads from it, so a refresh with the same id still re-runs the effect. **Move:** read the id through a `$derived` (it only changes when the value does), wrap the body in `untrack`, and make a settling function return its input when nothing changed.
+## Inspect harness
+
+### Gli shots dell'harness girano con vite-node e un toast copre l'hover
+Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppure `add-handle` non compare mai dopo una modifica. Cause: gli enum richiedono `npx vite-node test/x.mts` (con `PANEL_PORT` libero e `FEEGA_TELEMETRY=0`); il toast "Saved" sta in basso a sinistra sulla pagina e intercetta il puntatore su quell'elemento. Mossa: passa sopra un elemento in alto, o chiudi il toast; e in Content `Enter` a fine testo apre un nuovo blocco, per salvare e basta usa `Escape`. Le pagine HTML piatte non compaiono tra le route: il sidebar le prende dai link della pagina.
+
+## Two radio groups share a label, so a role-only locator breaks
+
+- **Signal:** e2e fails with `strict mode violation: getByRole('radio', { name: 'Design' }) resolved to 2 elements` after a new mode switch lands.
+- **Move:** scope the locator to its `radiogroup` (`Mode` for Design/Navigate, `Editor mode` for Design/CMS).

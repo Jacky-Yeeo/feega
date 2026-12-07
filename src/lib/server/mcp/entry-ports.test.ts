@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectEntry } from '$lib/server/projects/list';
 import { Surface } from '$lib/server/projects/store';
-import { presenceOfEntry, projectInfoOf } from './entry-ports';
+import { listingOf, presenceOfEntry, projectInfoOf } from './entry-ports';
 
 const entry: ProjectEntry = {
   id: 'p1',
@@ -25,6 +25,14 @@ describe('entry ports', () => {
 
   it('leaves the editor empty when nobody edited yet', () => {
     expect(projectInfoOf('org-1', { ...entry, lastEditedBy: null, lastEditedAt: null })).toMatchObject({ lastEditedBy: null, lastEditedAt: null });
+  });
+
+  it.each([['running', 'running'], ['warning', 'running'], ['creating', 'starting'], ['starting', 'starting'], ['stopped', 'paused'], ['failed', 'paused']])('reads a %s sandbox as %s', (state, expected) => {
+    expect(listingOf('org-1', { ...entry, sandbox: state }).sandbox).toBe(expected);
+  });
+
+  it('counts a live share without an editor as attached, with its viewers', () => {
+    expect(listingOf('org-1', { ...entry, presence: [], links: { live: 1, viewers: 3 } })).toMatchObject({ attached: true, viewers: 3 });
   });
 
   it('lists who is on the project and where', () => {

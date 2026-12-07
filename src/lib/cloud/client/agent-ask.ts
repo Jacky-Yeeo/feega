@@ -7,13 +7,15 @@ export type RoomAnswer = { kind: 'answer'; id: string } & Answered;
 
 export type PageAskerDeps = { toEditor: (message: ViewMessage) => void; toRoom: (message: RoomAnswer) => void };
 
-const EDITOR_ASKS: Record<AskKind, AgentAsk> = {
+const EDITOR_ASKS: Partial<Record<AskKind, AgentAsk>> = {
   selection: AgentAsk.Context,
   changes: AgentAsk.Changes,
   screenshot: AgentAsk.Screenshot,
   read_file: AgentAsk.Read,
   write_file: AgentAsk.Write
 };
+
+const NOT_IN_BROWSER = 'The browser editor does not take this question. Open the project in Feega Cloud so the sandbox host answers.';
 
 const INVALID_QUESTION = 'The question needs a path inside the project, and the whole new file to write.';
 
@@ -33,9 +35,14 @@ export function pageAsker({ toEditor, toRoom }: PageAskerDeps) {
         toRoom({ kind: 'answer', id, text: null, png: null, error: INVALID_QUESTION });
         return;
       }
+      const editorAsk = EDITOR_ASKS[ask];
+      if (!editorAsk) {
+        toRoom({ kind: 'answer', id, text: null, png: null, error: NOT_IN_BROWSER });
+        return;
+      }
       const local = ++next;
       open.set(local, id);
-      toEditor({ kind: ToView.AgentAsk, id: local, ask: EDITOR_ASKS[ask], selection: false, ...(question.args && { file: question.args }) });
+      toEditor({ kind: ToView.AgentAsk, id: local, ask: editorAsk, selection: false, ...(question.args && { file: question.args }) });
     },
     answered: ({ id, text, png, error }: Answer) => {
       const remote = open.get(id);

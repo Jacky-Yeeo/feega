@@ -1,9 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
-import { CONTROL_STREAM, FrameType, MAX_STREAM_ID, bytesFrame, decodeFrame, emptyFrame, encodeFrame, jsonFrame, jsonOf, textFrame, textOf, type ErrorBody, type Frame, type Kick, type Present, type Roled, type ReqHead, type ResHead, type WsClose } from '../../packages/share-protocol/src/frame';
-import { ASK_TIMEOUT_MS, answeredOf, isAskKind, questionOf, type Answered } from '../../packages/share-protocol/src/ask';
+import { CONTROL_STREAM, FrameType, MAX_STREAM_ID, bytesFrame, decodeFrame, emptyFrame, encodeFrame, jsonFrame, jsonOf, textFrame, textOf, type AgentPresent, type ErrorBody, type Frame, type Kick, type Present, type Roled, type ReqHead, type ResHead, type WsClose } from '../../packages/share-protocol/src/frame';
+import { AGENT_PRESENT_MS, AGENT_RULES, UNKNOWN_QUESTION, answeredOf, isAskKind, questionOf, type Answered } from '../../packages/share-protocol/src/ask';
 import { EDITOR_SOCKET_PATH, VISITOR_HEADER, decodeVisitor, isGuest, withVisitor } from '../../packages/share-protocol/src/visitor';
 import type { VisitorInfo, VisitorRole } from '../../packages/share-protocol/src/frame';
-import { ASK_HEADER, CloseCode, EXP_HEADER, INTENT_HEADER, Intent, SID_HEADER, type Env } from './env';
+import { AGENT_HEADER, ASK_HEADER, CloseCode, EXP_HEADER, INTENT_HEADER, Intent, SID_HEADER, type Env } from './env';
 import { takeToken, type Bucket } from './bucket';
 import { guestAdmittable } from './guest-rate';
 import { refusalOf } from './guards';
@@ -56,6 +56,7 @@ const isOpen = (socket: WebSocket) => socket.readyState === WS_OPEN_STATE;
 export class Session extends DurableObject<Env> {
   private pending = new Map<number, Pending>();
   private asking = new Map<number, (answer: Answered | null) => void>();
+  private agents = new Map<string, { name: string; until: number }>();
   private buckets = new Map<string, Bucket>();
   private guestsSeen = new Map<string, number>();
   private next = 1;
@@ -87,7 +88,7 @@ export class Session extends DurableObject<Env> {
   private async askHost(request: Request): Promise<Response> {
     const kind = request.headers.get(ASK_HEADER);
     if (!isAskKind(kind)) {
-      return failure(HTTP_BAD_REQUEST, 'unknown question');
+      return failure(HTTP_BAD_REQUEST, UNKNOWN_QUESTION);
     }
     const question = questionOf(kind, await request.json().catch(() => null));
     if (!question.ok) {
@@ -99,9 +100,10 @@ export class Session extends DurableObject<Env> {
     if (this.asking.size >= MAX_OPEN_ASKS) {
       return failure(HTTP_TOO_MANY, 'too many questions are waiting for the host');
     }
+    this.markAgent(request.headers.get(AGENT_HEADER));
     const streamId = this.next++;
     const answered = new Promise<Answered | null>((resolve) => {
-      const timer = setTimeout(() => resolve(null), Number(this.env.ASK_TIMEOUT_MS ?? ASK_TIMEOUT_MS));
+      const timer = setTimeout(() => resolve(null), this.scaled(AGENT_RULES[kind].timeoutMs));
       this.asking.set(streamId, (answer) => (clearTimeout(timer), resolve(answer)));
     });
     this.sendToHost(jsonFrame(streamId, FrameType.Ask, { kind, args: question.args }));
@@ -111,6 +113,29 @@ export class Session extends DurableObject<Env> {
       return Response.json(answer);
     }
     return waiting ? failure(HTTP_GATEWAY_TIMEOUT, 'the host did not answer') : failure(HTTP_UNAVAILABLE, 'the host left');
+  }
+
+  private scaled(ms: number): number {
+    return ms * Number(this.env.ASK_TIMEOUT_SCALE ?? 1);
+  }
+
+  private markAgent(header: string | null) {
+    const agent = header ? (JSON.parse(header) as AgentPresent) : null;
+    if (!agent) {
+      return;
+    }
+    const lasts = Number(this.env.AGENT_PRESENT_MS ?? AGENT_PRESENT_MS);
+    this.agents.set(agent.userId, { name: agent.name, until: Date.now() + lasts });
+    this.announce();
+    setTimeout(() => this.announce(), lasts + 1);
+  }
+
+  private agentsPresent(): AgentPresent[] {
+    const now = Date.now();
+    const live = [...this.agents].filter(([, agent]) => agent.until > now);
+    this.agents = new Map(live);
+
+    return live.map(([userId, { name }]) => ({ userId, name }));
   }
 
   private answered(frame: Frame) {
@@ -147,7 +172,7 @@ export class Session extends DurableObject<Env> {
   }
 
   private announce(leaving: WebSocket[] = []) {
-    this.sendToHost(jsonFrame(CONTROL_STREAM, FrameType.Presence, { visitors: this.present(leaving) }));
+    this.sendToHost(jsonFrame(CONTROL_STREAM, FrameType.Presence, { visitors: this.present(leaving), agents: this.agentsPresent() }));
   }
 
   private async schedule() {

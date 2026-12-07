@@ -37,7 +37,7 @@ export type AiChatDeps = {
   where: () => string;
   adapters: Adapters;
   post: (message: ViewMessage) => unknown;
-  write: (path: string, content: string, agent: string) => Promise<void>;
+  write: (path: string, content: string, agent: string) => Promise<unknown>;
   record: (path: string, before: string, after: string, agent: string) => Promise<void>;
   policy: { get: () => Policy; set: (policy: Policy) => void };
   store: ChatStore;

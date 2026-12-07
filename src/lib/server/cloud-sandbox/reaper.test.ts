@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { fakeDb } from '$lib/server/cloud/testing/fake-db';
 import { sandboxStore } from './ledger-db';
-import { IDLE_DELETE_MS, REAP_GRACE_MS, SANDBOX_TIMEOUT_MS } from './limits';
+import { IDLE_DELETE_MS, IDLE_WINDOW_MS, MAX_SESSION_MS, REAP_GRACE_MS, SANDBOX_TIMEOUT_MS } from './limits';
 import { reap, stopAll } from './reaper';
 import { RunState } from './provider';
-import { Outcome, nameOf, openSandbox, statusOf, type Deps } from './service';
+import { Outcome, activity, nameOf, openSandbox, statusOf, type Deps } from './service';
 import { SandboxState } from './states';
 import { fakeProvider } from './testing/fake-provider';
 import { ROOMY_ALLOWANCE, TRUSTED_ACCOUNT } from './testing/trusted';
@@ -34,6 +34,7 @@ function setup(env: Record<string, string | undefined> = READY_ENV) {
       session: async (sid) => ({ sid, url: 'https://oh.feega.app/s/sid1', expiresAtMs: NOW + 12 * 3_600_000, ended: false }),
       start: async () => ({ sid: 'sid1', url: 'https://oh.feega.app/s/sid1', expiresAtMs: NOW + 12 * 3_600_000, ended: false }),
       touch: async (sid) => void touched.push(sid),
+      close: async () => undefined,
       hostToken: async () => 'host'
     }
   };
@@ -175,6 +176,125 @@ describe('the reaper', () => {
 
     expect((await world.store.byProject(PROJECT))!.state).toBe(SandboxState.Failed);
     expect(world.provider.boxes.get(nameOf(ORG, PROJECT))!.state).toBe(RunState.Stopped);
+  });
+});
+
+describe('reconciling the provider with the ledger', () => {
+  const stray = async (world: ReturnType<typeof setup>, to: SandboxState) => {
+    const name = await running(world);
+    const row = (await world.store.byProject(PROJECT))!;
+    await world.store.move(row.id, [SandboxState.Running], to);
+
+    return name;
+  };
+
+  it('stops a provider sandbox that still runs while its row says stopped', async () => {
+    const world = setup();
+    const name = await stray(world, SandboxState.Stopped);
+
+    const tally = await reap(world.deps);
+
+    expect(tally.strays).toBe(1);
+    expect(world.provider.boxes.get(name)!.state).toBe(RunState.Stopped);
+    expect(await world.store.reconcilesSince(0)).toContainEqual(expect.objectContaining({ action: 'stop_stray', providerName: name }));
+  });
+
+  it('stops a provider sandbox that still runs while its row says failed or deleted', async () => {
+    for (const state of [SandboxState.Failed, SandboxState.Deleted]) {
+      const world = setup();
+      const name = await stray(world, state);
+
+      await reap(world.deps);
+
+      expect(world.provider.boxes.get(name)!.state).toBe(RunState.Stopped);
+    }
+  });
+
+  it('stops a provider sandbox that no row knows, and records it as an orphan', async () => {
+    const world = setup();
+    await world.provider.create({ name: 'fs-orphan', tags: { app: 'feega-sandbox' }, timeoutMs: 1000, networkPolicy: 'deny-all' });
+
+    await reap(world.deps);
+
+    expect(world.provider.boxes.has('fs-orphan')).toBe(false);
+    expect(await world.store.reconcilesSince(0)).toContainEqual(expect.objectContaining({ action: 'remove_orphan', providerName: 'fs-orphan' }));
+  });
+
+  it('stops a sandbox past its maximum lifetime however far its deadline was pushed', async () => {
+    const world = setup();
+    const name = await running(world);
+    world.clock.nowMs = NOW + MAX_SESSION_MS + MINUTE;
+    const row = (await world.store.byProject(PROJECT))!;
+    await world.store.extend(row.id, { readMs: row.deadlineAtMs as number, nextMs: world.clock.nowMs + IDLE_WINDOW_MS, by: 'ada', atMs: world.clock.nowMs });
+
+    const tally = await reap(world.deps);
+
+    expect(tally.expired).toBe(1);
+    expect(world.provider.boxes.get(name)!.state).toBe(RunState.Stopped);
+  });
+
+  it('stops a sandbox nobody touched for the idle window, whatever its deadline says', async () => {
+    const world = setup();
+    const name = await running(world);
+    const row = (await world.store.byProject(PROJECT))!;
+    const later = NOW + 3 * 3_600_000;
+    world.provider.boxes.get(name)!.deadlineMs = later;
+    await world.store.move(row.id, [SandboxState.Running], SandboxState.Running, { deadlineAtMs: later });
+    world.clock.nowMs = NOW + IDLE_WINDOW_MS + REAP_GRACE_MS + MINUTE;
+
+    const tally = await reap(world.deps);
+
+    expect(tally.idle).toBe(1);
+    expect(world.provider.boxes.get(name)!.state).toBe(RunState.Stopped);
+  });
+
+  it('keeps a sandbox whose user was active inside the idle window', async () => {
+    const world = setup();
+    const name = await running(world);
+    world.clock.nowMs = NOW + 2 * MINUTE;
+    await activity(world.deps, { projectId: PROJECT, userId: 'ada' });
+    world.clock.nowMs = NOW + 8 * MINUTE;
+
+    const tally = await reap(world.deps);
+
+    expect(tally.idle + tally.stopped + tally.expired).toBe(0);
+    expect(world.provider.boxes.get(name)!.state).toBe(RunState.Running);
+  });
+
+  it('stops again a row stuck stopping while its sandbox still runs', async () => {
+    const world = setup();
+    const name = await stray(world, SandboxState.Stopping);
+
+    await reap(world.deps);
+
+    expect(world.provider.boxes.get(name)!.state).toBe(RunState.Stopped);
+    expect((await world.store.byProject(PROJECT))!.state).toBe(SandboxState.Stopped);
+  });
+
+  it('keeps reaping the other rows when one of them fails', async () => {
+    const world = setup();
+    const first = await running(world);
+    const second = await running(world, '55555555-5555-4555-8555-555555555555');
+    world.provider.kill(second);
+    const view = world.provider.view;
+    world.provider.view = async (name) => (name === first ? Promise.reject(new Error('provider down')) : view(name));
+
+    const tally = await reap(world.deps);
+
+    expect(tally.errors).toBe(1);
+    expect(tally.closed).toBe(1);
+  });
+
+  it('closes the share of a row whose sandbox the provider already stopped', async () => {
+    const world = setup();
+    const closed: string[] = [];
+    world.deps.shares.close = async (sid) => void closed.push(sid);
+    const name = await running(world);
+    world.provider.kill(name);
+
+    await reap(world.deps);
+
+    expect(closed).toEqual(['sid1']);
   });
 });
 

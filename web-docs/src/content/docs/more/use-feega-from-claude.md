@@ -72,6 +72,30 @@ You find the same buttons and copy fields in Feega Cloud at `oh.feega.app/app`, 
 | `changes` | The edits made in an open session, the same rows as the Changes tab | Read only |
 | `screenshot` | A screenshot of the preview of an open session | Read only |
 
+## Claude as an agent in Feega Cloud
+
+For a project that runs in Feega Cloud, Claude drives the project's sandbox itself. These tools wake the sandbox and work through the same editor you have open, so every edit lands in its undo history.
+
+| Tool | What it does | Kind |
+|---|---|---|
+| `feega_projects` | Lists your projects | Read only |
+| `feega_open` | Wakes the project's sandbox and waits for it, up to 90 seconds. Claude calls it first | Starts the sandbox |
+| `feega_list_files`, `feega_search`, `feega_read_file` | Lists, searches and reads the files as they are in the editor now | Read only |
+| `feega_edit_file` | Edits a file through the editor, with a one-line summary, and returns the step to undo | Writes |
+| `feega_context` | Where you are: the page, the preview width and the selected element of each open editor, plus the routes of the app. Claude calls it right after `feega_open` | Read only |
+| `feega_routes` | The pages of the app with their params and example slugs | Read only |
+| `feega_screenshot` | A screenshot of any page, mobile or desktop, rendered in the sandbox with a headless browser. No editor needs to be open | Read only |
+| `feega_undo` | Reverts one of its edits through the editor's undo history | Writes |
+| `feega_say` | Shows a message to you in the editor: a note at the start, a question, a summary at the end | Message |
+
+Open the project in Feega Cloud and look at the Agent tab. It shows **Claude is connected**, each step as it happens, and Claude's messages. Undo on a step reverts it. If you changed the file since, the step says it changed and nothing of yours is overwritten. **Pause agent** refuses everything Claude asks until you resume.
+
+If you edit a file after Claude read it, Claude's edit to that file is refused and it reads the file again: your change wins.
+
+`feega_open` also starts a project that never ran in Feega Cloud. It needs your GitHub connected in Feega and read access to the repo, and says so when it does not have them.
+
+Feega charges nothing for the AI. Claude uses your own Claude plan. The sandbox hours follow your Feega plan.
+
 ## Examples
 
 - "List my Feega projects." Claude calls `list_projects`.
@@ -139,4 +163,4 @@ Feega keeps your sign-in tokens, as hashes, and nothing else about your requests
 
 ## Disconnect
 
-Remove the connector in Claude, under Settings, then Connectors. Feega stops accepting its tokens when you do.
+Open [oh.feega.app/app/settings/profile](https://oh.feega.app/app/settings/profile), find **Connected apps** and press **Revoke** next to Claude. Claude loses access at once. The Disconnect button in the editor's Agent tab opens the same page. You can also remove the connector in Claude, under Settings, then Connectors.

@@ -1,0 +1,6 @@
+{
+  "title": "Analytics events",
+  "description": "Events the landing sends and the properties each one carries",
+  "source": { "kind": "files", "path": "src/lib/site/analytics/events.ts", "format": "ts", "at": "EVENTS" },
+  "show": { "shape": "table", "columns": ["key", "value"] }
+}

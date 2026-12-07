@@ -113,6 +113,12 @@
       "envVars": "Environment variables",
       "copyLive": "Copy Live link"
     },
+    "download": {
+      "title": "Feega runs on your computer",
+      "emailed": "We emailed you the download link",
+      "copy": "Copy command",
+      "copied": "Copied"
+    },
     "connect": {
       "title": "Use Feega from Claude",
       "lead": "Work on your projects from Claude, on desktop or phone. You sign in to Feega when you connect, nothing to paste.",
@@ -150,6 +156,12 @@
         "avatarRemoved": "Profile photo removed.",
         "tooLarge": "Photo too large (max 512 KB).",
         "notImage": "Use a PNG, JPG or WebP image.",
+        "connectedApps": "Connected apps",
+        "connectedAppsHint": "Apps you let act on your Feega projects, such as Claude through the Feega connector. Revoke one and it loses access at once.",
+        "connectedSince": "Connected {date}",
+        "revokeApp": "Revoke",
+        "appRevoked": "App disconnected.",
+        "noConnectedApps": "No connected apps.",
         "privacy": "Privacy",
         "cookieHint": "Choose which analytics and marketing cookies feega may use.",
         "exportData": "Download my data",
@@ -254,7 +266,13 @@
       "settings": "Account",
       "signOut": "Sign out",
       "billing": "Billing",
-      "team": "Team"
+      "team": "Team",
+      "tour": "Product tour"
+    },
+    "tour": {
+      "title": "New here? See how Feega works",
+      "body": "Five short steps: edit your running app, share it live, take it anywhere.",
+      "watch": "Watch the tour"
     },
     "env": {
       "title": "Environment variables",
@@ -474,6 +492,10 @@
         "giveAccess": "Give access",
         "connect": "Connect GitHub",
         "back": "Back to projects",
+        "upgrade": "Upgrade to Cloud",
+        "openOnComputer": "Open it on your computer",
+        "deviceLaptop": "your computer",
+        "devicePhone": "any device",
         "retry": "Retry",
         "restart": "Restart",
         "showLog": "Show log"
@@ -484,6 +506,39 @@
         "seatsAsk": "Ask the owner of your team to subscribe.",
         "reload": "Reload"
       }
+    }
+  },
+  "tour": {
+    "skip": "Skip",
+    "next": "Next",
+    "done": "Open my dashboard",
+    "progress": "Step {step} of {total}",
+    "what": {
+      "title": "Edit your running app",
+      "body": "Select an element in your running app, edit it, and the change lands in your code.",
+      "pick": "Select"
+    },
+    "live": {
+      "title": "Share a Live link",
+      "body": "Others join from the link and appear as avatars. Click one to jump to what they selected, and comment on any element. Viewers are always free, Live share is part of Feega Cloud.",
+      "live": "Live",
+      "comment": "Make it bigger"
+    },
+    "relay": {
+      "title": "Your local app, on any device",
+      "body": "A Live link points to the app running on your computer, so it opens from any device without deploying. Teammates can edit, guests can watch.",
+      "local": "your computer",
+      "anywhere": "any device"
+    },
+    "get": {
+      "title": "Get Feega on your computer",
+      "body": "Use the desktop app, run npx feega in a project folder, or install the VS Code extension.",
+      "vscode": "VS Code extension"
+    },
+    "support": {
+      "title": "Help a free, open-source project",
+      "body": "Optional. Star the repository and follow along. Each one is a small way to keep Feega going.",
+      "star": "Star the repository"
     }
   },
   "cookie": {

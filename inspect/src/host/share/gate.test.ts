@@ -15,7 +15,7 @@ describe('editGate', () => {
     for (const message of [{ kind: ToHost.Ready }, { kind: ToHost.Picked, id: 1, pick: null }, { kind: ToHost.Selected, at: null }, { kind: ToHost.Cursor, at: null }, { kind: ToHost.View, at: { route: '/', kind: 'page' } }, { kind: ToHost.Wiring, at: 'a:1:1' }, { kind: ToHost.Comments }]) {
       expect(gate.check(viewer, message)).toEqual({ ok: true });
     }
-    for (const message of [edit('a:1:1'), { kind: ToHost.Undo }, { kind: ToHost.Redo }, { kind: ToHost.Revert, id: 1 }, { kind: ToHost.Move, from: 'a:1:1', to: 'a:2:1', place: 'before' }, { kind: ToHost.Structure, op: 'delete', at: 'a:1:1' }, { kind: ToHost.ImageUpload, name: 'x', data: '' }]) {
+    for (const message of [edit('a:1:1'), { kind: ToHost.Undo }, { kind: ToHost.Redo }, { kind: ToHost.Revert, id: 1 }, { kind: ToHost.AgentUndo, id: 'a1' }, { kind: ToHost.AgentPause, on: true }, { kind: ToHost.Move, from: 'a:1:1', to: 'a:2:1', place: 'before' }, { kind: ToHost.Structure, op: 'delete', at: 'a:1:1' }, { kind: ToHost.ImageUpload, name: 'x', data: '' }]) {
       expect(gate.check(viewer, message)).toEqual({ ok: false, reason: 'viewers cannot edit' });
     }
   });
@@ -40,7 +40,7 @@ describe('editGate', () => {
   it('never lets a visitor drive the host machine', () => {
     const gate = editGate(() => 0);
 
-    for (const kind of [ToHost.Open, ToHost.Restart, ToHost.External, ToHost.Prefs, ToHost.Setting, ToHost.Server, ToHost.Diff, ToHost.SourceControl, ToHost.AttachUrl, ToHost.AddPlugin, ToHost.SignIn, ToHost.SignOut, ToHost.Copy, ToHost.CommentResolve, ToHost.ImageChoose]) {
+    for (const kind of [ToHost.Open, ToHost.Restart, ToHost.External, ToHost.Prefs, ToHost.Setting, ToHost.Server, ToHost.Diff, ToHost.SourceControl, ToHost.AttachUrl, ToHost.AddPlugin, ToHost.SignIn, ToHost.SignOut, ToHost.Copy, ToHost.CommentResolve, ToHost.ImageChoose, ToHost.Data, ToHost.DataRun, ToHost.DataWrite]) {
       expect(gate.check(ada, { kind })).toEqual({ ok: false, reason: 'only the host can do that', quiet: true });
     }
   });
@@ -114,5 +114,37 @@ describe('editGate', () => {
     gate.release('a');
 
     expect(gate.check(bo, edit('a:1:1'))).toEqual({ ok: true });
+  });
+
+  it('confines a client to the content messages', () => {
+    const gate = editGate(() => 0);
+    const client = { userId: 'c', name: 'Cleo', role: 'client' as const };
+
+    for (const message of [{ kind: ToHost.Ready }, { kind: ToHost.Content }, { kind: ToHost.ContentSet, id: 'hero.title', value: 'x' }, { kind: ToHost.ContentSubmit }]) {
+      expect(gate.check(client, message)).toEqual({ ok: true });
+    }
+    for (const message of [edit('a:1:1'), { kind: ToHost.Routes }, { kind: ToHost.Components }, { kind: ToHost.Selected, at: null }, { kind: ToHost.Comments }, { kind: ToHost.CommentAdd, draft: { body: 'x' } }, { kind: ToHost.Undo }, { kind: ToHost.ContentMake, at: 'a:1:1' }, { kind: ToHost.ContentProbe, id: 1, at: 'a:1:1', instances: 1 }, { kind: ToHost.ContentInsert, at: 'a:1:1', block: 'text', placement: 'after' }, { kind: ToHost.ContentMedia, at: 'a:1:1', attribute: 'src', value: '/a.png' }]) {
+      expect(gate.check(client, message).ok).toBe(false);
+    }
+  });
+
+  it('lets an editor mark a field editable but not a viewer', () => {
+    const gate = editGate(() => 0);
+    const make = { kind: ToHost.ContentMake, at: 'a:1:1' };
+
+    expect(gate.check(ada, make)).toEqual({ ok: true });
+    expect(gate.check(viewer, make)).toEqual({ ok: false, reason: 'viewers cannot edit' });
+  });
+
+  it('lets an editor insert blocks and replace media but not a viewer', () => {
+    const gate = editGate(() => 0);
+    const insert = { kind: ToHost.ContentInsert, at: 'a:1:1', block: 'text', placement: 'after' };
+    const media = { kind: ToHost.ContentMedia, at: 'a:2:1', attribute: 'src', value: '/a.png' };
+
+    expect(gate.check(ada, insert)).toEqual({ ok: true });
+    expect(gate.check(ada, media)).toEqual({ ok: true });
+    expect(gate.check(viewer, insert)).toEqual({ ok: false, reason: 'viewers cannot edit' });
+    expect(gate.check(viewer, media)).toEqual({ ok: false, reason: 'viewers cannot edit' });
+    expect(gate.check(viewer, { kind: ToHost.ContentProbe, id: 1, at: 'a:1:1', instances: 1 })).toEqual({ ok: true });
   });
 });

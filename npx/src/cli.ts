@@ -15,8 +15,11 @@ import { Run, argsOf, opensBrowser, usageOf, type Args, type Browser } from './a
 import { LATEST_TIMEOUT_MS, RELAUNCHED_ENV, launchLatest } from './relaunch';
 import { npmLatest } from '../../inspect/src/host/whats-new';
 import { editorServer } from '../../inspect/src/host/editor-server';
+import { claimHostEnv } from '../../inspect/src/host/child-env';
 import { editorWiring, HostMode, hostModeOf } from './vm';
 import { shareApiOf } from './sandbox-share';
+import { sandboxChooser, severalChooser, startAppOf } from './sandbox-apps';
+import { appChoicesIn } from '../../packages/dev-run/src/run-plan';
 import { SHARE_LIVE } from '../../packages/share-protocol/src/live';
 import { serveMcp } from './mcp/run';
 import { connect } from './connect/run';
@@ -31,7 +34,7 @@ import { cloudApiOf, relayUrlOf } from './cloud';
 import { deviceDimsOf, nodeMachine } from '../../inspect/src/host/device-dims';
 import { nodeDeviceId } from '../../inspect/src/host/device-id';
 import { Device, terminalEditor, UsageKind, type UsageDims, fileInstallStore, installOf, nodeUsageEnabled, usageSession } from '../../inspect/src/host/usage';
-import { StartCause, stopSpawned } from '../../inspect/src/host/dev-server';
+import { StartCause, factsOf, stopSpawned } from '../../inspect/src/host/dev-server';
 import { settingsWith } from '../../inspect/src/settings';
 import { pluginsRoot } from '../../packages/plugin-store/src/registry';
 import { runPlugin, terminalIo } from './plugin-cli';
@@ -52,14 +55,15 @@ import { SCAN } from '../../inspect/src/host/home/scan-table';
 import { catalogAt, nodePorts } from '../../cli/lib/scaffold/node-ports';
 import { scaffoldProject } from '../../cli/lib/scaffold/scaffold';
 import type { NewProjectAsk } from '../../packages/home-ui/src/host';
+import { hostOfEnv } from '../../inspect/src/sources';
 
 declare const FEEGA_VERSION: string;
 
 async function usageOnce(kind: UsageKind, dims: UsageDims) {
   const usage = usageSession({
-    identity: () => ({ ...installOf(fileInstallStore()), version: FEEGA_VERSION, editor: terminalEditor(process.env), os: process.platform, arch: process.arch, device: Device.Cli, deviceId: nodeDeviceId() }),
+    identity: () => ({ ...installOf(fileInstallStore()), version: FEEGA_VERSION, editor: terminalEditor(process.env), ...hostOfEnv(process.env), os: process.platform, arch: process.arch, device: Device.Cli, deviceId: nodeDeviceId() }),
     device: () => deviceDimsOf(nodeMachine(), null),
-    enabled: () => nodeUsageEnabled(process.env, settingsWith(() => undefined))
+    enabled: () => nodeUsageEnabled(process.env, settingsWith(() => undefined), FEEGA_VERSION)
   });
   usage.begin();
   usage.track(kind, dims);
@@ -102,7 +106,7 @@ async function look(dir: string): Promise<Look> {
   }
 
   let several = false;
-  const found = await chosenApp(dir, dir, diskTree, async (apps) => ((several = true), askApp(apps)));
+  const found = await chosenApp(dir, dir, diskTree, async (apps) => ((several = true), severalChooser(hostModeOf(process.env).mode === HostMode.Sandbox, dir, askApp)(apps)));
   if (!found) {
     return { outcome: several ? Outcome.Several : Outcome.Nothing };
   }
@@ -253,20 +257,23 @@ async function main(): Promise<number> {
   }
 
   const hostMode = hostModeOf(process.env);
+  const hostEnv = claimHostEnv(process.env);
   const wiring = editorWiring(hostMode);
   const landing = isHome(found) ? homeLanding({ cwd: args.dir, home: homedir(), documents: join(homedir(), 'Documents'), rows: homeRows, edit: editFolder, scaffold: scaffoldHere }) : null;
   const editor = await editorServer(join(__dirname, 'webview'), args.port, wiring.origin, landing);
   const transport = wiring.transport(editor.transport);
   const account = fileAccountStore();
-  const accountApi = cloudApiOf(process.env, account);
-  const ports = cloudShare({ api: shareApiOf(hostMode.mode === HostMode.Sandbox ? hostMode.share : null, accountApi), relayUrl: relayUrlOf(process.env), webUrl: process.env.FEEGA_WEB_URL, send: fetch, editorUrl: async () => editor.url });
+  const accountApi = cloudApiOf(hostEnv, account);
+  const ports = cloudShare({ api: shareApiOf(hostMode.mode === HostMode.Sandbox ? hostMode.share : null, accountApi), relayUrl: relayUrlOf(hostEnv), webUrl: hostEnv.FEEGA_WEB_URL, send: fetch, editorUrl: async () => editor.url });
   let session: ReturnType<typeof inspectSession> | null = null;
 
   async function edit(root: string): Promise<boolean> {
     const host = wiring.platform(nodePlatform({ root, launcher: join(__dirname, 'launcher'), version: FEEGA_VERSION, transport, print: say, account, share: ports.share, cloud: ports.cloud, projects: accountApi, teams: accountApi, plugins: { root: pluginsRoot(), dev: () => args.devPlugins ?? [] } }));
-    const platform = { ...host, chooseApp: (apps: string[]) => askApp(apps.map((app) => ({ label: app || '.', app }))), chooseScript: askScript };
+    const sandboxed = hostMode.mode === HostMode.Sandbox;
+    const chooseApp = sandboxed ? sandboxChooser(say, async (workspace) => appChoicesIn(await factsOf(workspace))) : (apps: string[]) => askApp(apps.map((app) => ({ label: app || '.', app })));
+    const platform = { ...host, chooseApp, chooseScript: askScript };
     await killOrphans(memoOf(platform));
-    const editing = inspectSession(platform, root);
+    const editing = inspectSession(platform, root, sandboxed ? startAppOf(process.env) : null);
     session = editing;
 
     say(`feega: editing ${root}`);

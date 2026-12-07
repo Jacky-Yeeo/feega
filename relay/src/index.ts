@@ -1,8 +1,8 @@
-import { isAskKind } from '../../packages/share-protocol/src/ask';
+import { AGENT_RULES, isAskKind, levelAllows } from '../../packages/share-protocol/src/ask';
 import { VISITOR_HEADER, encodeVisitor, isVisitorRole } from '../../packages/share-protocol/src/visitor';
 import { Audience, audienceOk, signToken, verifyToken, type Claims } from '../../packages/share-protocol/src/token';
 import type { VisitorInfo, VisitorRole } from '../../packages/share-protocol/src/frame';
-import { ASK_HEADER, EXP_HEADER, INTENT_HEADER, Intent, SID_HEADER, keysOf, signingKeyOf, type Env } from './env';
+import { AGENT_HEADER, ASK_HEADER, EXP_HEADER, INTENT_HEADER, Intent, SID_HEADER, keysOf, signingKeyOf, type Env } from './env';
 import { Route, fromOwnPage, isUpgrade, loginUrl, routeOf, safeNext, visitCookie, visitTokenOf } from './routing';
 
 export { Session } from './session';
@@ -15,6 +15,7 @@ const HTTP_METHOD_NOT_ALLOWED = 405;
 const HTTP_UPGRADE_REQUIRED = 426;
 const HTTP_FOUND = 302;
 const FALLBACK_NAME = 'Guest';
+const AGENT_NAME = 'Claude';
 const INTERNAL_PREFIX = 'x-feega-';
 const BEARER = /^Bearer /;
 
@@ -55,11 +56,14 @@ async function ask(request: Request, env: Env): Promise<Response> {
     return text(HTTP_UNAUTHORIZED, 'invalid token');
   }
   const kind = new URL(request.url).searchParams.get('kind');
-  const { role, ask: signed, sid } = verified.claims;
+  const { role, ask: signed, sid, lvl, sub, name } = verified.claims;
   if (role !== 'agent' || !audienceOk(verified.claims, Audience.Agent) || !isAskKind(kind) || signed !== kind) {
     return text(HTTP_FORBIDDEN, 'agent token for this question required');
   }
-  return stubOf(env, sid).fetch(internalRequest(request, { [INTENT_HEADER]: Intent.Ask, [ASK_HEADER]: kind }));
+  if (lvl !== undefined && !levelAllows(lvl, AGENT_RULES[kind].level)) {
+    return text(HTTP_FORBIDDEN, 'this token is not allowed to ask this question');
+  }
+  return stubOf(env, sid).fetch(internalRequest(request, { [INTENT_HEADER]: Intent.Ask, [ASK_HEADER]: kind, [AGENT_HEADER]: JSON.stringify({ userId: sub, name: name ?? AGENT_NAME }) }));
 }
 
 async function close(request: Request, env: Env): Promise<Response> {

@@ -1,3 +1,5 @@
+import { THANKS_PATH } from '../download/path';
+
 export const DISMISSED_KEY = 'feega:ask-ai:dismissed';
 
 const DISMISSED_VALUE = '1';
@@ -61,3 +63,7 @@ export function whileCovering(doc: Marked, Observe: ObserverClass, onChange: (co
 
   return () => observer.disconnect();
 }
+
+const ASK_AI_HIDDEN_PATHS: readonly string[] = [THANKS_PATH];
+
+export const showsAskAi = (path: string): boolean => !ASK_AI_HIDDEN_PATHS.includes(path);

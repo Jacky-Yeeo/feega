@@ -185,6 +185,15 @@ describe('organization markup', () => {
   it('links the organization to its profiles', () => {
     expect(HOME_JSON_LD).toContain('"sameAs":["https://github.com/andreabuttarelli/feega"');
   });
+
+  it('names the package listings as the organization and the personal accounts as the founder', () => {
+    const blocks = [...HOME_JSON_LD.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]));
+    const org = blocks.find((b) => b['@type'] === 'Organization');
+    const person = blocks.find((b) => b['@type'] === 'Person');
+    expect(org.sameAs).toEqual(expect.arrayContaining(['https://www.npmjs.com/package/feega', 'https://marketplace.visualstudio.com/items?itemName=andreabuttarelli.feega', 'https://open-vsx.org/extension/AndreaButtarelli/feega']));
+    expect(org.sameAs).not.toContain('https://x.com/andreabttrll');
+    expect(person.sameAs).toContain('https://x.com/andreabttrll');
+  });
 });
 
 const STATIC_DIR = resolve(import.meta.dirname, '../../../static');

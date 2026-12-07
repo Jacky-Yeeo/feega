@@ -93,4 +93,14 @@ describe('the boot status for a problem fed by any runtime', () => {
   it('shows how long the current step has taken on the loader', () => {
     expect(status()).toMatch(/data-testid="boot-elapsed"[^>]*>0 s</);
   });
+
+  it('lists the apps to choose from, each with its framework icon', () => {
+    const problem = { title: 'Choose an app', cause: 'This repository holds 2 apps.', action: null, choices: [{ dir: 'apps/web', framework: 'next' }, { dir: 'apps/docs', framework: 'astro' }] };
+    const body = status({ problem });
+
+    expect(body).toContain('data-testid="app-choice"');
+    expect(body).toContain('apps/web');
+    expect(body).toContain('apps/docs');
+    expect(body).toMatch(/<svg[^>]*><path d="/);
+  });
 });

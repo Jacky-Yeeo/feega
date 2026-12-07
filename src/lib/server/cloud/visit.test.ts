@@ -128,18 +128,27 @@ describe('visit', () => {
   });
 
   it('marks a visitor outside the host org as a guest', async () => {
-    const db = fakeDb({ share_sessions: [session()], profiles: [{ id: 'ada', name: 'Ada', email: 'a@x.test' }], orgs_members: [{ org_id: 'org-1', user_id: 'bob' }] });
+    const db = fakeDb({ share_sessions: [session()], profiles: [{ id: 'ada', name: 'Ada', email: 'a@x.test' }], orgs_members: [{ org_id: 'org-1', user_id: 'bob', role: 'member' }] });
 
     expect(await claimsOf(await run(db, 'ada'))).toMatchObject({ guest: true });
     expect(await claimsOf(await run(db, 'bob'))).not.toHaveProperty('guest');
   });
 
   it('records an org member as a member with the session role', async () => {
-    const db = fakeDb({ share_sessions: [session({ visitor_role: 'editor' })], orgs_members: [{ org_id: 'org-1', user_id: 'ada' }] });
+    const db = fakeDb({ share_sessions: [session({ visitor_role: 'editor' })], orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'member' }] });
 
     await run(db, 'ada');
 
     expect(db.tables.share_members).toEqual([expect.objectContaining({ user_id: 'ada', role: 'editor', org_id: 'org-1' })]);
+  });
+
+  it('signs a viewer token for an org viewer, though the session default is editor', async () => {
+    const db = fakeDb({ share_sessions: [session({ visitor_role: 'editor' })], orgs_members: [{ org_id: 'org-1', user_id: 'vera', role: 'viewer' }] });
+
+    const token = new URL(((await run(db, 'vera')) as { url: string }).url).searchParams.get('token')!;
+
+    expect(await verifyToken(token, SECRET, NOW.getTime())).toMatchObject({ claims: { role: 'viewer' } });
+    expect(db.tables.share_members).toEqual([expect.objectContaining({ user_id: 'vera', role: 'viewer' })]);
   });
 
   it('lets a signed-in stranger with the link view only, even when the session default is editor', async () => {
@@ -160,7 +169,7 @@ describe('visit', () => {
   });
 
   it('joins an org member of a link session as an editor', async () => {
-    const db = fakeDb({ share_sessions: [session({ visibility: 'link', visitor_role: 'editor' })], orgs_members: [{ org_id: 'org-1', user_id: 'ada' }] });
+    const db = fakeDb({ share_sessions: [session({ visibility: 'link', visitor_role: 'editor' })], orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'member' }] });
 
     const token = new URL(((await run(db, 'ada')) as { url: string }).url).searchParams.get('token')!;
 

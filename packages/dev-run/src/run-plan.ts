@@ -35,7 +35,7 @@ export type RepoFacts = { files: readonly string[]; texts: Readonly<Record<strin
 
 export type Listen = { host: string; port: number };
 
-export type RunPlan = { ok: true; framework: Framework; manager: Manager; appDir: string; installDir: string; install: string[]; dev: string[]; env: Record<string, string>; node: NodeLine; port: number; defaultPort: number };
+export type RunPlan = { ok: true; framework: Framework; manager: Manager; appDir: string; installDir: string; install: string[]; exec: string[]; dev: string[]; env: Record<string, string>; node: NodeLine; port: number; defaultPort: number };
 
 export type PlanRefused = { ok: false; refusal: PlanRefusal; reason: string; apps: string[]; framework?: Framework; appDir?: string; scripts?: string[]; run?: string[] };
 
@@ -78,7 +78,7 @@ type ManagerRow = { lockfiles: string[]; bin: (version: string | null) => string
 
 const MANAGERS: Record<Manager, ManagerRow> = {
   [Manager.Pnpm]: { lockfiles: ['pnpm-lock.yaml'], bin: (v) => (v ? ['npx', '-y', `pnpm@${v}`] : ['pnpm']), exec: ['exec'], install: ['install', '--reporter=append-only', '--config.strict-dep-builds=false'], noLockfile: ['--no-lockfile'], separator: [], env: {}, node: null },
-  [Manager.Yarn]: { lockfiles: ['yarn.lock'], bin: (v) => ['npx', '-y', `yarn@${v ?? '1'}`], exec: ['exec'], install: ['install', '--non-interactive', '--silent'], noLockfile: ['--no-lockfile'], separator: [], env: {}, node: null },
+  [Manager.Yarn]: { lockfiles: ['yarn.lock'], bin: (v) => ['npx', '-y', `yarn@${v ?? '1'}`], exec: ['exec'], install: ['install', '--non-interactive', '--silent', '--ignore-engines'], noLockfile: ['--no-lockfile'], separator: [], env: {}, node: null },
   [Manager.YarnBerry]: { lockfiles: [], bin: (v) => ['npx', '-y', '-p', `@yarnpkg/cli-dist@${v ?? 'latest'}`, 'yarn'], exec: ['exec'], install: ['install'], noLockfile: [], separator: [], env: { YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' }, node: null },
   [Manager.Bun]: { lockfiles: ['bun.lock', 'bun.lockb'], bin: (v) => (v ? ['npx', '-y', `bun@${v}`] : ['bun']), exec: ['x'], install: ['install'], noLockfile: ['--no-save'], separator: [], env: {}, node: NodeLine.Node24 },
   [Manager.Npm]: { lockfiles: ['package-lock.json'], bin: () => ['npm'], exec: ['exec', '--'], install: ['install', '--no-audit', '--no-fund', '--loglevel=error'], noLockfile: ['--no-package-lock'], separator: ['--'], env: {}, node: null }
@@ -106,6 +106,8 @@ const WORKSPACE_MARKERS = ['pnpm-workspace.yaml', 'turbo.json', 'nx.json', 'lern
 const PLAN_NAMES = new Set([MANIFEST, BERRY_MARKER, ...VERSION_FILES, ...WORKSPACE_MARKERS, ...Object.values(MANAGERS).flatMap((m) => m.lockfiles)]);
 const SKIPPED = /(^|\/)(node_modules|\.git|\.claude|dist|build|\.svelte-kit|\.next|\.output|__fixtures__|test\/fixtures)\//;
 const MAX_APP_DEPTH = 4;
+const RUNNER_SCRIPT = /^\s*(run-p|run-s|npm-run-all|concurrently|turbo|nx|lerna)\b/;
+const NX_ENV = { NX_DAEMON: 'false', NX_DOTNET_DISABLE: 'true' };
 const DELEGATES = /^\s*(turbo|nx|lerna|pnpm\s+(-r|--recursive|--filter)|npm\s+run\s+\S+\s+--workspaces?|yarn\s+workspaces)\b/;
 const MAX_MANIFESTS = 400;
 
@@ -183,6 +185,12 @@ function appsOf(facts: RepoFacts, manifests: Map<string, Manifest>): string[] {
 
 const refused = (refusal: PlanRefusal, reason: string, apps: string[], framework?: Framework): PlanRefused => ({ ok: false, refusal, reason, apps, ...(framework ? { framework } : {}) });
 
+function runsOnItsOwn(manifest: Manifest): boolean {
+  const framework = frameworkOf(manifest, new Set());
+
+  return scriptOf(manifest, framework) !== null || inferredBin(manifest, framework) !== null;
+}
+
 function isWorkspace(facts: RepoFacts, root: Manifest | undefined): boolean {
   return Boolean(root?.workspaces) || WORKSPACE_MARKERS.some((m) => facts.files.includes(m));
 }
@@ -246,7 +254,8 @@ export function runPlan(facts: RepoFacts, asked: string | null, listen: Listen, 
   const workspace = isWorkspace(facts, root);
   const apps = appsOf(facts, manifests);
   const others = apps.filter((a) => a !== '');
-  const appDir = appDirOf(manifests, apps, asked, root !== undefined && !(workspace && others.length > 0) && !(others.length > 0 && apps.includes('')));
+  const rootPlans = root !== undefined && !(workspace && others.length > 0) && !(others.length > 0 && apps.includes('')) && !(others.length > 0 && !runsOnItsOwn(root));
+  const appDir = appDirOf(manifests, apps, asked, rootPlans);
   if (typeof appDir !== 'string') {
     return appDir;
   }
@@ -267,7 +276,8 @@ export function runPlan(facts: RepoFacts, asked: string | null, listen: Listen, 
   const bin = pm.bin(version);
   const own = script && ports === PortPolicy.Respect ? ownPort(manifest.scripts?.[script] ?? '') : null;
   const at = own === null ? listen : { ...listen, port: own };
-  const flags = own === null ? row.flags(listen) : [];
+  const runs = RUNNER_SCRIPT.test(manifest.scripts?.[script ?? ''] ?? '');
+  const flags = own === null && !runs ? row.flags(listen) : [];
 
   return {
     ok: true,
@@ -276,8 +286,9 @@ export function runPlan(facts: RepoFacts, asked: string | null, listen: Listen, 
     appDir,
     installDir,
     install: [...bin, ...pm.install, ...(pm.lockfiles.some((l) => installNames.has(l)) ? [] : pm.noLockfile)],
+    exec: [...bin, ...pm.exec],
     dev: inferred ? [...bin, ...pm.exec, ...inferred, ...flags] : [...bin, 'run', script!, ...(flags.length ? [...pm.separator, ...flags] : [])],
-    env: { PORT: String(at.port), HOST: listen.host, BROWSER: 'none', ...pm.env },
+    env: { PORT: String(at.port), HOST: listen.host, BROWSER: 'none', ...pm.env, ...(facts.files.some((f) => baseOf(f) === 'nx.json') ? NX_ENV : {}) },
     node: pm.node ?? nodeOf(facts, manifests, [...new Set([appDir, installDir])]),
     port: at.port,
     defaultPort: row.port
@@ -292,4 +303,10 @@ export function knownFramework(manifestText: string): boolean {
   }
 }
 
-export const appsIn =(facts: RepoFacts): string[] => appsOf(facts, manifestsOf(facts));
+export const appsIn = (facts: RepoFacts): string[] => appsOf(facts, manifestsOf(facts));
+
+export function appChoicesIn(facts: RepoFacts): { dir: string; framework: Framework }[] {
+  const manifests = manifestsOf(facts);
+
+  return appsOf(facts, manifests).map((dir) => ({ dir, framework: frameworkOf(manifests.get(dir)!, namesIn(facts.files, dir)) }));
+}

@@ -77,7 +77,6 @@ const ROWS: Row[] = [
   },
   { stage: Stage.Blocks, applies: ({ api }) => api !== null, message: ({ api }) => apiMessage(api!) },
   { stage: Stage.Missing, applies: ({ names }) => PYTHON_FILES.some((file) => names.has(file)), message: () => withDocs(`Found a Python project. Feega edits web UIs built with ${SUPPORTED}. Run it in your frontend folder.`) },
-  { stage: Stage.Missing, applies: ({ names }) => names.has('index.html') && !names.has(MANIFEST), message: () => withDocs('Found index.html without package.json. Add Vite (npm create vite@latest) to edit it with Feega.') },
   { stage: Stage.Missing, applies: () => true, message: () => withDocs(`Looked here and ${SCAN_DEPTH} levels down, found no web app. Run: npx feega <app-folder>`) }
 ];
 

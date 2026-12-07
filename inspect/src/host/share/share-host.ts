@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import type { Present, VisitorRole as Role } from '../../../../packages/share-protocol/src/frame';
+import type { AgentPresent, Present, VisitorRole as Role } from '../../../../packages/share-protocol/src/frame';
 import { isGuest } from '../../../../packages/share-protocol/src/visitor';
 import { VisitorRole, type CloudApi } from '../cloud-api';
 import type { ShareHost, ShareInfo, ShareRequest, ShareVisibility } from '../share-port';
@@ -16,6 +16,7 @@ export type ShareHostDeps = {
   send: typeof fetch;
   heartbeatMs?: number;
   onPresence?: (id: string, visitors: Present[]) => void;
+  onAgents?: (id: string, agents: AgentPresent[]) => void;
   onEnded?: (id: string, why: Ended) => void;
   answers?: HostAnswers;
 };
@@ -35,9 +36,9 @@ const DEFAULT_VISIBILITY: ShareVisibility = 'link';
 const HTTP_PUT = 'PUT';
 const ZIP_TYPE = 'application/zip';
 const TEAM_MEMBER_ROLE = VisitorRole.Editor;
-const API_ROLES: Record<Role, VisitorRole> = { viewer: VisitorRole.Viewer, editor: VisitorRole.Editor };
+const API_ROLES: Record<Role, VisitorRole> = { viewer: VisitorRole.Viewer, editor: VisitorRole.Editor, client: VisitorRole.Client };
 
-export function shareHost({ api, relayUrl, webUrl, send, heartbeatMs = HEARTBEAT_MS, onPresence, onEnded, answers }: ShareHostDeps): ShareControl {
+export function shareHost({ api, relayUrl, webUrl, send, heartbeatMs = HEARTBEAT_MS, onPresence, onAgents, onEnded, answers }: ShareHostDeps): ShareControl {
   const held = new Map<string, ShareClient>();
   const beats = new Map<string, ReturnType<typeof setInterval>>();
 
@@ -66,6 +67,7 @@ export function shareHost({ api, relayUrl, webUrl, send, heartbeatMs = HEARTBEAT
       webUrl,
       hostName,
       onPresence: (visitors) => onPresence?.(session.id, visitors),
+      onAgents: (agents) => onAgents?.(session.id, agents),
       onEnded: (why) => (held.delete(session.id), stopBeating(session.id), onEnded?.(session.id, why))
     });
     try {

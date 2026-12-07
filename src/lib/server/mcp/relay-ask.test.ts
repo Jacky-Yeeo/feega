@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AskKind } from '../../../../packages/share-protocol/src/ask';
+import { AskKind, UNKNOWN_QUESTION } from '../../../../packages/share-protocol/src/ask';
 import { verifyToken } from '../../../../packages/share-protocol/src/token';
-import { relayAsker } from './relay-ask';
+import { UPDATE_HOST, relayAsker } from './relay-ask';
 import { Surface, ToolRefusal, type Question } from './ports';
 
 const SECRET = 'relay-secret';
@@ -29,7 +29,7 @@ describe('relayAsker', () => {
     expect(url).toBe('https://relay.example/ask?kind=changes');
     expect(init.method).toBe('POST');
     const token = String((init.headers as Record<string, string>).authorization).replace('Bearer ', '');
-    expect(await verifyToken(token, SECRET, NOW / 1000)).toEqual({ ok: true, claims: { sid: SID, role: 'agent', sub: 'u1', org: 'org1', exp: NOW / 1000 + 60, ask: 'changes', aud: 'agent' } });
+    expect(await verifyToken(token, SECRET, NOW / 1000)).toEqual({ ok: true, claims: { sid: SID, role: 'agent', sub: 'u1', org: 'org1', exp: NOW / 1000 + 60, ask: 'changes', aud: 'agent', lvl: 'read' } });
   });
 
   it('posts the path and content of a file question as the body', async () => {
@@ -40,6 +40,26 @@ describe('relayAsker', () => {
     const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://relay.example/ask?kind=write_file');
     expect(JSON.parse(init.body as string)).toEqual({ path: 'src/a.ts', content: 'x' });
+  });
+
+  it('signs the level of the question it asks', async () => {
+    const send = reply(200, { text: 'written', png: null });
+
+    await asker(send as never)({ ...question(AskKind.WriteFile), args: { path: 'a.ts', content: 'x' } });
+
+    const [, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+    const token = String((init.headers as Record<string, string>).authorization).replace('Bearer ', '');
+    expect(await verifyToken(token, SECRET, NOW / 1000)).toMatchObject({ ok: true, claims: { lvl: 'write' } });
+  });
+
+  it('tells the user to update the host when it does not know the question', async () => {
+    await expect(asker(reply(200, { text: null, png: null, error: UNKNOWN_QUESTION }) as never)(question())).rejects.toThrow(new ToolRefusal(UPDATE_HOST));
+  });
+
+  it('tells the user to update the host when the relay does not know the question', async () => {
+    const send = vi.fn(async () => new Response(UNKNOWN_QUESTION, { status: 400 }));
+
+    await expect(asker(send as never)(question())).rejects.toThrow(new ToolRefusal(UPDATE_HOST));
   });
 
   it('carries the refusal of the host', async () => {

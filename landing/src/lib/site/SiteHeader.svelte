@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import Mark from './Mark.svelte';
-  import { DOWNLOAD_PATH, GITHUB_URL, HEADER_LINKS, DOCS_URL, SOCIAL_LINKS, STORY_URL } from './links';
+  import { SIGN_IN_URL, GITHUB_URL, HEADER_LINKS, DOCS_URL, SOCIAL_LINKS, STORY_URL } from './links';
   import { GITHUB_ICON } from './social-icons';
   import LibraryMenu from './LibraryMenu.svelte';
   import { desktopNav } from './library-menu';
@@ -33,7 +33,7 @@
 
   <div class="sx-actions">
     <a class="sx-pill sx-star" href={GITHUB_URL} {...eventAttrs('github_click', { place: 'header' })}>star on github</a>
-    <a class="sx-pill sx-cta" href={DOWNLOAD_PATH} {...eventAttrs('download_click', { target: 'download_page', place: 'header' })}>download</a>
+    <a class="sx-pill sx-cta" href={SIGN_IN_URL} {...eventAttrs('sign_in_click', { place: 'header' })}>sign in</a>
   </div>
 
   <div class="sx-mobile">
@@ -59,7 +59,7 @@
           {/each}
         </div>
 
-        <a class="sx-menu-cta" href={DOWNLOAD_PATH} {...eventAttrs('download_click', { target: 'download_page', place: 'header_menu' })}>download</a>
+        <a class="sx-menu-cta" href={SIGN_IN_URL} {...eventAttrs('sign_in_click', { place: 'header_menu' })}>sign in</a>
       </nav>
     </details>
   </div>

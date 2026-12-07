@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { DENIED_RANGES, networkPolicyOf } from './policy';
 
 const TOKEN = 'ghs_secret';
+const REPO = 'acme/shop.web';
+const SHA = 'abc123def456';
 
-type Rule = { transform?: { headers: Record<string, string> }[] };
+type Match = { method?: string[]; path?: { exact?: string; regex?: string } };
+type Rule = { match?: Match; transform?: { headers: Record<string, string> }[] };
 type Policy = { allow: Record<string, Rule[]>; subnets: { deny: string[] } };
 
-const policyOf = (githubToken: string | null) => networkPolicyOf({ githubToken }) as Policy;
+const policyOf = (token: string | null) => networkPolicyOf({ github: token ? { token, repo: REPO, sha: SHA } : null }) as Policy;
 
 describe('the sandbox network policy', () => {
   it('allows an arbitrary host, like a developer machine', () => {
@@ -14,16 +17,34 @@ describe('the sandbox network policy', () => {
     expect(policyOf(TOKEN).allow['*']).toEqual([]);
   });
 
-  it('brokers the GitHub token onto the GitHub hosts only', () => {
+  it('brokers the GitHub token onto one GET of the project tarball, and nothing else on GitHub', () => {
     const { allow } = policyOf(TOKEN);
+    const [api] = allow['api.github.com'];
+    const [codeload] = allow['codeload.github.com'];
 
-    expect(allow['api.github.com'][0].transform?.[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
-    expect(allow['codeload.github.com'][0].transform?.[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
+    expect(allow['api.github.com']).toHaveLength(1);
+    expect(api.match).toEqual({ method: ['GET'], path: { exact: `/repos/${REPO}/tarball/${SHA}` } });
+    expect(api.transform?.[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
+    expect(allow['codeload.github.com']).toHaveLength(1);
+    expect(codeload.match?.method).toEqual(['GET']);
+    expect(codeload.transform?.[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
+  });
 
-    const others = Object.entries(allow).filter(([host]) => host !== 'api.github.com' && host !== 'codeload.github.com');
-    expect(others.length).toBeGreaterThan(0);
-    for (const [, rules] of others) {
-      expect(JSON.stringify(rules)).not.toContain(TOKEN);
+  it('matches the redirect of that tarball and no other repo, ref or path', () => {
+    const pattern = new RegExp(policyOf(TOKEN).allow['codeload.github.com'][0].match!.path!.regex!);
+
+    expect(pattern.test(`/${REPO}/legacy.tar.gz/${SHA}`)).toBe(true);
+    expect(pattern.test(`/acme/other/legacy.tar.gz/${SHA}`)).toBe(false);
+    expect(pattern.test(`/acme/shopXweb/legacy.tar.gz/${SHA}`)).toBe(false);
+    expect(pattern.test(`/${REPO}/legacy.tar.gz/../../other/x`)).toBe(false);
+    expect(pattern.test(`/${REPO}/zip/${SHA}`)).toBe(false);
+  });
+
+  it('never puts the token on a rule without a match, on any host', () => {
+    for (const [, rules] of Object.entries(policyOf(TOKEN).allow)) {
+      for (const rule of rules) {
+        expect(JSON.stringify(rule).includes(TOKEN) && !rule.match).toBe(false);
+      }
     }
   });
 

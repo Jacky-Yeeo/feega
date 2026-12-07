@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 import '$lib/i18n';
 import Page from './+page.svelte';
+import { DOWNLOADS } from '$lib/desktop-downloads';
 import { PresenceKind, type ProjectCard } from '$lib/projects/card';
 import { AGENT_PROMPT, CLAUDE_CODE_COMMAND, PLUGIN_INSTALL_COMMAND, PLUGIN_MARKETPLACE_COMMAND, claudeConnectorLink } from '../../../packages/connect/src/connect';
 
@@ -19,6 +20,22 @@ const CARD: ProjectCard = {
 function page(projects: ProjectCard[]) {
   return render(Page, { props: { data: { projects }, form: null } as never }).body;
 }
+
+describe('the /app download card', () => {
+  it('leads the page when there are no projects', () => {
+    const body = page([]);
+
+    expect(body.indexOf('data-testid="download-first"')).toBeLessThan(body.indexOf('data-testid="start-new"'));
+    expect(body).toContain('Feega runs on your computer');
+    expect(body).toContain('We emailed you the download link');
+    expect(body).toContain('npx feega');
+    DOWNLOADS.forEach(({ href }) => expect(body).toContain(`href="${href}"`));
+  });
+
+  it('is gone once there is a project', () => {
+    expect(page([CARD])).not.toContain('download-first');
+  });
+});
 
 describe('the /app projects page', () => {
   it('has one lowercase title', () => {
@@ -86,5 +103,15 @@ describe('the /app projects page', () => {
 
   it('has no create form', () => {
     expect(page([])).not.toContain('<form');
+  });
+});
+
+describe('the /app tour card', () => {
+  it.each([[[]], [[CARD]]])('offers the replay of the tour with %j projects', (projects) => {
+    const body = page(projects);
+
+    expect(body).toContain('data-testid="tour-card"');
+    expect(body).toContain('href="/welcome?replay=1"');
+    expect(body).toContain('Watch the tour');
   });
 });

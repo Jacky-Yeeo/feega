@@ -1,0 +1,35 @@
+name: Amp plugin mirror (amp-feega)
+
+on:
+  push:
+    branches: [main]
+    paths: ['plugins/amp/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amp-mirror
+
+jobs:
+  mirror:
+    if: github.repository == 'andreabuttarelli/feega'
+    runs-on: ubuntu-latest
+    env:
+      MIRROR_URL: git@github.com:andreabuttarelli/amp-feega.git
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Split plugins/amp
+        run: git subtree split --prefix=plugins/amp -b amp-split
+      - name: Push to the mirror
+        env:
+          DEPLOY_KEY: ${{ secrets.AMP_MIRROR_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/amp_mirror
+          chmod 600 ~/.ssh/amp_mirror
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/amp_mirror -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git push --force "$MIRROR_URL" amp-split:main

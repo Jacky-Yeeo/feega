@@ -1,0 +1,5 @@
+{
+  "title": "Cleanup (not a SELECT)",
+  "source": { "kind": "postgres", "urlEnv": "DATABASE_URL", "query": "delete from waitlist where source = 'twitter'" },
+  "show": { "shape": "table" }
+}

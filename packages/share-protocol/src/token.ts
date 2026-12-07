@@ -1,5 +1,5 @@
 import { isSid } from './sid';
-import { isAskKind, type AskKind } from './ask';
+import { isAskKind, isLevel, type AskKind, type Level } from './ask';
 import type { TokenRole } from './frame';
 import { legacyAccepted } from './transition';
 
@@ -10,7 +10,7 @@ export enum Audience {
   Auth = 'auth'
 }
 
-export type Claims = { sid: string; role: TokenRole; sub: string; org: string; exp: number; aud?: Audience; sx?: number; name?: string; avatar?: string; guest?: true; ask?: AskKind };
+export type Claims = { sid: string; role: TokenRole; sub: string; org: string; exp: number; aud?: Audience; sx?: number; name?: string; avatar?: string; guest?: true; ask?: AskKind; lvl?: Level };
 
 export type SigningKey = { kid: string; secret: string };
 
@@ -26,7 +26,7 @@ export enum TokenFault {
 export type Verified = { ok: true; claims: Claims } | { ok: false; fault: TokenFault };
 
 const HEADER = { alg: 'HS256', typ: 'JWT' };
-const ROLES: readonly string[] = ['host', 'editor', 'viewer', 'agent'] satisfies TokenRole[];
+const ROLES: readonly string[] = ['host', 'editor', 'viewer', 'client', 'agent'] satisfies TokenRole[];
 const AUDIENCES: readonly string[] = Object.values(Audience);
 const PARTS = 3;
 const encoder = new TextEncoder();
@@ -69,7 +69,7 @@ export async function signToken(claims: Claims, key: string | SigningKey): Promi
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
 function claimsOf(value: Record<string, unknown>): Claims | null {
-  const valid = isSid(value.sid) && ROLES.includes(value.role as string) && nonEmpty(value.sub) && nonEmpty(value.org) && typeof value.exp === 'number' && Number.isFinite(value.exp) && (value.name === undefined || typeof value.name === 'string') && (value.avatar === undefined || typeof value.avatar === 'string') && (value.guest === undefined || value.guest === true) && (value.ask === undefined || isAskKind(value.ask)) && (value.aud === undefined || AUDIENCES.includes(value.aud as string)) && (value.sx === undefined || (typeof value.sx === 'number' && Number.isFinite(value.sx)));
+  const valid = isSid(value.sid) && ROLES.includes(value.role as string) && nonEmpty(value.sub) && nonEmpty(value.org) && typeof value.exp === 'number' && Number.isFinite(value.exp) && (value.name === undefined || typeof value.name === 'string') && (value.avatar === undefined || typeof value.avatar === 'string') && (value.guest === undefined || value.guest === true) && (value.ask === undefined || isAskKind(value.ask)) && (value.lvl === undefined || isLevel(value.lvl)) && (value.aud === undefined || AUDIENCES.includes(value.aud as string)) && (value.sx === undefined || (typeof value.sx === 'number' && Number.isFinite(value.sx)));
   return valid ? (value as Claims) : null;
 }
 

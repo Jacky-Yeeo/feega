@@ -10,8 +10,8 @@ type Answer<T> = PromiseLike<{ data: T; error: Failure }>;
 
 type Query = {
   insert: (row: Record<string, unknown>) => PromiseLike<{ error: Failure }>;
-  select: (columns: string) => { eq: (column: string, value: string) => { maybeSingle: () => Answer<Record<string, any> | null> } };
-  delete: () => { eq: (column: string, value: string) => { select: (columns: string) => Answer<Record<string, any>[] | null> } };
+  select: (columns: string) => { eq: (column: string, value: string) => Answer<Record<string, any>[] | null> & { maybeSingle: () => Answer<Record<string, any> | null> } };
+  delete: () => { eq: (column: string, value: string) => { select: (columns: string) => Answer<Record<string, any>[] | null>; eq: (column: string, value: string) => PromiseLike<{ error: Failure }> } };
 };
 
 type Table = 'mcp_oauth_clients' | 'mcp_oauth_codes' | 'mcp_oauth_grants';
@@ -53,7 +53,8 @@ const grantOf = (row: Record<string, any>): TokenGrant => ({
   userId: row.user_id,
   resource: row.resource,
   accessExpiresAt: seconds(row.access_expires_at),
-  refreshExpiresAt: seconds(row.refresh_expires_at)
+  refreshExpiresAt: seconds(row.refresh_expires_at),
+  createdAt: seconds(row.created_at)
 });
 
 async function takeOne(name: Table, column: string, value: string): Promise<Record<string, any> | null> {
@@ -107,6 +108,16 @@ export const dbOAuthStore: OAuthStore = {
     const row = await takeOne('mcp_oauth_grants', 'refresh_hash', hash);
 
     return row ? grantOf(row) : null;
+  },
+
+  grantsOf: async (userId) => {
+    const { data } = checked(await table('mcp_oauth_grants').select('*').eq('user_id', userId));
+
+    return (data ?? []).map(grantOf);
+  },
+
+  revokeApp: async (userId, clientId) => {
+    checked(await table('mcp_oauth_grants').delete().eq('user_id', userId).eq('client_id', clientId));
   },
 
   revoke: async (hash) => {

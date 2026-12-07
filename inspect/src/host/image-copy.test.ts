@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { copyImage } from './image-copy';
+import { MAX_IMAGE_BYTES } from './image-rules';
 
 const BYTES = new Uint8Array([1, 2, 3]);
 
@@ -48,6 +49,23 @@ describe('copyImage', () => {
     const out = await copyImage(dir, '../../My Photo (1).JPG', BYTES);
 
     expect(out).toEqual({ ok: true, url: '/images/My-Photo-1.jpg' });
+  });
+
+  it('a site with only a static folder gets the file there', async () => {
+    const dir = app({});
+    mkdirSync(join(dir, 'static'));
+
+    expect(await copyImage(dir, 'a.png', BYTES)).toEqual({ ok: true, url: '/images/a.png' });
+    expect(readFileSync(join(dir, 'static/images/a.png')).length).toBe(3);
+  });
+
+  it('refuses a file over the size limit and writes nothing', async () => {
+    const dir = app({ react: '1' });
+
+    const out = await copyImage(dir, 'big.png', new Uint8Array(MAX_IMAGE_BYTES + 1));
+
+    expect(out).toEqual({ ok: false, reason: 'This image is larger than 5 MB' });
+    expect(existsSync(join(dir, 'public/images'))).toBe(false);
   });
 
   it('refuses a file that is not an image', async () => {

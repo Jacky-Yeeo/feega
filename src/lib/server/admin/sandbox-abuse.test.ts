@@ -18,6 +18,9 @@ const port = (over: Partial<AbusePort> = {}): AbusePort => ({
   recent: async () => [],
   resolve: vi.fn(async () => undefined),
   emailOf: async () => 'ada@example.com',
+  sessionsSince: async () => [],
+  reconcilesSince: async () => [],
+  snapshots: async () => [],
   ...over
 });
 
@@ -36,6 +39,29 @@ describe('the sandbox abuse view', () => {
     await loadAbuse(port({ recent }));
 
     expect(recent).toHaveBeenCalledWith(50);
+  });
+});
+
+describe('the sandbox stats in the view', () => {
+  it('reads the week of sessions and reconcile actions, and the rows to inspect', async () => {
+    const sessionsSince = vi.fn(async (_since: number) => [{ startedAtMs: NOW - 3_600_000, stoppedAtMs: NOW, costMicros: 400 }]);
+    const reconcilesSince = vi.fn(async (_since: number) => []);
+
+    const view = await loadAbuse(port({ sessionsSince, reconcilesSince }), NOW);
+
+    expect(sessionsSince).toHaveBeenCalledWith(NOW - 7 * 24 * 3_600_000);
+    expect(reconcilesSince).toHaveBeenCalledWith(NOW - 7 * 24 * 3_600_000);
+    expect(view.stats.today).toEqual({ hours: 1, costMicros: 400 });
+  });
+});
+
+describe('the snapshot stats in the view', () => {
+  it('reads the live snapshots of the provider', async () => {
+    const snapshots = vi.fn(async () => [{ id: 's1', sizeBytes: 6_000_000_000, createdAtMs: NOW, expiresAtMs: null }]);
+
+    const view = await loadAbuse(port({ snapshots }), NOW);
+
+    expect(view.snapshots).toMatchObject({ count: 1, gigabytes: 6, alert: true });
   });
 });
 

@@ -1,0 +1,7 @@
+{
+  "name": "feega-orca",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": { "test": "node --test" }
+}

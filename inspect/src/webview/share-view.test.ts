@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AccountState, ShareState } from '../messages';
-import { COPIED_HOLD_MS, ORG_NEEDS_PLAN, UPGRADE_BODY, UPGRADE_LABEL, UPGRADE_TITLE, CopyState, LIVE_LINK_EXPLAINER, LIVE_LINK_NAME, PopoverState, SignInLabel, copyFlash, expiryLabel, popoverOf, statusOf, openedBy, otherRole, roleLabel, roleToggleLabel, visibilityLabel } from './share-view';
+import { COPIED_HOLD_MS, Head, PITCH, ctaOf, headOf, pitchOf, ORG_NEEDS_PLAN, UPGRADE_BODY, UPGRADE_LABEL, UPGRADE_TITLE, CopyState, LIVE_LINK_EXPLAINER, LIVE_LINK_NAME, PopoverState, SignInLabel, copyFlash, expiryLabel, popoverOf, statusOf, openedBy, otherRole, roleLabel, roleToggleLabel, visibilityLabel } from './share-view';
 
 const NOW = Date.parse('2026-11-21T10:00:00Z');
 
@@ -148,5 +148,38 @@ describe('the copy button feedback', () => {
 describe('collaborators only without a paid plan', () => {
   it('says what it needs', () => {
     expect(ORG_NEEDS_PLAN).toBe('Needs Feega Cloud');
+  });
+});
+
+describe('what each state shows first', () => {
+  it('pitches the live link before anyone is signed in', () => {
+    expect(PITCH.title).toBe('Design together, live');
+    expect(PITCH.line).toBe('Send a link. Your team edits your running app with you, from any device, no deploy.');
+    expect(pitchOf(PopoverState.SignedOut)).toEqual(PITCH);
+    expect(pitchOf(PopoverState.Offline)).toEqual(PITCH);
+    expect(pitchOf(PopoverState.Starting)).toEqual(PITCH);
+  });
+
+  it('pitches the upgrade when the plan has no live link', () => {
+    expect(pitchOf(PopoverState.Upgrade)).toEqual({ title: UPGRADE_TITLE, line: UPGRADE_BODY });
+  });
+
+  it('leads with the pitch, or with the link once live', () => {
+    expect(headOf(PopoverState.SignedOut)).toBe(Head.Pitch);
+    expect(headOf(PopoverState.Offline)).toBe(Head.Pitch);
+    expect(headOf(PopoverState.Starting)).toBe(Head.Pitch);
+    expect(headOf(PopoverState.Upgrade)).toBe(Head.Pitch);
+    expect(headOf(PopoverState.Live)).toBe(Head.Link);
+    expect(headOf(PopoverState.Unavailable)).toBe(Head.Plain);
+  });
+
+  it('has one main action per state', () => {
+    expect(ctaOf({ state: PopoverState.SignedOut, action: SignInLabel.Idle })).toBe('Sign in to share →');
+    expect(ctaOf({ state: PopoverState.SignedOut, action: SignInLabel.Waiting })).toBe(SignInLabel.Waiting);
+    expect(ctaOf({ state: PopoverState.Offline })).toBe('Share live link');
+    expect(ctaOf({ state: PopoverState.Starting })).toBe('Starting…');
+    expect(ctaOf({ state: PopoverState.Upgrade })).toBe('Upgrade →');
+    expect(ctaOf({ state: PopoverState.Live })).toBeNull();
+    expect(ctaOf({ state: PopoverState.Unavailable })).toBeNull();
   });
 });

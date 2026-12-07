@@ -44,6 +44,13 @@ const ASSIGNABLE: Record<OrgRole, readonly OrgRole[]> = {
   [Viewer]: []
 };
 
+export const SHARE_ROLE_CEILING: Record<OrgRole, 'viewer' | 'editor'> = {
+  [Owner]: 'editor',
+  [Admin]: 'editor',
+  [Member]: 'editor',
+  [Viewer]: 'viewer'
+};
+
 export const EDITOR_ROLES: readonly OrgRole[] = PERMISSIONS[OrgAction.Edit];
 
 export function can(role: OrgRole, action: OrgAction): boolean {

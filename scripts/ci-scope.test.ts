@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIXTURES, MODE_DIFF, MODE_FULL, MODE_SMOKE, OS_FULL, OS_UBUNTU, modeFor, scope } from './ci-scope.mjs';
+import { FIXTURES, MODE_DIFF, MODE_FULL, MODE_LINUX, MODE_SMOKE, OS_FULL, OS_UBUNTU, modeFor, scope } from './ci-scope.mjs';
 
 const cell = (os: string, fixture: string) => ({ os, fixture });
 
@@ -52,6 +52,16 @@ describe('scope sulle pull request', () => {
 	}
 });
 
+describe('pull request verso dev', () => {
+	it('un file sensibile all OS resta su linux', () => {
+		expect(scope(['package-lock.json'], MODE_LINUX)).toEqual({ matrix: ubuntuOnly(FIXTURES), unit: true, relay: false });
+	});
+
+	it('il resto della tabella vale come in diff', () => {
+		expect(scope(['inspect/src/host/session.ts'], MODE_LINUX)).toEqual(scope(['inspect/src/host/session.ts'], MODE_DIFF));
+	});
+});
+
 describe('modalita senza diff', () => {
 	it('full: matrice piena, unit e relay', () => {
 		expect(scope([], MODE_FULL)).toEqual({ matrix: everyOs(FIXTURES), unit: true, relay: true });
@@ -66,8 +76,12 @@ describe('modeFor', () => {
 	const SHA = 'a'.repeat(40);
 	const ZEROS = '0'.repeat(40);
 
-	it('pull request: diff', () => {
-		expect(modeFor({ event: 'pull_request', before: '', reachable: true, full: '' })).toBe(MODE_DIFF);
+	it('pull request verso dev: diff solo su linux', () => {
+		expect(modeFor({ event: 'pull_request', before: '', reachable: true, full: '', target: 'dev' })).toBe(MODE_LINUX);
+	});
+
+	it('pull request verso main: diff su ogni OS', () => {
+		expect(modeFor({ event: 'pull_request', before: '', reachable: true, full: '', target: 'main' })).toBe(MODE_DIFF);
 	});
 
 	it('push normale: diff', () => {

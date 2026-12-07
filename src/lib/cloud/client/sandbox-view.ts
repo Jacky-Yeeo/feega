@@ -1,11 +1,13 @@
 import { GITHUB_CONNECT_ENDPOINT } from '$lib/github-account/status';
 import { envPathOf, sandboxPathOf } from '$lib/projects/paths';
+import type { AppChoice } from '../../../../packages/share-protocol/src/apps';
 import { ProblemKind, type Problem } from './boot-view';
 import { appNotice, failureText, type AppReport, type Failure } from './sandbox-failure';
 
 export enum Phase {
   Opening = 'opening',
   Ready = 'ready',
+  NoApp = 'ready-no-app',
   Warning = 'warning',
   Asleep = 'asleep',
   Failed = 'failed',
@@ -21,14 +23,15 @@ export enum Action {
   Swap = 'swap',
   ConnectGithub = 'connect_github',
   Dashboard = 'dashboard',
-  EnvVars = 'env_vars'
+  EnvVars = 'env_vars',
+  Upgrade = 'upgrade'
 }
 
-export type ViewInput = { state: string | null; warnInMs: number | null; member: boolean; opening?: boolean; failure?: Failure; app?: AppReport };
+export type ViewInput = { state: string | null; warnInMs: number | null; member: boolean; opening?: boolean; failure?: Failure; app?: AppReport; sid?: string | null };
 
 export type Swap = { projectId: string; label: string };
 
-export type View = { phase: Phase; message: string; action: Action; href?: string; errorId?: string; swap?: Swap };
+export type View = { phase: Phase; message: string; action: Action; href?: string; errorId?: string; swap?: Swap; apps?: AppChoice[] };
 
 export type Reply = { status: number; body: Record<string, unknown> };
 
@@ -43,6 +46,8 @@ const DASHBOARD_PATH = '/app';
 const VARIABLE_TOKEN = '{variable}';
 const VARIABLE_NAME = /^[A-Z_][A-Z0-9_]*$/;
 const ANONYMOUS_VARIABLE = 'A variable';
+const BILLING_PATH = '/app/settings/billing';
+const DOWNLOAD_URL = 'https://www.feega.app/download';
 const BACKOFF_BASE_MS = 2000;
 const BACKOFF_MAX_MS = 30_000;
 
@@ -56,6 +61,7 @@ const STAGE_MESSAGE: Record<string, string> = {
 };
 
 export const pollMsOf = (state: string | null): number => (state && state in STAGE_MESSAGE ? BOOT_POLL_MS : STEADY_POLL_MS);
+const STARTING_APP = 'starting the app';
 const EDITOR_PHASE = 'opening the editor';
 const OPENING_MESSAGE = 'creating the sandbox';
 const SERVING: ReadonlySet<string> = new Set(['running', 'warning']);
@@ -74,6 +80,7 @@ const BY_ERROR: Record<string, Entry> = {
 };
 
 const BY_REFUSAL: Record<string, Entry> = {
+  needs_plan: blocked('Cloud sandboxes run your app in the browser from any device, part of Feega Cloud.', Action.Upgrade),
   not_allowed: blocked('Feega Cloud is not enabled for your team.'),
   killed: blocked('Sandboxes are switched off by Feega right now.'),
   unconfigured: blocked('Feega Cloud sandboxes are not set up yet, so none can start.'),
@@ -94,7 +101,7 @@ const TRANSIENT: Entry = { message: 'Something went wrong', action: Action.Retry
 
 const asleep = (member: boolean): View => (member ? { phase: Phase.Asleep, message: 'Paused to save resources. Wake it to keep editing.', action: Action.Wake } : { phase: Phase.Asleep, message: HOST_OFFLINE, action: Action.None });
 
-export function viewOf({ state, warnInMs, member, opening, failure, app = null }: ViewInput): View {
+export function viewOf({ state, warnInMs, member, opening, failure, app = null, sid = null }: ViewInput): View {
   if (state !== null && state in STAGE_MESSAGE) {
     return { phase: Phase.Opening, message: STAGE_MESSAGE[state], action: Action.None };
   }
@@ -107,8 +114,16 @@ export function viewOf({ state, warnInMs, member, opening, failure, app = null }
   if (state !== null && SERVING.has(state) && warnInMs !== null) {
     return { phase: Phase.Warning, message: `Stops in ${Math.ceil(warnInMs / MS_PER_SECOND)} s`, action: member ? Action.Stay : Action.None };
   }
+  if (state !== null && SERVING.has(state) && app?.state === 'starting') {
+    return { phase: Phase.Opening, message: STARTING_APP, action: Action.None };
+  }
+  if (state !== null && SERVING.has(state) && app?.state === 'down') {
+    const apps = member ? (app.apps ?? []) : [];
+
+    return { phase: Phase.NoApp, message: apps.length ? `This repository holds ${apps.length} apps. Pick the one to open.` : (appNotice(app) ?? ''), action: Action.OpenEditor, ...(sid && { href: `/s/${sid}` }), ...(apps.length && { apps }) };
+  }
   if (state !== null && SERVING.has(state)) {
-    return { phase: Phase.Ready, message: [LIVE, appNotice(app)].filter(Boolean).join(' '), action: Action.OpenEditor };
+    return { phase: Phase.Ready, message: LIVE, action: Action.OpenEditor };
   }
 
   return asleep(member);
@@ -118,7 +133,8 @@ function blockedView(entry: Entry, projectId: string, detail = ''): View {
   const hrefOf: Partial<Record<Action, string>> = {
     [Action.ConnectGithub]: `${GITHUB_CONNECT_ENDPOINT}?next=${encodeURIComponent(sandboxPathOf(projectId))}`,
     [Action.Dashboard]: DASHBOARD_PATH,
-    [Action.EnvVars]: envPathOf(projectId)
+    [Action.EnvVars]: envPathOf(projectId),
+    [Action.Upgrade]: BILLING_PATH
   };
   const variable = VARIABLE_NAME.test(detail) ? `Variable ${detail}` : ANONYMOUS_VARIABLE;
 
@@ -186,8 +202,11 @@ export type Boot = { phase: string; problem: Problem | null };
 const FAILED_PHASE = 'failed';
 const GITHUB_LABEL = 'Connect GitHub';
 const ENV_LABEL = 'Environment variables';
+const CHOOSE_TITLE = 'Choose an app';
+const EDITOR_LABEL = 'Open the editor anyway';
 
 const TITLE_OF: Partial<Record<Phase, string>> = {
+  [Phase.NoApp]: 'The app is not running',
   [Phase.Failed]: 'Could not start',
   [Phase.Blocked]: 'Cannot open',
   [Phase.Asleep]: 'Paused'
@@ -196,6 +215,10 @@ const TITLE_OF: Partial<Record<Phase, string>> = {
 const RETRY_LABEL: Partial<Record<Action, string>> = { [Action.Retry]: 'Retry', [Action.Wake]: 'Wake' };
 
 function actionOf(view: View, waitMs: number): Problem['action'] {
+  if (view.action === Action.OpenEditor && view.href) {
+    return { kind: ProblemKind.Link, label: EDITOR_LABEL, href: view.href };
+  }
+
   if (view.action === Action.ConnectGithub && view.href) {
     return { kind: ProblemKind.Link, label: GITHUB_LABEL, href: view.href };
   }
@@ -218,6 +241,8 @@ function actionOf(view: View, waitMs: number): Problem['action'] {
   return { kind: ProblemKind.Retry, label: waiting ? `Retry in ${Math.ceil(waitMs / MS_PER_SECOND)} s` : label, disabled: waiting };
 }
 
+const UPGRADE_TITLE = 'Open any GitHub repo instantly, no computer needed';
+
 export function bootOf(view: View, waitMs: number): Boot | null {
   if (view.phase === Phase.Ready) {
     return { phase: EDITOR_PHASE, problem: null };
@@ -226,12 +251,16 @@ export function bootOf(view: View, waitMs: number): Boot | null {
     return { phase: view.message, problem: null };
   }
 
-  const title = TITLE_OF[view.phase];
+  if (view.action === Action.Upgrade && view.href) {
+    return { phase: FAILED_PHASE, problem: { title: UPGRADE_TITLE, cause: view.message, action: null, offer: { upgradeHref: view.href, computerHref: DOWNLOAD_URL } } };
+  }
+
+  const title = view.apps?.length ? CHOOSE_TITLE : TITLE_OF[view.phase];
   if (!title) {
     return null;
   }
 
-  return { phase: FAILED_PHASE, problem: { title, cause: view.message, errorId: view.errorId, action: actionOf(view, waitMs) } };
+  return { phase: FAILED_PHASE, problem: { title, cause: view.message, errorId: view.errorId, action: actionOf(view, waitMs), ...(view.apps?.length && { choices: view.apps }) } };
 }
 
 export type EnterInput = { view: View; sid: string | null; replace: (href: string) => void };

@@ -76,14 +76,6 @@ describe('a folder that is not a web project', () => {
     expect(await missingAt(folder({ [file]: '' }))).toBe(`Found a Python project. Feega edits web UIs built with React, Next.js, Vue, SvelteKit, Nuxt, Astro, Vite. Run it in your frontend folder.\nSupported frameworks: ${FRAMEWORKS_DOCS}`);
   });
 
-  it('index.html without package.json says to add Vite', async () => {
-    expect(await missingAt(folder({ 'index.html': '<h1>hi</h1>' }))).toBe(`Found index.html without package.json. Add Vite (npm create vite@latest) to edit it with Feega.\nSupported frameworks: ${FRAMEWORKS_DOCS}`);
-  });
-
-  it('index.html next to a package.json is not that case', async () => {
-    expect(await missingAt(folder({ 'index.html': '', 'package.json': '{}' }))).not.toContain('Found index.html');
-  });
-
   it('a repo or a docs folder with nothing says how far it looked and what to run', async () => {
     expect(await missingAt(folder({ 'README.md': '', docs: '' }))).toBe(`Looked here and ${SCAN_DEPTH} levels down, found no web app. Run: npx feega <app-folder>\nSupported frameworks: ${FRAMEWORKS_DOCS}`);
   });

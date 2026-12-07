@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.6
+
+Share invites your team: your avatar and a + sit next to Share, and the Share menu explains live links, asks you to sign in when needed, and shows a QR code to open the app on your phone. A new onboarding presents live share and the relay with animated cursors and ends with a support step, and the desktop app has its own onboarding instead of the editor's. Claude sees the page you are on, your editor and whether you are in dark or light mode, and says when a screenshot is a headless render.
+
+## 0.6.5
+
+Feega Cloud opens more real repos: pick the app of a monorepo or its root, plain HTML folders, apps with native dependencies, and .env.example copied with the missing variables named. A dev server that cannot build says why in seconds instead of waiting, and a project whose app is down says so. Claude sees any page of a Cloud project, knows where you are and which projects are running. Cloud keeps only one base snapshot and removes leftovers on its own, project cards light up only while the sandbox runs, and test and development runs no longer count in stats.
+
+## 0.6.4
+
+Claude can work on your Feega Cloud projects through the Feega connector: it wakes the project, reads and edits files, and talks to you, while the editor shows each step live with undo. In Cloud, editors see the app's terminal, the Comments panel works without a separate sign-in, and the host keeps its credentials away from your app and its dependencies.
+
 ## 0.6.3
 
 Feega Cloud sandboxes start faster on 2 vCPUs with Feega preinstalled, and a page that is still compiling shows a loader that retries on its own instead of an error. Opening a project again after a failed start replaces the leftover sandbox.

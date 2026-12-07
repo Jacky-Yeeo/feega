@@ -64,4 +64,18 @@ describe('liveOf', () => {
   it('lists the places a project is open in, freshest first', async () => {
     expect(await live([cloud, relay], {}).places(project)).toEqual([cloud, relay]);
   });
+
+  it('never puts the questions of the remote agent to a browser editor, which only knows the first five', async () => {
+    const cloudAsker = vi.fn(async () => ({ text: 'cloud', png: null }));
+    const relayAsker = vi.fn(async () => ({ text: 'relay', png: null }));
+
+    const answer = await live([cloud, relay], { [Surface.Relay]: relayAsker, [Surface.Cloud]: cloudAsker }).ask(project, caller, AskKind.Status);
+
+    expect(answer?.text).toBe('relay');
+    expect(cloudAsker).not.toHaveBeenCalled();
+  });
+
+  it('answers nothing when only a browser editor is open for a question it cannot take', async () => {
+    expect(await live([cloud], {}).ask(project, caller, AskKind.Say, { path: '', text: 'hi', say: 'note' as never })).toBeNull();
+  });
 });

@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { Level } from '../../../../packages/share-protocol/src/ask';
 import type { OAuthStore, TokenGrant } from './oauth-store';
 
 export type AuthorizeParams = {
@@ -20,6 +21,8 @@ export type TokenResponse = { access_token: string; token_type: 'Bearer'; expire
 export type Verified = { userId: string; clientId: string };
 
 export const MCP_SCOPE = 'mcp';
+
+export const SCOPE_LEVEL: Record<typeof MCP_SCOPE, Level> = { [MCP_SCOPE]: Level.Write };
 export const ACCESS_TTL_S = 3600;
 export const REFRESH_TTL_S = 30 * 24 * 3600;
 export const CODE_TTL_S = 600;

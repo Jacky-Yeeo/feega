@@ -2,10 +2,10 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { FrameType, bytesFrame, decodeFrame, emptyFrame, encodeFrame, jsonFrame, jsonOf, textFrame, textOf, type Frame, type Present } from '../../../../packages/share-protocol/src/frame';
+import { FrameType, bytesFrame, decodeFrame, emptyFrame, encodeFrame, jsonFrame, jsonOf, textFrame, textOf, type AgentPresent, type Frame, type Present } from '../../../../packages/share-protocol/src/frame';
 import { encodeVisitor } from '../../../../packages/share-protocol/src/visitor';
 import { ToHost, ToView } from '../../messages';
-import { AskKind } from '../../../../packages/share-protocol/src/ask';
+import { AskKind, UNKNOWN_QUESTION } from '../../../../packages/share-protocol/src/ask';
 import { shareClient, type ShareClient } from './client';
 import { Standing, standingOf } from './visitor-registry';
 import type { HostAnswers } from './host-answers';
@@ -87,11 +87,11 @@ afterEach(() => {
   cleanup.splice(0).reverse().forEach((fn) => fn());
 });
 
-async function rig(options: { answers?: HostAnswers; visitorsCanEdit?: boolean; appUrl?: string | null; sleep?: (ms: number) => Promise<void>; hostName?: string; onPresence?: (v: Present[]) => void; onEnded?: (why: string) => void } = {}) {
+async function rig(options: { answers?: HostAnswers; visitorsCanEdit?: boolean; appUrl?: string | null; sleep?: (ms: number) => Promise<void>; hostName?: string; onPresence?: (v: Present[]) => void; onAgents?: (a: AgentPresent[]) => void; onEnded?: (why: string) => void } = {}) {
   const editor = await localServer((request, respond) => respond(200, { 'content-type': 'text/html' }, `<h1>editor ${request.url}</h1>`));
   const app = await localServer((request, respond) => respond(200, { 'content-type': 'text/plain', 'set-cookie': ['a=1', 'b=2'] }, `app ${request.method} ${request.url} ${request.body}`));
   const relay = await fakeRelay();
-  const client: ShareClient = shareClient({ relayUrl: relay.url, hostToken: 'host-token', editorUrl: editor.url, appUrl: options.appUrl === null ? undefined : (options.appUrl ?? app.url), visitorOrigin: VISITOR_ORIGIN, hostName: options.hostName, sleep: options.sleep, onPresence: options.onPresence, onEnded: options.onEnded, answers: options.answers });
+  const client: ShareClient = shareClient({ relayUrl: relay.url, hostToken: 'host-token', editorUrl: editor.url, appUrl: options.appUrl === null ? undefined : (options.appUrl ?? app.url), visitorOrigin: VISITOR_ORIGIN, hostName: options.hostName, sleep: options.sleep, onPresence: options.onPresence, onAgents: options.onAgents, onEnded: options.onEnded, answers: options.answers });
   cleanup.push(() => (client.close(), relay.close(), editor.close(), app.close()));
   await client.ready;
   return { editor, app, relay, client };
@@ -616,12 +616,23 @@ describe('shareClient', () => {
     expect(jsonOf(reply)).toEqual({ text: null, png: null });
   });
 
-  it('ignores a question it does not know', async () => {
+  it('says it does not know a question, so the agent is told to update the host', async () => {
     const { relay } = await rig({ answers: async () => ({ text: 'x', png: null }) });
 
     await relay.send(jsonFrame(4, FrameType.Ask, { kind: 'files' }));
-    await relay.send(jsonFrame(5, FrameType.Ask, { kind: AskKind.Changes }));
 
-    expect((await relay.next((f) => f.type === FrameType.Answer)).streamId).toBe(5);
+    const reply = await relay.next((f) => f.type === FrameType.Answer);
+    expect(reply.streamId).toBe(4);
+    expect(jsonOf(reply)).toEqual({ text: null, png: null, error: UNKNOWN_QUESTION });
+  });
+
+  it('shows the agents the relay says are connected', async () => {
+    const seen: AgentPresent[][] = [];
+    const { relay } = await rig({ onAgents: (agents) => seen.push(agents) });
+
+    await relay.send(jsonFrame(0, FrameType.Presence, { visitors: [], agents: [{ userId: 'u1', name: 'Claude' }] }));
+
+    await waitFor(() => seen.at(-1)?.length, 'the agent');
+    expect(seen.at(-1)).toEqual([{ userId: 'u1', name: 'Claude' }]);
   });
 });

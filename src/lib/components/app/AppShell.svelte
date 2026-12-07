@@ -18,6 +18,7 @@
   import '../../../../packages/desktop-ui/tokens.css';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import { signOutForm } from '$lib/auth/sign-out-form';
+  import { TOUR_REPLAY_PATH } from '$lib/onboarding/tour';
   import { activeNav, NAV_ITEMS, NavItem } from '$lib/app/nav';
   import { chooseWorkspace } from '$lib/dashboard/api';
   import { teamMenu, TeamMenuKind } from '$lib/app/team-menu';
@@ -107,6 +108,7 @@
       <DropdownMenu.Item><a class="entry" href={DASHBOARD_SETTINGS_HOME}>{$_('app.account.settings')}</a></DropdownMenu.Item>
       <DropdownMenu.Item><a class="entry" href={TEAM_PATH}>{$_('app.account.team')}</a></DropdownMenu.Item>
       <DropdownMenu.Item><a class="entry" href={dashboardSettingsHref(SettingsSection.Billing)}>{$_('app.account.billing')}</a></DropdownMenu.Item>
+      <DropdownMenu.Item><a class="entry" href={TOUR_REPLAY_PATH} data-sveltekit-reload>{$_('app.account.tour')}</a></DropdownMenu.Item>
       <DropdownMenu.Item>
         <form method="POST" action="/auth/signout" use:signOutForm>
           <button type="submit" class="entry">{$_('app.account.signOut')}</button>
@@ -446,7 +448,7 @@
     }
 
     .dash {
-      padding: var(--sx-s4) var(--sx-s4) var(--sx-s6);
+      padding: var(--sx-s4) var(--sx-s4) calc(96px + env(safe-area-inset-bottom));
     }
   }
 </style>

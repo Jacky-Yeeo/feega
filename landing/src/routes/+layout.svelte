@@ -9,6 +9,7 @@
   import { trailOf } from '$lib/site/llms';
   import { breadcrumbJsonLd } from '$lib/site/structured-data';
   import { OG, robotsFor } from '$lib/site/seo';
+  import { showsAskAi } from '$lib/site/ask-ai/visibility';
   import { trackClick } from '$lib/site/analytics/attrs';
 
   import { onMount, type Component } from 'svelte';
@@ -66,6 +67,6 @@
   <SiteFooter />
 </div>
 
-{#if AskAi}
+{#if AskAi && showsAskAi(page.url.pathname)}
   <AskAi />
 {/if}

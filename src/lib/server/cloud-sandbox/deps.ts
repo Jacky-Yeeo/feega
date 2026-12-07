@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { env } from '$env/dynamic/private';
 import { keyringOf } from '../cloud-env/seal';
 import { envOf } from '../cloud-env/store';
+import { closeOnRelay } from '$lib/server/cloud/relay-close';
 import { sandboxStore } from './ledger-db';
 import { sandboxProvider } from './runtime';
 import type { Deps } from './service';
@@ -24,7 +25,7 @@ export function sandboxDeps(): Deps | null {
   return {
     provider,
     store: sandboxStore(db),
-    shares: sharesDb(db, secret),
+    shares: sharesDb(db, secret, closeOnRelay),
     env,
     projectEnv: async (projectId) => envOf(db, keyring.ring ?? null, projectId),
     nowMs: Date.now,

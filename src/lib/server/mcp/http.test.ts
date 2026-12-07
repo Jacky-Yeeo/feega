@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { memoryOAuthStore } from '$lib/server/testing/memory-oauth-store';
 import { authServerMetadata, handleMcp, handleRegister, handleRevoke, handleToken, protectedResourceMetadata, type McpDeps } from './http';
 import { completeAuthorize } from './oauth';
-import type { ProjectInfo } from './ports';
+import { Surface, type ProjectInfo, ProjectSandbox } from './ports';
 
 const ORIGIN = 'https://oh.feega.app';
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
@@ -54,15 +54,30 @@ beforeEach(() => {
     editOrgIdsOf: async (userId) => editors[userId] ?? memberships[userId] ?? [],
     ports: {
       projects: {
-        list: vi.fn(async (orgIds: string[]) => [landing, secret].filter((p) => orgIds.includes(p.orgId))),
+        list: vi.fn(async (orgIds: string[]) => [landing, secret].filter((p) => orgIds.includes(p.orgId)).map((p) => ({ ...p, sandbox: ProjectSandbox.NeverOpened, attached: false, viewers: 0 }))),
         find: vi.fn(async (orgIds: string[], ref: string) => [landing, secret].find((p) => orgIds.includes(p.orgId) && p.name === ref) ?? null),
         presence: vi.fn(async () => [])
       },
       repo: { read: vi.fn(async () => 'hello'), edit: vi.fn(async () => ({ commitUrl: 'u' })) },
       live: { ask: vi.fn(async () => null), places: vi.fn(async () => []) },
-      cloud: { link: vi.fn(async () => ({ ok: false as const, reason: 'not in this test' })), liveLink: (session: string) => session }
+      cloud: { link: vi.fn(async () => ({ ok: false as const, reason: 'not in this test' })), liveLink: (session: string) => session },
+      sandbox: { status: vi.fn(), open: vi.fn(), chooseApp: vi.fn() },
+      clock: { now: () => NOW_MS, sleep: async () => undefined },
+      audit: { record: vi.fn(async () => undefined) }
     }
   };
+});
+
+describe('the audit of an agent call', () => {
+  it('names the client the user connected and the user, and grants the write level', async () => {
+    const { access } = await accessFor('alice');
+    deps.ports.live.ask = vi.fn(async () => ({ text: 'x', png: null, place: { surface: Surface.Relay, seenAt: '', session: 'abcdefghij' } }));
+
+    const response = await rpc(access, 'POST', { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'feega_read_file', arguments: { project: 'Landing', path: 'a.ts' } } });
+
+    expect(response.status).toBe(200);
+    expect(deps.ports.audit.record).toHaveBeenCalledWith(expect.objectContaining({ client: 'Claude', userId: 'alice', orgId: 'org-a', tool: 'feega_read_file' }));
+  });
 });
 
 describe('discovery metadata', () => {
@@ -248,7 +263,7 @@ describe('/mcp over Streamable HTTP with the SDK client', () => {
     expect(tools.length).toBeGreaterThan(0);
     for (const tool of tools) {
       expect(tool.annotations?.title, tool.name).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint === true || tool.annotations?.destructiveHint === true, tool.name).toBe(true);
+      expect(tool.annotations?.readOnlyHint === true || tool.annotations?.destructiveHint !== undefined, tool.name).toBe(true);
     }
   });
 

@@ -6,10 +6,17 @@ import { tmpdir } from 'node:os';
 import { basename, join, posix, relative, resolve } from 'node:path';
 import { appsIn } from '@feega/dev-run/run-plan';
 import { GIT_MISSING, gitPanel } from './git-panel';
+import { agencyContent } from './content/agency-content';
+import { MediaAttribute } from './content/agency-types';
+import { contentHost } from './content/content-host';
+import { dataHost } from './data/data-host';
+import { audienceOf } from './content/content-role';
+import { realPg } from './data/pg-port';
+import { realHttp } from './data/source-http';
 import { AddKind, type AddPlace } from '@feega/live-edit/add-node';
 import { inside, liveAtOf, reader } from '@feega/live-edit/live-ask';
 import { UNTRACKED_ELEMENT } from '@feega/live-edit/refusal';
-import { contained } from './share/contained-files';
+import { contained, realInside } from './share/contained-files';
 import { readProps } from '@feega/live-edit/read-props';
 import { LiveProp } from '@feega/live-edit/live-fields';
 import { StructureOp } from '@feega/live-edit/structure';
@@ -30,10 +37,13 @@ import { RestartWatch, Signal, Step } from './restart-watch';
 import { refusedReason, shownFor, watchServer } from './server-watch';
 import { StopNext, stopNotice, type Exit } from './server-stop';
 import { commentsHost } from './comments';
+import { agentLog } from './share/agent-log';
 import { hostAnswers } from './share/host-answers';
+import { searchProject } from './share/project-search';
+import { Access, protectedPath } from '../../../packages/share-protocol/src/file-path';
 import { AskKind } from '../../../packages/share-protocol/src/ask';
 import { appStateOf } from './share/page-answers';
-import { shareSession } from './share/share-session';
+import { SignedIn, shareSession } from './share/share-session';
 import { copyImage } from './image-copy';
 import { viewOf } from './design-view';
 import { fileEdits, type Snapshot, type Written } from './file-edits';
@@ -60,7 +70,7 @@ import { aiUsage } from './ai/ai-usage';
 import { breakpointOf, editCategoryOf, fileExtOf, identifierOf, linesOf, propCategoryOf, stateOf, targetOf, webviewDimsOf } from './usage-dims';
 import { editKindOf, editsElement } from './edit-kind';
 import { selectionSync } from './selection-sync';
-import { wiringOf } from './wiring';
+import { filesIn, wiringOf } from './wiring';
 import { INCLUDED_IN_CLOUD, entriesOf, insertAskOf } from './library';
 import { newPage, type ProParts } from './new-page';
 import { PRICING_URL, ProRefusal, SEE_PRICING, SIGN_IN, SIGN_IN_FOR_PRO, proItemFor } from './pro-insert';
@@ -85,6 +95,7 @@ import { editorMcp } from './ai/editor-mcp';
 import { viewAsker } from './view-ask';
 import { machineEnv } from './agents';
 import { listRoutes, listedFiles } from './project-routes';
+import { pageRenderer, realRender } from './render-page';
 import { generatorPages, routeRuntime } from './route-runtime';
 import { listComponents, scanComponents } from './component-list';
 import { projectLive } from './project-live';
@@ -99,10 +110,14 @@ const CHAT_IMAGES_DIR = 'feega-chat-images';
 const CHAT_IMAGES_MAX_BYTES = 200 * 1024 * 1024;
 const START_WITH_FEEGA = 'Start with Feega';
 const PICK_TIMEOUT_MS = 3000;
+const DATE_CHARS = 10;
+const CONTENT_AUTHOR = 'Feega client';
+const CONTENT_EMAIL = 'content@feega.app';
 const SHARE_ATTEMPTS = 4;
 const SHARE_RETRY_MS = 5000;
 const SYNC_SELECTION_DELAY_MS = 200;
 const REMOTE_AGENT = 'Claude (remote)';
+const VIEW_CONTEXT_MS = 4000;
 const FILE_ASKS = { [AgentAsk.Read]: AskKind.ReadFile, [AgentAsk.Write]: AskKind.WriteFile };
 enum Install {
   Ask = 'ask',
@@ -177,6 +192,9 @@ const START_FAILURES: Record<StartCause, UsageKind> = {
   [StartCause.PortInUse]: UsageKind.DevServerFailed,
   [StartCause.MissingModule]: UsageKind.DevServerFailed,
   [StartCause.Syntax]: UsageKind.DevServerFailed,
+  [StartCause.NeedsEnv]: UsageKind.DevServerFailed,
+  [StartCause.BuildFailed]: UsageKind.DevServerFailed,
+  [StartCause.ChildExited]: UsageKind.DevServerFailed,
   [StartCause.Exited]: UsageKind.DevServerFailed,
   [StartCause.Timeout]: UsageKind.DevServerFailed,
   [StartCause.Unreachable]: UsageKind.DevServerFailed,
@@ -324,7 +342,26 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     if (agent === REMOTE_AGENT) {
       await post({ kind: ToView.RemoteWrite, path: out.path, agent });
     }
+
+    return edits.latest();
   }
+
+  async function agentUndid(change: number) {
+    reverted();
+    const out = await edits.undoThrough(change);
+    agentSteps.undone(change, out.ok);
+    if (!out.ok) {
+      throw new Error(out.reason);
+    }
+    await edited(out, null, Replay.History);
+  }
+
+  const agentUndoStep = async (stepId: string) => {
+    const change = agentSteps.changeOf(stepId);
+    if (change !== null) {
+      await agentUndid(change).catch(() => undefined);
+    }
+  };
 
   function agentEdited(out: Written & { ok: true }) {
     projects.edited();
@@ -379,6 +416,15 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   async function imageSaved(name: string, bytes: Uint8Array) {
     const out = await copyImage(join(root, running?.plan.appDir ?? ''), name, bytes);
     await post(out.ok ? { kind: ToView.ImageSaved, url: out.url } : { kind: ToView.Edited, ok: false, reason: out.reason });
+  }
+
+  async function contentUploaded(at: string, name: string, bytes: Uint8Array) {
+    const copied = await copyImage(join(root, running?.plan.appDir ?? ''), name, bytes);
+    if (!copied.ok) {
+      await post({ kind: ToView.Edited, ok: false, reason: copied.reason });
+      return;
+    }
+    await agencyNow().media(at, MediaAttribute.Src, copied.url).then((out) => edited(out, null));
   }
 
   async function imageChosen() {
@@ -552,8 +598,36 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   }
 
   const comments = commentsHost(platform.cloud, post, () => edits.history());
-  const liveAnswers = hostAnswers({ root: workspace, selection: () => agentContext, changes: () => edits.history(), screenshot: async () => (await viewAsks.ask(AgentAsk.Screenshot, false))?.png ?? null, ...contained(root, { read: (path) => reader(root)(path), write: (path, content) => agentWrote(path, content, REMOTE_AGENT) }) });
-  const sharing = shareSession({ platform, workspace, appUrl: () => running?.url ?? null, projectId: projects.projectId, repo: async () => (await projectFactsOf(execGit, workspace, null)).repo, appState: appStateOf, upgradeShown: () => usage?.track(UsageKind.ShareAction, { action: 'upgrade_shown' }), hostAnswers: liveAnswers, post });
+  const contentNow = () =>
+    contentHost({
+      root,
+      edits: { edit: (ask) => edits.edit(ask), attribute: (at, name, value) => edits.attribute(at, name, value), link: (at, edit) => edits.link(at, edit), agentWrite: (path, text, agent) => edits.agentWrite(path, text, agent) },
+      git: async (args) => (platform.git ? platform.git(root)(args) : { code: GIT_MISSING, out: '', err: '' }),
+      post,
+      today: () => new Date().toISOString().slice(0, DATE_CHARS),
+      author: (by) => ({ name: by?.name ?? author?.name ?? CONTENT_AUTHOR, email: CONTENT_EMAIL })
+    });
+  const dataNow = dataHost({ root: appRootNow, fence: () => workspace, appUrl: () => running?.url ?? null, post, pg: realPg, http: realHttp });
+  const agencyNow = () => agencyContent({ root, edits: { structure: (ask) => edits.structure(ask), attribute: (at, name, value) => edits.attribute(at, name, value) } });
+  const agentSteps = agentLog({ post, now: Date.now });
+  const agentFiles = contained(root, { read: (path) => reader(root)(path), write: (path, content) => agentWrote(path, content, REMOTE_AGENT) });
+  const listed = async (folder: string) => ((await realInside(root, folder)) ? (await filesIn(root, folder)).filter((path) => !protectedPath(path, Access.Read)) : []);
+  const liveAnswers = hostAnswers({
+    root: workspace,
+    selection: () => agentContext,
+    changes: () => edits.history(),
+    screenshot: async () => (await viewAsks.ask(AgentAsk.Screenshot, false))?.png ?? null,
+    render: pageRenderer(realRender(() => running?.upstream ?? null)),
+    view: async () => (await viewAsks.ask(AgentAsk.Context, false, VIEW_CONTEXT_MS))?.text ?? null,
+    pages: routesNow,
+    ...agentFiles,
+    files: listed,
+    search: (query, folder) => searchProject({ files: listed, read: agentFiles.read }, query, folder),
+    undo: agentUndid,
+    status: () => ({ project: basename(workspace), devServer: running ? 'up' : 'down', paused: agentSteps.paused(), changes: edits.history().length }),
+    agent: agentSteps
+  });
+  const sharing = shareSession({ platform, workspace, appUrl: () => running?.url ?? null, projectId: projects.projectId, repo: async () => (await projectFactsOf(execGit, workspace, null)).repo, appState: appStateOf, upgradeShown: () => usage?.track(UsageKind.ShareAction, { action: 'upgrade_shown' }), signIn: async () => ((await startSignIn()) ? SignedIn.Yes : SignedIn.No), hostAnswers: liveAnswers, post: (message) => (message.kind === ToView.AgentPresence && agentSteps.seen(message.agents), post(message)) });
 
   const postAccount = (state: AccountState, email?: string) => {
     signedIn = state === AccountState.SignedIn;
@@ -565,9 +639,9 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await postAccount(account ? AccountState.SignedIn : AccountState.SignedOut, account?.user.email);
   }
 
-  async function startSignIn() {
+  async function startSignIn(): Promise<boolean> {
     if (signing) {
-      return;
+      return false;
     }
     usage?.track(UsageKind.SignInPrompted);
     signing = new AbortController();
@@ -576,7 +650,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     signing = null;
     if (outcome.end !== SignInEnd.Done) {
       await postAccount(AccountState.Cancelled);
-      return;
+      return false;
     }
     await platform.account.write(outcome.account);
     usage?.signedIn();
@@ -585,6 +659,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await github.show();
     await sharing.show();
     await platform.notify(`Signed in as ${outcome.account.user.email}`);
+    return true;
   }
 
   async function showNotices() {
@@ -1087,7 +1162,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
 
   const handlers: { [K in ToHost]: (m: Extract<HostMessage, { kind: K }>) => unknown } = {
     [ToHost.LogsClear]: () => (logs.clear(), postLogs()),
-    [ToHost.Ready]: () => (showApp(), showServer(), postLogs(), postSettings(), postHistory(), showAccount(), teams.show(), github.show(), showOnboarding(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), sharing.show(), pluginList?.show()),
+    [ToHost.Ready]: () => (showApp(), showServer(), postLogs(), postSettings(), postHistory(), showAccount(), teams.show(), github.show(), showOnboarding(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), sharing.show(), pluginList?.show(), agentSteps.replay()),
     [ToHost.Edit]: (m) => edit(m.ask, m.gate),
     [ToHost.MotionScan]: showMotion,
     [ToHost.MotionEdit]: (m) => edits.motion(m.edit).then((out) => edited(out, null)).then(showMotion),
@@ -1096,6 +1171,8 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.EditMany]: (m) => edits.editMany(m.asks, m.google).then((out) => edited(out, null)),
     [ToHost.Impact]: (m) => impactShown(m.id, m.ask),
     [ToHost.Undo]: undo,
+    [ToHost.AgentUndo]: (m) => agentUndoStep(m.id),
+    [ToHost.AgentPause]: (m) => agentSteps.pause(m.on),
     [ToHost.EmailAnswer]: (m) => emailAnswered(m.email),
     [ToHost.Open]: (m) => platform.openSource(root, m.at),
     [ToHost.Picked]: (m) => (picks.get(m.id)?.(m.pick), picks.delete(m.id)),
@@ -1170,6 +1247,17 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.ShareStop]: sharing.stop,
     [ToHost.ShareKick]: (m) => sharing.kick(m.userId),
     [ToHost.ShareRole]: (m) => sharing.setRole(m.userId, m.role),
+    [ToHost.Content]: (m) => contentNow().handle(m),
+    [ToHost.ContentSet]: (m) => contentNow().handle(m),
+    [ToHost.ContentSubmit]: (m) => contentNow().handle(m),
+    [ToHost.ContentMake]: (m) => contentNow().handle(m),
+    [ToHost.Data]: (m) => dataNow.handle(m, audienceOf(m)),
+    [ToHost.DataRun]: (m) => dataNow.handle(m, audienceOf(m)),
+    [ToHost.DataWrite]: (m) => dataNow.handle(m, audienceOf(m)),
+    [ToHost.ContentProbe]: async (m) => post({ kind: ToView.ContentProbed, id: m.id, probe: await agencyNow().probe(m.at, m.instances) }),
+    [ToHost.ContentInsert]: (m) => agencyNow().insert(m.at, m.block, m.placement).then((out) => edited(out, null)),
+    [ToHost.ContentUpload]: (m) => contentUploaded(m.at, m.name, Buffer.from(m.data, 'base64')),
+    [ToHost.ContentMedia]: (m) => agencyNow().media(m.at, m.attribute, m.value).then((out) => edited(out, null)),
     [ToHost.LibraryList]: libraryShown,
     [ToHost.Routes]: routesShown,
     [ToHost.Components]: componentsShown,

@@ -25,10 +25,10 @@ describe('detectOs', () => {
 });
 
 describe('downloadFor', () => {
-  it('links straight to the asset on the desktop-latest release', () => {
-    expect(downloadFor(Os.Mac).href).toBe('https://github.com/andreabuttarelli/feega/releases/download/desktop-latest/Feega-mac-arm64.dmg');
-    expect(downloadFor(Os.Windows).href).toMatch(/\/desktop-latest\/Feega-win-x64\.exe$/);
-    expect(downloadFor(Os.Linux).href).toMatch(/\/desktop-latest\/Feega-linux-x64\.AppImage$/);
+  it('sends each system to its thanks page', () => {
+    expect(downloadFor(Os.Mac).href).toBe('/download/thanks?target=dmg_apple_silicon');
+    expect(downloadFor(Os.Windows).href).toBe('/download/thanks?target=windows_exe');
+    expect(downloadFor(Os.Linux).href).toBe('/download/thanks?target=linux_appimage');
   });
 
   it('offers a free download on every system', () => {

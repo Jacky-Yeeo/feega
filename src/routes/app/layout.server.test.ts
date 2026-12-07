@@ -9,18 +9,22 @@ vi.mock('$lib/server/onboarding/onboarding', async (orig) => ({
 
 const { load } = await import('./+layout.server');
 
-function run(path: string, user: object | null) {
+function profileWith(status: string | null) {
+  return { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { onboarding_status: status } }) }) }) }) };
+}
+
+function run(path: string, user: object | null, status: string | null = 'completed') {
   const url = new URL(`https://oh.feega.app${path}`);
   return (load as any)({
     url,
     cookies: { get: () => undefined },
-    locals: { safeGetSession: async () => ({ session: user ? {} : null, user }), db: async () => ({}) }
+    locals: { safeGetSession: async () => ({ session: user ? {} : null, user }), db: async () => profileWith(status) }
   });
 }
 
-async function target(path: string, user: object | null) {
+async function target(path: string, user: object | null, status: string | null = 'completed') {
   try {
-    await run(path, user);
+    await run(path, user, status);
   } catch (error) {
     if (isRedirect(error)) {
       return error.location;
@@ -49,5 +53,23 @@ describe('app layout onboarding gate', () => {
   it('leaves a signed-out visitor to the existing behaviour', async () => {
     await expect(target('/app', null)).resolves.toBeNull();
     expect(onboardingPathFor).not.toHaveBeenCalled();
+  });
+
+  it('sends a user who has not seen the tour to it', async () => {
+    onboardingPathFor.mockResolvedValueOnce(null);
+
+    await expect(target('/app', { id: 'u1' }, null)).resolves.toBe('/welcome');
+  });
+
+  it.each(['completed', 'dismissed'])('lets a user who %s the tour through', async (status) => {
+    onboardingPathFor.mockResolvedValueOnce(null);
+
+    await expect(target('/app/settings/profile', { id: 'u1' }, status)).resolves.toBeNull();
+  });
+
+  it('asks for the name before the tour', async () => {
+    onboardingPathFor.mockResolvedValueOnce('/onboarding?next=%2Fapp');
+
+    await expect(target('/app', { id: 'u1' }, null)).resolves.toBe('/onboarding?next=%2Fapp');
   });
 });

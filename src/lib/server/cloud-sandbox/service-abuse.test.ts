@@ -5,7 +5,7 @@ import { Subject } from './anomaly';
 import { HOUR_MS } from './limits';
 import { sandboxStore } from './ledger-db';
 import { SandboxState } from './states';
-import { Outcome, openSandbox, stopSandbox, type Deps, type OpenInput } from './service';
+import { Outcome, Refusal, nameOf, openSandbox, stopSandbox, type Deps, type OpenInput } from './service';
 import { fakeProvider } from './testing/fake-provider';
 
 const NOW = Date.UTC(2026, 11, 6, 12, 0, 0);
@@ -14,7 +14,7 @@ const PROJECT = '33333333-3333-4333-8333-333333333333';
 const OTHER_PROJECT = '44444444-4444-4444-8444-444444444444';
 const UNIQUE = { cloud_sandboxes: ['project_id'], cloud_sandbox_sessions: ['provider_session_id'], cloud_sandbox_flags: ['subject_kind', 'subject_id', 'resolved_at'] };
 const READY_ENV = { SANDBOX_ORG_IDS: ORG, VERCEL_SANDBOX_TOKEN: 't', VERCEL_SANDBOX_TEAM_ID: 'team', VERCEL_SANDBOX_PROJECT_ID: 'prj' };
-const FREE = { concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false };
+const FREE = { concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false, onCloudPlan: true };
 
 const input = (over: Partial<OpenInput> = {}): OpenInput => ({
   userId: 'ada',
@@ -44,6 +44,7 @@ function setup() {
       session: async () => null,
       start: async () => ({ sid: 'sid1', url: 'https://oh.feega.app/s/sid1', expiresAtMs: NOW + 12 * HOUR_MS, ended: false }),
       touch: async () => undefined,
+      close: async () => undefined,
       hostToken: async () => 'host'
     }
   };
@@ -51,7 +52,7 @@ function setup() {
   return { deps, provider, store, crowd };
 }
 
-const untouched = (provider: ReturnType<typeof fakeProvider>) => provider.calls.filter((call) => ['create', 'wake', 'run', 'write'].includes(call.op));
+const untouched = (provider: ReturnType<typeof fakeProvider>) => provider.calls.filter((call) => ['create', 'run', 'write'].includes(call.op));
 
 describe('opening a sandbox past the abuse gate', () => {
   it('refuses an unconfirmed email without touching the provider', async () => {
@@ -71,7 +72,7 @@ describe('opening a sandbox past the abuse gate', () => {
 
   it('opens a new account that is on a paid plan', async () => {
     const { deps } = setup();
-    const paid = { ...FREE, skipsAccountAge: true };
+    const paid = { ...FREE, skipsAccountAge: true, onCloudPlan: true };
 
     expect(await openSandbox(deps, input({ allowance: paid, account: { emailConfirmed: true, createdAtMs: NOW - HOUR_MS } }))).toMatchObject({ outcome: Outcome.Started });
   });
@@ -106,12 +107,22 @@ describe('opening a sandbox past the abuse gate', () => {
     expect(provider.calls.some((call) => call.op === 'stop')).toBe(true);
   });
 
-  it('wakes the paused sandbox again later by swapping back', async () => {
+  it('refuses to swap away from a sandbox that holds unsaved changes, and stops nothing', async () => {
+    const { deps, store, provider } = setup();
+    await openSandbox(deps, input());
+    provider.setChanges(nameOf(ORG, PROJECT), 2);
+
+    expect(await openSandbox(deps, input({ project: OTHER }))).toEqual({ outcome: Outcome.Refused, why: Refusal.UnsavedChanges, retryAtMs: null, rival: PROJECT });
+    expect((await store.byProject(PROJECT))?.state).toBe(SandboxState.Installing);
+    expect(await store.byProject(OTHER_PROJECT)).toBeNull();
+  });
+
+  it('opens the paused sandbox again later by swapping back', async () => {
     const { deps, store } = setup();
     await openSandbox(deps, input());
     await openSandbox(deps, input({ project: OTHER }));
 
-    expect(await openSandbox(deps, input())).toMatchObject({ outcome: Outcome.Waking, paused: OTHER_PROJECT });
+    expect(await openSandbox(deps, input())).toMatchObject({ outcome: Outcome.Started, paused: OTHER_PROJECT });
     expect((await store.byProject(OTHER_PROJECT))?.state).toBe(SandboxState.Stopped);
   });
 

@@ -44,8 +44,22 @@ export const SLIDES: Slide[] = [
   {
     step: OnboardingStep.SignIn,
     icon: PixelIcon.SignIn,
-    title: 'sign in (optional)',
-    body: 'Everything works without an account. Signing in connects Feega to your account.'
+    title: 'sign in',
+    body: 'Sign in to share your projects and collaborate with your team. Optional.'
+  },
+  {
+    step: OnboardingStep.LiveShare,
+    icon: PixelIcon.Share,
+    title: 'design together, live',
+    body: 'Click Share for a Live link. Teammates sign in, edit with you or just watch, and you see who is here as avatars next to Share.',
+    more: 'Click an avatar to jump to that person\u2019s page and selection. Comment on any element. Live share is part of Feega Cloud.'
+  },
+  {
+    step: OnboardingStep.Relay,
+    icon: PixelIcon.Screens,
+    title: 'open it on any device',
+    body: 'Your Live link runs through the Feega relay, so it opens on a phone or any browser without deploying anything.',
+    more: 'Guests can watch with Not now, no account needed.'
   },
   {
     step: OnboardingStep.Support,
@@ -53,6 +67,35 @@ export const SLIDES: Slide[] = [
     title: 'help a free, open-source project',
     body: 'Optional. Each one is a small way to keep Feega going.'
   }
+];
+
+export enum Surface {
+  Editor = 'editor',
+  Desktop = 'desktop'
+}
+
+type SurfaceRule = { steps: OnboardingStep[]; copy: Partial<Record<OnboardingStep, Partial<Slide>>> };
+
+const SURFACES: Record<Surface, SurfaceRule> = {
+  [Surface.Editor]: { steps: SLIDES.map((slide) => slide.step), copy: {} },
+  [Surface.Desktop]: {
+    steps: [OnboardingStep.Welcome, OnboardingStep.LocalAgents, OnboardingStep.LiveShare, OnboardingStep.Relay, OnboardingStep.SignIn, OnboardingStep.Support],
+    copy: {
+      [OnboardingStep.Welcome]: { title: 'design in your codebase', body: 'Select an element in your running app, edit it, and the change lands in your code as a diff.' },
+      [OnboardingStep.LocalAgents]: { title: 'your coding agents are already here', body: 'Feega finds the agents installed on this Mac and chats with them. Nothing to connect.' },
+      [OnboardingStep.LiveShare]: { body: 'Click Share in the editor for a Live link. Teammates edit with you or just watch, and you see who is here.' }
+    }
+  }
+};
+
+export const slidesFor = (surface: Surface): Slide[] => {
+  const { steps, copy } = SURFACES[surface];
+  return steps.map((step) => ({ ...SLIDES.find((slide) => slide.step === step)!, ...copy[step] }));
+};
+
+export const PEERS = [
+  { name: 'Sara', side: 'left' },
+  { name: 'Luca', side: 'right' }
 ];
 
 export const slideIndexOf = (step: OnboardingStep): number => SLIDES.findIndex((slide) => slide.step === step);

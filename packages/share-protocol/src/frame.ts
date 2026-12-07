@@ -56,13 +56,14 @@ export type ResHead = { status: number; headers: Headers };
 export type WsOpen = { path: string; headers: Headers; protocols: string[] };
 export type WsClose = { code: number; reason: string };
 export type ErrorBody = { message: string };
-export type Role = 'host' | 'editor' | 'viewer';
+export type Role = 'host' | 'editor' | 'viewer' | 'client';
 export type VisitorRole = Exclude<Role, 'host'>;
 export type TokenRole = Role | 'agent';
 export type VisitorInfo = { userId: string; name: string; role: VisitorRole; avatar?: string; guest?: true };
 export type Point = { x: number; y: number };
 export type Present = VisitorInfo & { selection?: string; cursor?: Point; view?: ViewState };
-export type Presence = { visitors: Present[] };
+export type AgentPresent = { userId: string; name: string };
+export type Presence = { visitors: Present[]; agents?: AgentPresent[] };
 export type Kick = { userId: string };
 export type Roled = { userId: string; role: VisitorRole };
 

@@ -86,13 +86,13 @@ describe('the sandbox ledger', () => {
     expect((await store.live()).map((row) => row.projectId)).toEqual(['proj-2']);
   });
 
-  it('lists every provider name it knows, stopped ones included, so the reaper can tell an orphan', async () => {
+  it('finds a row by provider name, stopped ones included, so the reaper can tell an orphan', async () => {
     const { store } = setup();
     const a = (await store.insert(fresh(), NOW))!;
-    await store.insert(fresh({ projectId: 'proj-2', providerName: 'fs-def' }), NOW);
     await store.move(a.id, [SandboxState.Creating], SandboxState.Stopped);
 
-    expect((await store.names()).sort()).toEqual(['fs-abc', 'fs-def']);
+    expect(await store.byName('fs-abc')).toMatchObject({ id: a.id, state: SandboxState.Stopped });
+    expect(await store.byName('fs-none')).toBeNull();
   });
 
   it('books a provider session once, and updates it when it is reconciled', async () => {

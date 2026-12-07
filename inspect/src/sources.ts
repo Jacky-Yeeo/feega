@@ -1,6 +1,8 @@
 export const OTHER_SOURCE = 'other';
 export const TERMINAL_SOURCE = 'terminal';
 export const SOURCE_ENV = 'FEEGA_SOURCE';
+export const HOST_ENV = 'FEEGA_HOST';
+export const CLOUD_SANDBOX_HOST = 'cloud-sandbox';
 
 export type Source = {
   id: string;
@@ -38,6 +40,7 @@ export const SOURCES: readonly Source[] = [
   { id: 'zed', label: 'Zed', env: ['ZED_TERM', 'TERM_PROGRAM=zed', '__CFBundleIdentifier=dev.zed.*'], clients: ['zed'] },
   { id: 'jetbrains', label: 'JetBrains', env: ['TERMINAL_EMULATOR=JetBrains-JediTerm'], clients: ['jetbrains', 'intellij'] },
   { id: TERMINAL_SOURCE, label: 'Terminal' },
+  { id: CLOUD_SANDBOX_HOST, label: 'Feega Cloud' },
   { id: OTHER_SOURCE, label: 'Other' }
 ];
 
@@ -95,3 +98,5 @@ export const clientOf = (name: string | undefined): string => {
 
   return first((source) => hasAny(source.clients, client, contains)) ?? OTHER_SOURCE;
 };
+
+export const hostOfEnv = (env: NodeJS.ProcessEnv): { host?: string } => (env[HOST_ENV] === CLOUD_SANDBOX_HOST ? { host: CLOUD_SANDBOX_HOST } : {});

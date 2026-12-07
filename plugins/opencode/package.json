@@ -1,0 +1,48 @@
+{
+  "name": "opencode-feega",
+  "version": "0.1.0",
+  "description": "Start the Feega visual editor from OpenCode",
+  "license": "MIT",
+  "author": "Andrea Buttarelli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andreabuttarelli/feega.git",
+    "directory": "plugins/opencode"
+  },
+  "homepage": "https://github.com/andreabuttarelli/feega/tree/main/plugins/opencode",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "feega",
+    "visual-editor"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "bun test",
+    "prepublishOnly": "bun test && tsc"
+  },
+  "devDependencies": {
+    "@opencode-ai/plugin": "^1.19.6",
+    "@opencode/plugin": "^2.4.5",
+    "@types/bun": "latest",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
+  "bugs": {
+    "url": "https://github.com/andreabuttarelli/feega/issues"
+  }
+}

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { closeOnRelay } from '$lib/server/cloud/relay-close';
 import { Requested, Runtime, runtimeOf } from '$lib/cloud/client/runtime';
 import { Availability, availabilityOf, defaultRuntimeOf, type Env } from './config';
 import { sharesDb } from './shares-db';
@@ -18,7 +19,7 @@ export async function sandboxEntryPath({ db, orgId, repo, requested, env, nowMs 
     return null;
   }
 
-  const existingSid = await sharesDb(db, '').fresh(projectId, nowMs);
+  const existingSid = await sharesDb(db, '', closeOnRelay).fresh(projectId, nowMs);
   const chosen = runtimeOf({ existingSid, sandboxAllowed: true, requested, defaultRuntime: defaultRuntimeOf(env) });
   if (chosen.runtime === Runtime.Join) {
     return `/s/${chosen.sid}`;

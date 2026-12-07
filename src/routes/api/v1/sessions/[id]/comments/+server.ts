@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { addComment, CommentCheck, listComments, readCommentInput } from '$lib/server/cloud/comments';
-import { bodyOf, Http, openMemberCall, reject } from '$lib/server/cloud/access';
+import { bodyOf, Http, HostRoute, openMemberCall, reject } from '$lib/server/cloud/access';
 import { revisionIn } from '$lib/server/cloud/revisions';
 import { namesOf, roleIn, type SessionRow } from '$lib/server/cloud/sessions';
 import { GUEST_PREFIX } from '$lib/server/cloud/guest';
@@ -29,7 +29,7 @@ async function authorOf(db: SupabaseClient, session: SessionRow, caller: { id: s
 }
 
 export const GET: RequestHandler = async ({ request, params, url }) => {
-  const opened = await openMemberCall(request, params.id);
+  const opened = await openMemberCall(request, params.id, HostRoute.Comments);
   if (opened instanceof Response) {
     return opened;
   }
@@ -40,7 +40,7 @@ export const GET: RequestHandler = async ({ request, params, url }) => {
 };
 
 export const POST: RequestHandler = async ({ request, params }) => {
-  const opened = await openMemberCall(request, params.id);
+  const opened = await openMemberCall(request, params.id, HostRoute.Comments);
   if (opened instanceof Response) {
     return opened;
   }

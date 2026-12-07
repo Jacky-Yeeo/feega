@@ -1,0 +1,10 @@
+{
+  "name": "feega",
+  "version": "0.1.0",
+  "description": "Edit a running web app visually and have the change land in source. Bundles the Feega skill, the Feega MCP and a start command.",
+  "author": { "name": "Andrea Buttarelli", "email": "hi@feega.app" },
+  "homepage": "https://docs.feega.app",
+  "repository": "https://github.com/andreabuttarelli/feega/tree/main/plugins/grok",
+  "license": "MIT",
+  "keywords": ["design", "visual-editor", "vite", "nextjs", "sveltekit", "tailwind"]
+}

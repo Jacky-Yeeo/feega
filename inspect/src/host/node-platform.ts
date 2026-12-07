@@ -11,7 +11,7 @@ import { SETTINGS_FILE_ENV, settingsWith, type SettingValue } from '../settings'
 import { pluginsRoot } from '@feega/plugin-store/registry';
 import { fileAccountStore, type AccountStore } from './account';
 import { machineAgents } from './agents';
-import { fileOnboardingStore, type OnboardingStore } from './onboarding';
+import { terminalOnboardingStore, type OnboardingStore } from './onboarding';
 import { fileSupportStore, type SupportStore } from './support';
 import { nodeGit } from './node-git';
 import { catalogFile } from './library';
@@ -24,6 +24,7 @@ import { CLOUD_BASE } from './cloud-api';
 import { deviceDimsOf, nodeMachine } from './device-dims';
 import { nodeDeviceId } from './device-id';
 import { Device, terminalEditor, fileFirstEdit, fileInstallStore, installOf, nodeUsageEnabled, type FirstEditFlag, type InstallStore } from './usage';
+import { hostOfEnv } from '../sources';
 
 const FEEGA_DIR = '.feega';
 const ADAPTERS_DIR = 'adapters';
@@ -86,7 +87,7 @@ const nodeNotices = (launcher: string, env: NodeJS.ProcessEnv): NoticeHost => {
   return { ...base, fetchLatest: npmLatest(), updateHow: NPX_UPDATE_HOW };
 };
 
-export function nodePlatform({ root, launcher, version, transport, print, launch = launchDetached, env = process.env, account = fileAccountStore(), onboarding = fileOnboardingStore(), support = fileSupportStore(), install = fileInstallStore(), firstEdit = fileFirstEdit(), cloud, share, projects, teams, plugins = { root: pluginsRoot(), dev: () => [] } }: NodeHost): Platform {
+export function nodePlatform({ root, launcher, version, transport, print, launch = launchDetached, env = process.env, account = fileAccountStore(), onboarding = terminalOnboardingStore(env), support = fileSupportStore(), install = fileInstallStore(), firstEdit = fileFirstEdit(), cloud, share, projects, teams, plugins = { root: pluginsRoot(), dev: () => [] } }: NodeHost): Platform {
   const dir = join(root, FEEGA_DIR);
   const settingsPath = env[SETTINGS_FILE_ENV] || join(dir, SETTINGS_FILE);
   const stateDir = stateDirFor(root, env);
@@ -216,9 +217,9 @@ export function nodePlatform({ root, launcher, version, transport, print, launch
     chatImagesDir: join(stateDir, CHAT_IMAGES_DIR),
     agents: () => machineAgents(),
     usage: {
-      identity: () => ({ ...installOf(install), version, editor: terminalEditor(env), os: process.platform, arch: process.arch, device: Device.Cli, deviceId: nodeDeviceId() }),
+      identity: () => ({ ...installOf(install), version, editor: terminalEditor(env), ...hostOfEnv(env), os: process.platform, arch: process.arch, device: Device.Cli, deviceId: nodeDeviceId() }),
       device: () => deviceDimsOf(nodeMachine(), null),
-      enabled: () => nodeUsageEnabled(env, settingsWith((row) => currentSettings()[row.key])),
+      enabled: () => nodeUsageEnabled(env, settingsWith((row) => currentSettings()[row.key]), version),
       firstEdit
     }
   };

@@ -27,6 +27,10 @@ describe('appStateOf', () => {
     expect(await appStateOf(await serve(401))).toBe(AppState.Rejects);
   });
 
+  it('reads a server with no page at the root as a server that is up, as VitePress or a docs site answers', async () => {
+    expect(await appStateOf(await serve(404))).toBe(AppState.NoIndex);
+  });
+
   it('reads an app that crashes on its own page', async () => {
     expect(await appStateOf(await serve(500))).toBe(AppState.Crashes);
   });
@@ -61,6 +65,7 @@ describe('the share decision', () => {
     [AppState.Loads, true],
     [AppState.Crashes, true],
     [AppState.Warming, true],
+    [AppState.NoIndex, true],
     [AppState.Rejects, false],
     [AppState.Silent, false]
   ])('for an app that %s, shares: %s', (state, shares) => {

@@ -30,7 +30,6 @@ Feega edits web UIs. It looks in the current folder and up to three levels below
 | `package.json is not valid JSON (line 3: …). Fix it, then run npx feega again.` | The `package.json` cannot be read. Feega exits and does not start the editor. | Fix the line it names. |
 | `This looks like an API (express). Feega edits web UIs. Run it in your frontend folder.` | The project depends on Express, Fastify, Koa, Hono or Nest and on no frontend framework, or its server answers JSON instead of a page. Feega stops the server it started. | Run `npx feega` in the folder of the frontend, or `npx feega ./web`. |
 | `Found a Python project. …` | The folder has `requirements.txt`, `pyproject.toml` or `manage.py`. | Run it in your frontend folder. |
-| `Found index.html without package.json. Add Vite (npm create vite@latest) to edit it with Feega.` | Plain static HTML is not supported. | Add Vite. |
 | `Looked here and 3 levels down, found no web app. Run: npx feega <app-folder>` | A repository, a docs folder or an empty folder. | Pass the app folder. |
 
 Every message links to [Supported frameworks](/frameworks/supported-frameworks/).

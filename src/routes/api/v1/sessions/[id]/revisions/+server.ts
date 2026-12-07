@@ -1,11 +1,11 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { bodyOf, Http, openCloudSessionCall, openMemberCall, reject } from '$lib/server/cloud/access';
+import { bodyOf, Http, HostRoute, openCloudSessionCall, openMemberCall, reject } from '$lib/server/cloud/access';
 import { addRevision, listRevisions, readRevisionInput, ReviewStatus, RevisionCheck } from '$lib/server/cloud/revisions';
 import { namesOf } from '$lib/server/cloud/sessions';
 
 export const GET: RequestHandler = async ({ request, params }) => {
-  const opened = await openMemberCall(request, params.id);
+  const opened = await openMemberCall(request, params.id, HostRoute.Revisions);
   if (opened instanceof Response) {
     return opened;
   }
