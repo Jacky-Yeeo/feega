@@ -62,10 +62,10 @@
   }
 
   .avatar.invite {
-    background: #ff5100;
-    color: #fff;
+    background: var(--ui-input);
+    color: var(--ui-text-2);
     cursor: pointer;
-    transition: transform 120ms ease, filter 120ms ease;
+    transition: color 120ms ease, filter 120ms ease;
   }
 
   .avatar.invite svg {
@@ -78,8 +78,8 @@
   }
 
   .avatar.invite:hover {
-    filter: brightness(1.1);
-    transform: scale(1.06);
+    color: var(--ui-text);
+    filter: brightness(1.15);
   }
 
   .avatar.more {
