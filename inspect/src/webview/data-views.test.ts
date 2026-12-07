@@ -31,6 +31,10 @@ describe('data views prompt', () => {
     expect(DATA_VIEW_PROMPT).toContain('Never write a connection string, key or password');
   });
 
+  it('asks for least-privilege keys and the encrypted Cloud variables', () => {
+    ['read-only database role', 'never the service role key', 'public endpoint', 'encrypted and write-only', '/api/cms'].forEach((rule) => expect(DATA_VIEW_PROMPT, rule).toContain(rule));
+  });
+
   it('names every source kind, shape, chart type and mode the host understands', () => {
     const words = [...Object.values(SourceKind), ...Object.values(Shape), ...Object.values(ChartType), ...Object.values(ViewMode)];
 

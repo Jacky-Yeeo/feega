@@ -42,6 +42,8 @@ function setup(vars: Record<string, string> = VARS, failure: EnvProblem | null =
       session: async () => null,
       start: async (request) => (shareCalls.push(request), { sid: 'sid1', url: 'https://oh.feega.app/s/sid1', expiresAtMs: NOW + 12 * 3_600_000, ended: false }),
       touch: async () => undefined,
+      visitors: async () => 0,
+      close: async () => undefined,
       hostToken: async (request) => (shareCalls.push(request), 'host-token')
     }
   };
@@ -80,7 +82,7 @@ describe('project env vars reach the sandbox', () => {
 
     const woke = await openSandbox(deps, input());
 
-    expect(woke.outcome).toBe(Outcome.Waking);
+    expect(woke.outcome).toBe(Outcome.Started);
     expect(runs(provider).at(-1)!.env).toMatchObject(VARS);
   });
 
@@ -110,7 +112,7 @@ describe('project env vars reach the sandbox', () => {
 
     await openSandbox(deps, input());
 
-    expect(Object.keys(runs(provider)[0].env).sort()).toEqual(['FEEGA_CLOUD_PROJECT', 'FEEGA_SHARE_EXPIRES_AT', 'FEEGA_SHARE_HOST_TOKEN', 'FEEGA_SHARE_SID', 'FEEGA_SHARE_URL']);
+    expect(Object.keys(runs(provider)[0].env).sort()).toEqual(['FEEGA_CLOUD_PROJECT', 'FEEGA_HOST', 'FEEGA_SHARE_EXPIRES_AT', 'FEEGA_SHARE_HOST_TOKEN', 'FEEGA_SHARE_SID', 'FEEGA_SHARE_URL']);
   });
 });
 
@@ -137,7 +139,7 @@ describe('project env vars never leak into what the page is told', () => {
     const status = await statusOf(deps, { projectId: PROJECT });
 
     expect(JSON.stringify(status)).not.toContain('s3cr3t');
-    expect(status.app).toEqual({ state: 'down', reason: 'feega: bad url [hidden]' });
+    expect(status.app).toEqual({ state: 'down', reason: 'feega: bad url [hidden]', apps: [], env: [] });
   });
 
   it('does not read the vars while the app is fine', async () => {
@@ -158,7 +160,7 @@ describe('project env vars never leak into what the page is told', () => {
     provider.setStage(nameOf(ORG, PROJECT), 'ready');
     provider.setApp(nameOf(ORG, PROJECT), 'down:feega: port 3000 busy, tried 1 time');
 
-    expect((await statusOf(deps, { projectId: PROJECT })).app).toEqual({ state: 'down', reason: 'feega: port 3000 busy, tried 1 time' });
+    expect((await statusOf(deps, { projectId: PROJECT })).app).toEqual({ state: 'down', reason: 'feega: port 3000 busy, tried 1 time', apps: [], env: [] });
   });
 });
 

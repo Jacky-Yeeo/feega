@@ -1,4 +1,4 @@
-const NAMES_ENV = 'FEEGA_APP_ENV_NAMES';
+export const NAMES_ENV = 'FEEGA_APP_ENV_NAMES';
 const HIDDEN = '[hidden]';
 const MIN_VALUE_CHARS = 4;
 const MIN_LINE_CHARS = 6;

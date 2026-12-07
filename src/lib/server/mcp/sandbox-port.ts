@@ -47,6 +47,8 @@ const REFUSAL_TEXT: Record<Refusal | Denial, string> = {
   [Refusal.CapMonthly]: "This team used up this month's Feega Cloud sandbox hours.",
   [Refusal.NoCommit]: 'There is nothing to wake yet: open the project once in Feega Cloud (oh.feega.app), then ask again.',
   [Refusal.UnsavedChanges]: 'Another Feega Cloud sandbox has unsaved changes. Save them in Feega, then ask again.',
+  [Refusal.EnvKeyMissing]: 'Environment variables cannot be decrypted on this server right now. Try again later.',
+  [Refusal.EnvUnreadable]: 'A project environment variable is unreadable. The user replaces it in Environment variables on the project page in Feega, then asks again.',
   [Denial.EmailUnconfirmed]: 'Confirm your email in Feega first, then ask again.',
   [Denial.AccountTooNew]: 'New Feega accounts can start Cloud sandboxes after their first day.',
   [Denial.Paused]: 'Your Feega Cloud sandboxes are paused for review. Contact support@feega.app.',

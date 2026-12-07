@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToHost, ToView, type HostMessage, type ViewMessage } from '../../messages';
 import { dataHost } from './data-host';
 import { Audience, ViewMode } from './data-model';
@@ -75,6 +75,37 @@ describe('dataHost', () => {
     const { send, posted } = rig(root);
     await send({ kind: ToHost.DataRun, id: 'a' });
     expect(results(posted)[0].error).toBe('Missing env var DATABASE_URL. Add it to .env');
+  });
+
+  describe('in a Feega Cloud sandbox', () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('reads the connection from the project Cloud variables and posts no secret', async () => {
+      vi.stubEnv('FEEGA_HOST', 'cloud-sandbox');
+      vi.stubEnv('FEEGA_APP_ENV_NAMES', 'DATABASE_URL');
+      vi.stubEnv('DATABASE_URL', 'postgres://u:cloudpw987654@db/app');
+      const root = await project({ [`${VIEWS}/a.json`]: testimonials });
+      const urls: string[] = [];
+      const posted: ViewMessage[] = [];
+      const pg: PgPort = { run: async (url) => (urls.push(url), { rows: [{ id: 1, published: true }], count: 1 }) };
+      const host = dataHost({ root: () => root, fence: () => root, appUrl: () => null, post: (m) => void posted.push(m), pg, http: async () => ({ status: 200, text: '[]' }) });
+      await host.handle({ kind: ToHost.DataRun, id: 'a' } as never);
+      expect(urls).toEqual(['postgres://u:cloudpw987654@db/app']);
+      expect(results(posted)[0].rows).toEqual([{ id: 1, published: true }]);
+      expect(JSON.stringify(posted)).not.toMatch(/cloudpw987654|DATABASE_URL/);
+    });
+
+    it('scrubs a Cloud variable out of a failure message', async () => {
+      vi.stubEnv('FEEGA_HOST', 'cloud-sandbox');
+      vi.stubEnv('FEEGA_APP_ENV_NAMES', 'DATABASE_URL');
+      vi.stubEnv('DATABASE_URL', 'postgres://u:cloudpw987654@db/app');
+      const root = await project({ [`${VIEWS}/a.json`]: testimonials });
+      const posted: ViewMessage[] = [];
+      const failing: PgPort = { run: async () => Promise.reject(new Error('refused postgres://u:cloudpw987654@db/app')) };
+      const host = dataHost({ root: () => root, fence: () => root, appUrl: () => null, post: (m) => void posted.push(m), pg: failing, http: async () => ({ status: 200, text: '[]' }) });
+      await host.handle({ kind: ToHost.DataRun, id: 'a' } as never);
+      expect(results(posted)[0].error).toBe('refused ***');
+    });
   });
 
   it('shows a rejected non-SELECT as the error and never reaches the database', async () => {

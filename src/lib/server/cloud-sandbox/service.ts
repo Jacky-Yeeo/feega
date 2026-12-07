@@ -143,20 +143,22 @@ async function sharedFor(deps: Deps, input: OpenInput): Promise<SharedSession> {
   return deps.shares.start({ orgId: input.orgId, hostId: input.userId, projectName: input.project.name, projectId: input.project.id }, deps.nowMs());
 }
 
-type Hosted = Pick<OpenInput, 'userId' | 'orgId'>;
+type Hosted = Pick<OpenInput, 'userId' | 'orgId'> & { projectId: string };
+
+const hostedOf = ({ userId, orgId, project }: OpenInput): Hosted => ({ userId, orgId, projectId: project.id });
 
 async function envOf(deps: Deps, share: SharedSession, input: Hosted): Promise<Record<string, string>> {
   const expMs = Math.min(share.expiresAtMs, deps.nowMs() + MAX_SESSION_MS);
   const hostToken = await deps.shares.hostToken({ sid: share.sid, orgId: input.orgId, hostId: input.userId, expMs });
 
-  const vars = await deps.projectEnv(input.project.id);
+  const vars = await deps.projectEnv(input.projectId);
   const names = Object.keys(vars);
 
-  return { ...vars, ...(names.length && { [APP_ENV_NAMES]: names.join(',') }), ...hostEnv({ sid: share.sid, hostToken, url: share.url, expiresAt: new Date(expMs).toISOString(), project: input.project.id }) };
+  return { ...vars, ...(names.length && { [APP_ENV_NAMES]: names.join(',') }), ...hostEnv({ sid: share.sid, hostToken, url: share.url, expiresAt: new Date(expMs).toISOString(), project: input.projectId }) };
 }
 
 async function startHost(deps: Deps, name: string, share: SharedSession, input: OpenInput): Promise<void> {
-  await deps.provider.run(name, { cmd: 'bash', args: ['-c', hostScript(input.appDir ?? null)], env: await envOf(deps, share, input), detached: true });
+  await deps.provider.run(name, { cmd: 'bash', args: ['-c', hostScript(input.appDir ?? null)], env: await envOf(deps, share, hostedOf(input)), detached: true });
 }
 
 async function upgradeHost(deps: Deps, name: string): Promise<void> {
@@ -170,7 +172,7 @@ async function upgradeHost(deps: Deps, name: string): Promise<void> {
 const brokeringOf = ({ githubToken, sha, project }: OpenInput): Brokering | null => (githubToken && sha ? { token: githubToken, repo: project.repo, sha } : null);
 
 async function bootstrap(deps: Deps, name: string, share: SharedSession, input: OpenInput): Promise<void> {
-  const env = await envOf(deps, share, input);
+  const env = await envOf(deps, share, hostedOf(input));
   const hostPackage = deps.host.bytes ? HOST_TARBALL : deps.host.spec;
 
   if (deps.host.bytes) {
@@ -198,7 +200,7 @@ export async function switchApp(deps: Deps, { projectId, orgId, userId, appDir }
     return Switched.NotRunning;
   }
 
-  await deps.provider.run(row.providerName, { cmd: 'bash', args: ['-c', hostRestart(appDir)], env: await envOf(deps, share, { userId, orgId }), detached: true });
+  await deps.provider.run(row.providerName, { cmd: 'bash', args: ['-c', hostRestart(appDir)], env: await envOf(deps, share, { userId, orgId, projectId }), detached: true });
 
   return Switched.Restarted;
 }
