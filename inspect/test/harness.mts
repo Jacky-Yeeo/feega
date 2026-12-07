@@ -33,6 +33,10 @@ import { buildCatalog } from '../../packages/library/src/catalog.ts';
 import type { AddPlace } from '@feega/live-edit/add-node';
 import type { AcpId } from '../src/host/ai/acp-agents.ts';
 import { randomUUID } from 'node:crypto';
+import { contentHost } from '../src/host/content/content-host.ts';
+import { editGate } from '../src/host/share/gate.ts';
+import { viewForVisitor } from '../src/host/share/view-filter.ts';
+import { nodeGit } from '../src/host/node-git.ts';
 import { aiChat, type ChatRecord } from '../src/host/ai/ai-chat.ts';
 import { imageStore } from '../src/host/ai/image-store.ts';
 import { tmpdir } from 'node:os';
@@ -56,7 +60,12 @@ export const LIGHT = ':root{--vscode-editor-background:#ffffff;--vscode-foregrou
 
 export type AiOverride = { env: () => AgentEnv; open: OpenAgent };
 
-export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsCloud, aiOverride?: AiOverride) {
+export type PanelOptions = { content?: 'client' };
+
+const CLIENT = { userId: 'client-1', name: 'Cleo Rossi', role: 'client' as const };
+const WEB = 'https://www.feega.app';
+
+export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsCloud, aiOverride?: AiOverride, options: PanelOptions = {}) {
   const running = await startDev(appRoot, launcher, { log: () => undefined, installing: () => undefined, waiting: () => undefined, install: InstallPolicy.Auto, spawned: () => undefined, signal: new AbortController().signal }, '', Attach.Never);
   if ('refused' in running) {
     throw new Error(running.refused);
@@ -80,7 +89,17 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     page.on('console', (m) => console.log('console', m.text().slice(0, 800)));
     page.on('pageerror', (e) => console.log('pageerror', e.message));
   }
-  const reply = (m: unknown) => page.evaluate((msg) => window.postMessage(msg, '*'), m);
+  const visitor = options.content === 'client' ? CLIENT : null;
+  const gate = editGate();
+  const refusals: string[] = [];
+  const deliver = (m: unknown) => page.evaluate((msg) => window.postMessage(msg, '*'), m);
+  const reply = (m: unknown) => {
+    if (!visitor) {
+      return deliver(m);
+    }
+    const seen = viewForVisitor(JSON.stringify(m), running.url.replace(/\/$/, ''), visitor, WEB).text;
+    return seen ? deliver(JSON.parse(seen)) : undefined;
+  };
   let closed = false;
   void watchServer({ started: running, restarts: new RestartWatch(), current: () => !closed, act: (step) => shownFor(step, { info: undefined, output: '', exit: null, upstream: running.upstream, attached: false }).forEach(reply) });
   const picks = new Map<number, (p: Pick | null) => void>();
@@ -127,7 +146,16 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     : null;
   const previewIcons = previewQueue(fetch, (name, svg) => reply({ kind: ToView.IconPreview, name, svg }));
 
+  const content = contentHost({ root: appRoot, edits, git: nodeGit(appRoot), post: reply, today: () => '2026-12-07', author: () => ({ name: CLIENT.name, email: 'cleo@client.example' }) });
+
   await page.exposeFunction('toHost', async (m: { kind: ToHost; from?: string; to?: string; google?: boolean; family?: string; ask?: EditAsk; id?: number | string; pick?: Pick | null; query?: string; names?: string[]; text?: string; draft?: CommentDraft; at?: string; place?: string }) => {
+    if (visitor && !gate.check(visitor, m).ok) {
+      refusals.push(m.kind);
+      return;
+    }
+    if (await content.handle(m as unknown as Parameters<typeof content.handle>[0])) {
+      return;
+    }
     if (m.kind === ToHost.Ready) {
       await reply({ kind: ToView.App, url: running.url, styling, prefs: null, breakpoints: await breakpointsOf(appRoot), themes: await themesOf(appRoot) });
       await reply({ kind: ToView.Server, state: ServerState.Running });
@@ -276,7 +304,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     }
   });
 
-  await page.goto(`http://127.0.0.1:${PANEL_PORT}/`);
+  await page.goto(`http://127.0.0.1:${PANEL_PORT}/${visitor ? '?content' : ''}`);
   const frame = page.frameLocator('[data-testid=app-frame]');
   await page.locator('.overlay').waitFor({ timeout: 240_000 });
 
@@ -297,7 +325,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     running.stop();
   };
 
-  return { page, frame, reply, edits, pickAt, saves, copied, close, styling, url: running.url };
+  return { page, frame, reply, edits, pickAt, saves, copied, close, styling, url: running.url, refusals };
 }
 
 export type Panel = Awaited<ReturnType<typeof openPanel>>;

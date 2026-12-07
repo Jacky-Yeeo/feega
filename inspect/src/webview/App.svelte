@@ -40,6 +40,8 @@
   import { badgeOf } from './states';
   import Interactions from './Interactions.svelte';
   import Attributes from './Attributes.svelte';
+  import ContentSection from './ContentSection.svelte';
+  import type { ContentState } from '../host/content/content-state';
   import { wiringState } from './wiring-state.svelte';
   import ClassesSection from './ClassesSection.svelte';
   import { classesState, classOfKey } from './classes-state.svelte';
@@ -393,6 +395,7 @@
   let palette = $state<Palette>({ document: [], tokens: [], fonts: [], missing: [] });
   let skillHint = $state<string | null>(null);
   let notices = $state<{ notices: Notices; updateHow: string | null } | null>(null);
+  let contentState = $state<ContentState | null>(null);
   let devStop = $state<DevStop | null>(null);
   let thanking = $state(false);
   let savedEdits = $state(0);
@@ -1178,6 +1181,8 @@
     [ToView.IconPreview]: (m) => iconDrawn(m.name, m.svg),
     [ToView.ImageSaved]: (m) => (imageSaved.url = m.url),
     [ToView.Classes]: (m) => (classesState.view = m.view),
+    [ToView.ContentState]: (m) => (contentState = m.state),
+    [ToView.ContentSaved]: (m) => m.ok || showToast(m.reason ?? ''),
     [ToView.Motion]: (m) => (motion.model = m.model),
     [ToView.Wiring]: (m) => Object.assign(wiringState, { at: m.at, instance: m.instance, wiring: m.wiring }),
     [ToView.Pick]: (m) => bridge.at(m.x, m.y).then((pick) => (setSingle(pick), toHost({ kind: ToHost.Picked, id: m.id, pick }))),
@@ -1191,6 +1196,7 @@
 
   fromHost((m) => (handlers[m.kind] as (m: ViewMessage) => void)(m));
   toHost({ kind: ToHost.Ready });
+  toHost({ kind: ToHost.Content });
   toHost({ kind: ToHost.Routes });
 
   function setMode(next: Mode) {
@@ -2359,11 +2365,13 @@
           <Properties pick={picked} {breakpoints} {scales} {palette} {elementState} {baseline} onstate={chooseState} onpreview={preview} onchange={change} onsavevar={saveVar} onhint={(h) => (hint = h)} onfont={pickFont} onfontreplace={replaceFont} onfontload={loadFont} onnotice={showToast} />
           <ClassesSection pick={picked} {changes} onselect={select} closed={sectionsClosed} ontoggle={toggleSection} />
           <Attributes pick={picked} {palette} closed={sectionsClosed} ontoggle={toggleSection} />
+          <ContentSection pick={picked} content={contentState} closed={sectionsClosed} ontoggle={toggleSection} />
           <PluginSections {plugins} {palette} closed={sectionsClosed} ontoggle={toggleSection} />
           <Interactions pick={picked} {changes} closed={sectionsClosed} ontoggle={toggleSection} />
           <AnimationsSection pick={picked} enabled={motionOn} closed={sectionsClosed} ontoggle={toggleSection} />
         {:else}
           <p class="empty">{emptyText(previewState)}</p>
+          <ContentSection pick={null} content={contentState} closed={sectionsClosed} ontoggle={toggleSection} />
         {/if}
       </Tabs.Content>
       <Tabs.Content value={Tab.Changes}>
