@@ -1762,3 +1762,18 @@ pre {
 @media (prefers-reduced-motion: reduce) {
   .onb-peer { animation: none; }
 }
+
+.onb-skip {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--sx-ink-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.onb-skip:hover {
+  color: var(--sx-ink);
+}
