@@ -1,5 +1,6 @@
 import type { VisitorInfo } from '../../../../packages/share-protocol/src/frame';
 import { canEdit, isGuest } from '../../../../packages/share-protocol/src/visitor';
+import { CLIENT_ROLE, viewAllowed } from '../content/content-role';
 import { AccountState, ToView, VisitorKind } from '../../messages';
 
 type View = { kind?: string; [key: string]: unknown };
@@ -83,6 +84,8 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.AgentPresence]: Show.Everyone,
   [ToView.AgentStep]: Show.Everyone,
   [ToView.AgentPause]: Show.Everyone,
+  [ToView.ContentState]: Show.Everyone,
+  [ToView.ContentSaved]: Show.Everyone,
   [ToView.Library]: Show.Editors,
   [ToView.RevertNeeds]: Show.Editors,
   [ToView.ImageSaved]: Show.Editors,
@@ -134,6 +137,9 @@ const treated = (treatment: Treatment, text: string, message: View, origin: stri
 export function viewForVisitor(text: string, origin: string, visitor: VisitorInfo, webUrl: string, host?: string): Filtered {
   try {
     const message = JSON.parse(text) as View;
+    if (visitor.role === CLIENT_ROLE && !viewAllowed(message?.kind)) {
+      return hidden();
+    }
     const treatment = message?.kind !== undefined && Object.hasOwn(VIEW_RULES, message.kind) ? VIEW_RULES[message.kind as ToView] : Show.Nobody;
     return treated(treatment, text, message, origin, visitor, webUrl, host);
   } catch {

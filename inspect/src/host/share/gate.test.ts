@@ -115,4 +115,24 @@ describe('editGate', () => {
 
     expect(gate.check(bo, edit('a:1:1'))).toEqual({ ok: true });
   });
+
+  it('confines a client to the content messages', () => {
+    const gate = editGate(() => 0);
+    const client = { userId: 'c', name: 'Cleo', role: 'client' as const };
+
+    for (const message of [{ kind: ToHost.Ready }, { kind: ToHost.Content }, { kind: ToHost.ContentSet, id: 'hero.title', value: 'x' }, { kind: ToHost.ContentSubmit }]) {
+      expect(gate.check(client, message)).toEqual({ ok: true });
+    }
+    for (const message of [edit('a:1:1'), { kind: ToHost.Routes }, { kind: ToHost.Components }, { kind: ToHost.Selected, at: null }, { kind: ToHost.Comments }, { kind: ToHost.CommentAdd, draft: { body: 'x' } }, { kind: ToHost.Undo }, { kind: ToHost.ContentMake, at: 'a:1:1' }]) {
+      expect(gate.check(client, message).ok).toBe(false);
+    }
+  });
+
+  it('lets an editor mark a field editable but not a viewer', () => {
+    const gate = editGate(() => 0);
+    const make = { kind: ToHost.ContentMake, at: 'a:1:1' };
+
+    expect(gate.check(ada, make)).toEqual({ ok: true });
+    expect(gate.check(viewer, make)).toEqual({ ok: false, reason: 'viewers cannot edit' });
+  });
 });

@@ -1,3 +1,4 @@
+import type { ContentState } from './host/content/content-state';
 import type { ShareVisibility } from './host/share-port';
 import type { GithubMenu } from './host/github-account';
 import type { Team } from './host/teams';
@@ -304,6 +305,10 @@ export enum ToHost {
   ShareStop = 'share-stop',
   ShareKick = 'share-kick',
   ShareRole = 'share-role',
+  Content = 'content',
+  ContentSet = 'content-set',
+  ContentSubmit = 'content-submit',
+  ContentMake = 'content-make',
   LibraryList = 'library-list',
   Routes = 'routes',
   Components = 'components',
@@ -511,6 +516,8 @@ export enum ToView {
   PageCreated = 'page-created',
   Git = 'git',
   GitResult = 'git-result',
+  ContentState = 'content-state',
+  ContentSaved = 'content-saved',
   Routes = 'routes',
   Components = 'components',
   ComponentExamples = 'componentExamples',
@@ -640,6 +647,10 @@ export type HostMessage =
   | { kind: ToHost.ShareStop }
   | { kind: ToHost.ShareKick; userId: string }
   | { kind: ToHost.ShareRole; userId: string; role: VisitorRole }
+  | { kind: ToHost.Content }
+  | { kind: ToHost.ContentSet; id: string; value: string }
+  | { kind: ToHost.ContentSubmit; note?: string }
+  | { kind: ToHost.ContentMake; at: string; label?: string; group?: string }
   | { kind: ToHost.LibraryList }
   | { kind: ToHost.Routes }
   | { kind: ToHost.Components }
@@ -716,6 +727,8 @@ export type ViewMessage =
   | { kind: ToView.Comments; enabled: boolean; comments: CloudComment[]; review?: CloudRevisions; error?: string }
   | { kind: ToView.Share; state: ShareState; available: boolean; name: string; visibility: ShareVisibility; orgSharing: boolean; linkSharing: boolean; teamUrl: string; upgradeUrl: string; url?: string; expiresAt?: string; visitors: Present[]; notice: boolean; error?: string }
   | { kind: ToView.Library; items: LibraryEntry[] }
+  | { kind: ToView.ContentState; state: ContentState }
+  | { kind: ToView.ContentSaved; id: string; ok: boolean; reason?: string }
   | { kind: ToView.Routes; routes: PageRoute[] }
   | { kind: ToView.Components; components: ComponentRow[] }
   | { kind: ToView.ComponentExamples; file: string; name: string; examples: ComponentExample[] }

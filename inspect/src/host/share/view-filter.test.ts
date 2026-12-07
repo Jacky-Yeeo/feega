@@ -133,4 +133,16 @@ describe('what a visitor may see, kind by kind', () => {
 
     rest.forEach((kind) => expect(seenBy(kind, VIEWER), kind).not.toBeNull());
   });
+
+  it('shows a client the page and their fields, nothing about the project', () => {
+    const client = { userId: 'c', name: 'Cleo', role: 'client' as const };
+    const shown = [ToView.App, ToView.Account, ToView.Server, ToView.Status, ToView.Reload, ToView.Phase, ToView.ContentState, ToView.ContentSaved];
+    const sample = (kind: ToView) => asText({ kind, url: 'http://127.0.0.1:5173/', state: 'signed-in', info: {} });
+
+    for (const kind of Object.values(ToView)) {
+      const seen = viewForVisitor(sample(kind), ORIGIN, client, WEB).text;
+
+      expect(seen !== null, kind).toBe(shown.includes(kind));
+    }
+  });
 });

@@ -1,12 +1,15 @@
 import type { VisitorInfo } from '../../../../packages/share-protocol/src/frame';
 import { canEdit, isGuest } from '../../../../packages/share-protocol/src/visitor';
 import { ToHost } from '../../messages';
+import { CLIENT_ROLE, kindAllowed } from '../content/content-role';
+import { ALLOWED, refused, type Verdict } from './verdict';
 
 export const EDIT_LOCK_MS = 60_000;
 
 const VIEWERS_CANNOT = 'viewers cannot edit';
 const GUESTS_CANNOT = 'guests cannot comment';
 const HOST_ONLY = 'only the host can do that';
+const NOT_SHARED = 'clients can only edit the fields their agency shared';
 
 type Message = { kind?: string; [key: string]: unknown };
 
@@ -60,13 +63,14 @@ const RULES: Partial<Record<string, Rule>> = {
   [ToHost.AgentPause]: EDIT,
   [ToHost.Redo]: EDIT,
   [ToHost.Revert]: EDIT,
-  [ToHost.ImageUpload]: EDIT
+  [ToHost.ImageUpload]: EDIT,
+  [ToHost.Content]: READ,
+  [ToHost.ContentSet]: EDIT,
+  [ToHost.ContentSubmit]: EDIT,
+  [ToHost.ContentMake]: onElement(at)
 };
 
-export type Verdict = { ok: true } | { ok: false; reason: string; quiet?: boolean };
-
-const ALLOWED: Verdict = { ok: true };
-const refused = (reason: string): Verdict => ({ ok: false, reason });
+export type { Verdict };
 
 export function editGate(now: () => number = Date.now) {
   const locks = new Map<string, { userId: string; name: string; until: number }>();
@@ -82,6 +86,9 @@ export function editGate(now: () => number = Date.now) {
 
   return {
     check(visitor: VisitorInfo, message: Message): Verdict {
+      if (visitor.role === CLIENT_ROLE) {
+        return kindAllowed(message.kind) ? ALLOWED : refused(NOT_SHARED);
+      }
       const rule = message.kind !== undefined && Object.hasOwn(RULES, message.kind) ? RULES[message.kind] : undefined;
       if (!rule) {
         return { ok: false, reason: HOST_ONLY, quiet: true };

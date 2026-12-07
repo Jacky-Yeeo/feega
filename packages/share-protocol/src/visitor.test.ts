@@ -43,6 +43,7 @@ describe('visitor header', () => {
   it('only editors can edit', () => {
     expect(canEdit('editor')).toBe(true);
     expect(canEdit('viewer')).toBe(false);
+    expect(canEdit('client')).toBe(false);
   });
 
   it('replaces any header a visitor sent with the verified one', () => {
@@ -53,5 +54,9 @@ describe('visitor header', () => {
     expect(decodeVisitor(headers[VISITOR_HEADER])).toEqual({ userId: 'u2', name: 'Bo', role: 'viewer' });
     expect(Object.keys(headers).filter((k) => k.toLowerCase() === VISITOR_HEADER)).toHaveLength(1);
     expect(headers.accept).toBe('*/*');
+  });
+
+  it('accepts the client role from a visitor header', () => {
+    expect(decodeVisitor('{"userId":"u","name":"Ana","role":"client"}')).toEqual({ userId: 'u', name: 'Ana', role: 'client' });
   });
 });

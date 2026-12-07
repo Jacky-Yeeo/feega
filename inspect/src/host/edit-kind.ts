@@ -23,7 +23,8 @@ const EDIT_KIND_OF: Partial<Record<ToHost, EditKind>> = {
   [ToHost.Attribute]: EditKind.Attribute,
   [ToHost.Retag]: EditKind.Attribute,
   [ToHost.ApplyProps]: EditKind.Attribute,
-  [ToHost.LibraryInsert]: EditKind.Template
+  [ToHost.LibraryInsert]: EditKind.Template,
+  [ToHost.ContentSet]: EditKind.Text
 };
 
 export function editKindOf(message: HostMessage): EditKind {

@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { ToHost } from '../../messages';
+import { contentRole, kindAllowed } from './content-role';
+import { FieldType } from './field-types';
+import type { Manifest } from './manifest';
+
+const manifest: Manifest = {
+  version: 1,
+  base: 'main',
+  fields: [
+    { id: 'hero.title', label: 'Headline', group: 'Hero', type: FieldType.Text, at: 'index.html:12:7', tag: 'h1', max: 20 },
+    { id: 'hero.cta', label: 'Button link', group: 'Hero', type: FieldType.Link, at: 'index.html:14:7', tag: 'a' }
+  ]
+};
+
+const role = contentRole(manifest);
+
+describe('content role', () => {
+  it('lets a client read the fields, set one and send for review', () => {
+    expect(role.check({ kind: ToHost.Ready })).toEqual({ ok: true });
+    expect(role.check({ kind: ToHost.Content })).toEqual({ ok: true });
+    expect(role.check({ kind: ToHost.ContentSet, id: 'hero.title', value: 'Hello' })).toEqual({ ok: true });
+    expect(role.check({ kind: ToHost.ContentSubmit })).toEqual({ ok: true });
+  });
+
+  it('refuses a field the agency did not declare', () => {
+    const verdict = role.check({ kind: ToHost.ContentSet, id: 'footer.legal', value: 'x' });
+
+    expect(verdict.ok).toBe(false);
+  });
+
+  it('refuses a value the field type does not accept', () => {
+    expect(role.check({ kind: ToHost.ContentSet, id: 'hero.title', value: 'x'.repeat(21) }).ok).toBe(false);
+    expect(role.check({ kind: ToHost.ContentSet, id: 'hero.cta', value: 'javascript:alert(1)' }).ok).toBe(false);
+  });
+
+  it('refuses ids that are names every object has', () => {
+    for (const id of ['constructor', '__proto__', 'toString']) {
+      expect(role.check({ kind: ToHost.ContentSet, id, value: 'x' }).ok).toBe(false);
+    }
+  });
+
+  it('refuses every raw edit, structure change, file and host action', () => {
+    const raw = [
+      { kind: ToHost.Edit, ask: { at: 'index.html:12:7', prop: 'text', value: 'x' } },
+      { kind: ToHost.Structure, op: 'delete', at: 'index.html:12:7' },
+      { kind: ToHost.Attribute, at: 'index.html:12:7', name: 'src', value: '/x.png' },
+      { kind: ToHost.Link, at: 'index.html:14:7', edit: { href: 'https://x' } },
+      { kind: ToHost.ImageUpload, name: 'x', data: '' },
+      { kind: ToHost.Undo },
+      { kind: ToHost.Revert, id: 1 },
+      { kind: ToHost.Routes },
+      { kind: ToHost.Components },
+      { kind: ToHost.ReadProps, ask: {} },
+      { kind: ToHost.DesignRead },
+      { kind: ToHost.Open },
+      { kind: ToHost.ContentMake, at: 'index.html:12:7' },
+      { kind: ToHost.AiSend, text: 'hi' },
+      { kind: 'constructor' },
+      {}
+    ];
+
+    for (const message of raw) {
+      expect(role.check(message as { kind?: string }).ok).toBe(false);
+    }
+  });
+
+  it('exposes the same table by kind for the share gate', () => {
+    expect(kindAllowed(ToHost.ContentSet)).toBe(true);
+    expect(kindAllowed(ToHost.Edit)).toBe(false);
+    expect(kindAllowed(undefined)).toBe(false);
+  });
+});
