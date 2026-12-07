@@ -91,3 +91,44 @@ describe('slideIndexOf', () => {
     expect(SLIDES[slideIndexOf(OnboardingStep.Agents)].step).toBe(OnboardingStep.Agents);
   });
 });
+
+describe('slidesFor', () => {
+  it('desktop: tells the app story with open project and no connect-agent slide', async () => {
+    const { slidesFor, Surface } = await import('./onboarding-slides');
+    const { OnboardingStep } = await import('../messages');
+
+    expect(slidesFor(Surface.Desktop).map((slide) => slide.step)).toEqual([
+      OnboardingStep.Welcome,
+      OnboardingStep.OpenProject,
+      OnboardingStep.LocalAgents,
+      OnboardingStep.LiveShare,
+      OnboardingStep.Relay,
+      OnboardingStep.SignIn
+    ]);
+  });
+
+  it('desktop: names the real home buttons', async () => {
+    const { slidesFor, Surface } = await import('./onboarding-slides');
+    const { OnboardingStep } = await import('../messages');
+    const open = slidesFor(Surface.Desktop).find((slide) => slide.step === OnboardingStep.OpenProject)!;
+
+    expect(open.body).toContain('Open project');
+    expect(open.body).toContain('New project');
+  });
+
+  it('editor: keeps the editor slides unchanged', async () => {
+    const { slidesFor, Surface, SLIDES } = await import('./onboarding-slides');
+
+    expect(slidesFor(Surface.Editor)).toEqual(SLIDES);
+  });
+
+  it('every desktop step is a step the telemetry endpoint accepts', async () => {
+    const { slidesFor, Surface } = await import('./onboarding-slides');
+    const { readFileSync } = await import('node:fs');
+    const usage = readFileSync(fileURLToPath(new URL('../../../src/lib/server/telemetry/usage.ts', import.meta.url)), 'utf8');
+
+    for (const slide of slidesFor(Surface.Desktop)) {
+      expect(usage).toContain(`'${slide.step}'`);
+    }
+  });
+});

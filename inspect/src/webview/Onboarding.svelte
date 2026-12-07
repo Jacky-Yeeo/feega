@@ -6,7 +6,7 @@
   import { AccountState, AdapterState, AgentId, OnboardingOutcome, OnboardingStep, ToHost, type AdapterRow } from '../messages';
   import type { SupportItem } from '../support';
   import { AGENT_LOGOS } from './agent-logos';
-  import { CLAUDE_CONNECTOR_LINK, CLAUDE_ROWS, LOCAL_EMPTY, LOCAL_LATER, FAQ_ANSWER, FAQ_QUESTION, MCP_COMMAND, MCP_DOCS_URL, SKILL_COMMAND, SKILL_DETAIL, SKILL_TITLE, SLIDES, slideIndexOf } from './onboarding-slides';
+  import { CLAUDE_CONNECTOR_LINK, CLAUDE_ROWS, LOCAL_EMPTY, LOCAL_LATER, FAQ_ANSWER, FAQ_QUESTION, MCP_COMMAND, MCP_DOCS_URL, SKILL_COMMAND, SKILL_DETAIL, SKILL_TITLE, PEERS, SLIDES, slideIndexOf } from './onboarding-slides';
   import { SNACKBAR_TEXT, copyFeedback, type Feedback } from './onboarding-copy';
   import Pixel from '@feega/pixel-icons/Pixel.svelte';
   import { Detection, overviewOf } from './onboarding-agents';
@@ -39,11 +39,6 @@
   const connecting = $derived(slide.step === OnboardingStep.Agents);
   const signing = $derived(slide.step === OnboardingStep.SignIn);
   const together = $derived(slide.step === OnboardingStep.LiveShare);
-
-  const PEERS = [
-    { name: 'Sara', side: 'left' },
-    { name: 'Luca', side: 'right' }
-  ];
 
   function focusables() {
     return [...(dialog?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])];
@@ -308,6 +303,7 @@
   }
 
   .peer.left {
+    flex-direction: row-reverse;
     --peer: var(--ui-orange, #ff5a00);
     right: calc(50% + 48px);
     animation: drift-left 3.2s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
@@ -317,6 +313,10 @@
     --peer: var(--ui-accent, #0a5cff);
     left: calc(50% + 40px);
     animation: drift-right 2.7s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+  }
+
+  .peer.left svg {
+    transform: scaleX(-1);
   }
 
   @keyframes drift-left {

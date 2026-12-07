@@ -1,11 +1,10 @@
 import { pixelSvg } from '@feega/pixel-icons/pixel';
 import { AgentId, OnboardingStep } from '../../../inspect/src/messages';
-import { SUPPORT_ITEMS, type SupportEntry, type SupportItem } from '../../../inspect/src/support';
 import { AGENT_LOGOS } from '../../../inspect/src/webview/agent-logos';
 import type { AcpAgent } from '../../../inspect/src/host/ai/acp-agents';
 import { Detection, overviewOf } from '../../../inspect/src/webview/onboarding-agents';
 import { SNACKBAR_TEXT, copyFeedback, type Feedback } from '../../../inspect/src/webview/onboarding-copy';
-import { LOCAL_EMPTY, LOCAL_LATER, FAQ_ANSWER, FAQ_QUESTION, MCP_COMMAND, MCP_DOCS_URL, SKILL_COMMAND, SKILL_DETAIL, SKILL_TITLE, SLIDES } from '../../../inspect/src/webview/onboarding-slides';
+import { LOCAL_EMPTY, LOCAL_LATER, FAQ_ANSWER, FAQ_QUESTION, MCP_COMMAND, MCP_DOCS_URL, PEERS, SKILL_COMMAND, SKILL_DETAIL, SKILL_TITLE, Surface, slidesFor, type Slide } from '../../../inspect/src/webview/onboarding-slides';
 import type { ShellState } from '../main/types';
 import { el, pill, run, type View } from '../../../packages/home-ui/src/dom';
 
@@ -21,6 +20,7 @@ export type OnboardingDeps = {
 
 const LOGO_SIZE = 28;
 const HERO_PIXEL = 6;
+const SLIDES = slidesFor(Surface.Desktop);
 const LAST = SLIDES.length - 1;
 
 const MCP_KEY = 'mcp';
@@ -34,7 +34,6 @@ let local: AcpAgent[] | null = null;
 let detecting = false;
 let feedback: Feedback = { copied: null, snackbar: false };
 let feel: ((key: string) => void) | null = null;
-const ticked = new Set<SupportItem>();
 
 type Ctx = { state: ShellState; deps: OnboardingDeps };
 
@@ -122,46 +121,24 @@ const agentsBody = ({ deps }: Ctx) => [
   faq()
 ];
 
+const start = (deps: OnboardingDeps) => pill('Start designing', 'primary', () => leave(deps));
+
 const signInBody = ({ state, deps }: Ctx) => {
   if (state.email) {
-    return [el('p', { class: 'onb-signed', text: `Signed in as ${state.email}` })];
+    return [el('p', { class: 'onb-signed', text: `Signed in as ${state.email}` }), start(deps)];
   }
   if (state.signingIn) {
     return [pill('Waiting for the browser…', 'waiting', () => undefined), pill('cancel', 'ghost small', run(() => deps.cancelSignIn()))];
   }
-  return [pill('Sign in to Feega', 'primary small', run(() => deps.signIn())), pill('maybe later', 'ghost small', () => go(index + 1, deps))];
+  return [pill('Sign in to Feega', 'primary small', run(() => deps.signIn())), start(deps)];
 };
 
-const act = (item: SupportEntry, deps: OnboardingDeps) => {
-  ticked.add(item.id);
-  if (item.url) {
-    void deps.openUrl(item.url);
-  }
-  if (item.text) {
-    void deps.copy(item.text);
-  }
-  deps.changed();
-};
+const none = () => [];
 
-const supportBody = ({ deps }: Ctx) => [
-  el(
-    'ul',
-    { class: 'onb-support' },
-    ...SUPPORT_ITEMS.map((item) => {
-      const done = ticked.has(item.id);
-      return el('li', {}, el('button', { class: `onb-item${done ? ' ticked' : ''}`, on: () => act(item, deps) }, el('span', { text: item.label }), el('span', { class: 'onb-karma', text: done ? '✓' : `+${item.karma}` })));
-    })
-  ),
-  pill('Start designing', 'primary', () => leave(deps))
-];
-
-const STEP_BODIES: Record<OnboardingStep, (ctx: Ctx) => HTMLElement[]> = {
-  [OnboardingStep.Welcome]: () => [],
-  [OnboardingStep.Agent]: () => [],
+const STEP_BODIES: Partial<Record<OnboardingStep, (ctx: Ctx) => HTMLElement[]>> = {
   [OnboardingStep.LocalAgents]: localBody,
   [OnboardingStep.Agents]: agentsBody,
-  [OnboardingStep.SignIn]: signInBody,
-  [OnboardingStep.Support]: supportBody
+  [OnboardingStep.SignIn]: signInBody
 };
 
 const footer = (deps: OnboardingDeps) => {
@@ -172,19 +149,23 @@ const footer = (deps: OnboardingDeps) => {
   return el('footer', { class: 'onb-foot' }, pill('skip', 'ghost small', () => leave(deps)), dots, el('div', { class: 'onb-steps' }, back, ...next));
 };
 
+const peers = (slide: Slide) => (slide.step === OnboardingStep.LiveShare ? PEERS.map((peer) => el('span', { class: `onb-peer ${peer.side}`, html: `<svg viewBox="0 0 16 16"><path d="M2 1.5 13.5 7 8 8.3 5.8 14z"/></svg><span class="onb-tag">${peer.name}</span>` })) : []);
+
+const hero = (slide: Slide) => el('div', { class: 'onb-hero', html: pixelSvg(slide.icon, HERO_PIXEL) }, ...peers(slide));
+
 const snackbar = () => (feedback.snackbar ? [el('div', { class: 'onb-snackbar', text: SNACKBAR_TEXT })] : []);
 
 export const skipOnboarding = (deps: OnboardingDeps) => leave(deps);
 
 export const onboardingView = (state: ShellState, deps: OnboardingDeps): View => ({
-  key: `onboarding:${index}:${state.email}:${state.signingIn}:${ticked.size}:${feedback.copied}:${feedback.snackbar}:${local?.length ?? -1}`,
+  key: `onboarding:${index}:${state.email}:${state.signingIn}:${feedback.copied}:${feedback.snackbar}:${local?.length ?? -1}`,
   build: () => {
     const slide = SLIDES[index];
     const more = slide.more ? [el('p', { class: 'onb-more', text: slide.more })] : [];
     return el(
       'div',
       { class: 'screen onb' },
-      el('div', { class: 'onb-card' }, el('div', { class: 'onb-hero', html: pixelSvg(slide.icon, HERO_PIXEL) }), el('h1', { class: 'display onb-title', text: slide.title }), el('p', { class: 'onb-body', text: slide.body }), ...more, el('div', { class: 'onb-extra' }, ...STEP_BODIES[slide.step]({ state, deps })), footer(deps)), ...snackbar()
+      el('div', { class: 'onb-card' }, hero(slide), el('h1', { class: 'display onb-title', text: slide.title }), el('p', { class: 'onb-body', text: slide.body }), ...more, el('div', { class: 'onb-extra' }, ...(STEP_BODIES[slide.step] ?? none)({ state, deps })), footer(deps)), ...snackbar()
     );
   }
 });

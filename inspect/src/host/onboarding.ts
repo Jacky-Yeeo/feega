@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Onboarding } from '../messages';
+import { Editor, terminalEditor } from './usage';
 
 export type OnboardingStore = {
   read: () => Promise<Onboarding>;
@@ -45,3 +46,7 @@ export const deviceOnboardingStore = (profile: OnboardingStore, path: string = o
     markSeen: () => Promise.all([device.markSeen(), profile.markSeen()])
   };
 };
+
+export const seenOnboardingStore = (): OnboardingStore => ({ read: async () => Onboarding.Seen, markSeen: async () => undefined });
+
+export const terminalOnboardingStore = (env: NodeJS.ProcessEnv): OnboardingStore => (terminalEditor(env) === Editor.Desktop ? seenOnboardingStore() : fileOnboardingStore());

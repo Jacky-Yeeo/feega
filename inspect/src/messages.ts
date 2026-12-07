@@ -527,6 +527,7 @@ export enum ShareState {
 
 export enum OnboardingStep {
   Welcome = 'welcome',
+  OpenProject = 'open_project',
   Agent = 'agent',
   LocalAgents = 'local_agents',
   Agents = 'agents',

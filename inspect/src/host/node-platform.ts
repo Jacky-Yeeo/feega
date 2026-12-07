@@ -11,7 +11,7 @@ import { SETTINGS_FILE_ENV, settingsWith, type SettingValue } from '../settings'
 import { pluginsRoot } from '@feega/plugin-store/registry';
 import { fileAccountStore, type AccountStore } from './account';
 import { machineAgents } from './agents';
-import { fileOnboardingStore, type OnboardingStore } from './onboarding';
+import { terminalOnboardingStore, type OnboardingStore } from './onboarding';
 import { fileSupportStore, type SupportStore } from './support';
 import { nodeGit } from './node-git';
 import { catalogFile } from './library';
@@ -87,7 +87,7 @@ const nodeNotices = (launcher: string, env: NodeJS.ProcessEnv): NoticeHost => {
   return { ...base, fetchLatest: npmLatest(), updateHow: NPX_UPDATE_HOW };
 };
 
-export function nodePlatform({ root, launcher, version, transport, print, launch = launchDetached, env = process.env, account = fileAccountStore(), onboarding = fileOnboardingStore(), support = fileSupportStore(), install = fileInstallStore(), firstEdit = fileFirstEdit(), cloud, share, projects, teams, plugins = { root: pluginsRoot(), dev: () => [] } }: NodeHost): Platform {
+export function nodePlatform({ root, launcher, version, transport, print, launch = launchDetached, env = process.env, account = fileAccountStore(), onboarding = terminalOnboardingStore(env), support = fileSupportStore(), install = fileInstallStore(), firstEdit = fileFirstEdit(), cloud, share, projects, teams, plugins = { root: pluginsRoot(), dev: () => [] } }: NodeHost): Platform {
   const dir = join(root, FEEGA_DIR);
   const settingsPath = env[SETTINGS_FILE_ENV] || join(dir, SETTINGS_FILE);
   const stateDir = stateDirFor(root, env);

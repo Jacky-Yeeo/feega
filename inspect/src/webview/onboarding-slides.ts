@@ -69,4 +69,37 @@ export const SLIDES: Slide[] = [
   }
 ];
 
+export enum Surface {
+  Editor = 'editor',
+  Desktop = 'desktop'
+}
+
+type SurfaceRule = { steps: OnboardingStep[]; copy: Partial<Record<OnboardingStep, Partial<Slide>>> };
+
+const SURFACES: Record<Surface, SurfaceRule> = {
+  [Surface.Editor]: { steps: SLIDES.map((slide) => slide.step), copy: {} },
+  [Surface.Desktop]: {
+    steps: [OnboardingStep.Welcome, OnboardingStep.OpenProject, OnboardingStep.LocalAgents, OnboardingStep.LiveShare, OnboardingStep.Relay, OnboardingStep.SignIn],
+    copy: {
+      [OnboardingStep.Welcome]: { title: 'design in your codebase', body: 'Select an element in your running app, edit it, and the change lands in your code as a diff.' },
+      [OnboardingStep.LocalAgents]: { title: 'your coding agents are already here', body: 'Feega finds the agents installed on this Mac and chats with them. Nothing to connect.' },
+      [OnboardingStep.LiveShare]: { body: 'Click Share in the editor for a Live link. Teammates edit with you or just watch, and you see who is here.' }
+    }
+  }
+};
+
+const OPEN_PROJECT_SLIDE: Slide = { step: OnboardingStep.OpenProject, icon: PixelIcon.Components, title: 'open a project', body: 'Choose Open project to pick a folder, or New project to start from a template. Both are on your home screen.' };
+
+export const slidesFor = (surface: Surface): Slide[] => {
+  const { steps, copy } = SURFACES[surface];
+  const all = [...SLIDES, OPEN_PROJECT_SLIDE];
+
+  return steps.map((step) => ({ ...all.find((slide) => slide.step === step)!, ...copy[step] }));
+};
+
+export const PEERS = [
+  { name: 'Sara', side: 'left' },
+  { name: 'Luca', side: 'right' }
+];
+
 export const slideIndexOf = (step: OnboardingStep): number => SLIDES.findIndex((slide) => slide.step === step);
