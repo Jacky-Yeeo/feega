@@ -446,7 +446,7 @@
     }
 
     .dash {
-      padding: var(--sx-s4) var(--sx-s4) var(--sx-s6);
+      padding: var(--sx-s4) var(--sx-s4) calc(96px + env(safe-area-inset-bottom));
     }
   }
 </style>
