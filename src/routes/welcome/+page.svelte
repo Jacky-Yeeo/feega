@@ -4,6 +4,7 @@
   import { _ } from 'svelte-i18n';
   import FeegaMark from '$lib/components/FeegaMark.svelte';
   import DownloadCard from '$lib/components/app/DownloadCard.svelte';
+  import { GITHUB_URL, SOCIAL_LINKS } from '../../../packages/site-theme/social.mjs';
   import { STEP_TEXT, TOUR_STEPS, TourStatus, TourStep } from '$lib/onboarding/tour';
 
   const PEOPLE = [
@@ -30,7 +31,7 @@
   </header>
 
   <section class="stage" data-step={step}>
-    <div class="art" aria-hidden={step !== TourStep.Get}>
+    <div class="art" aria-hidden={step !== TourStep.Get && step !== TourStep.Support}>
       {#if step === TourStep.What}
         <div class="browser">
           <div class="bar"><i></i><i></i><i></i></div>
@@ -59,9 +60,20 @@
           <div class="wire"></div>
           <div class="phone"><span>{$_('tour.relay.anywhere')}</span></div>
         </div>
-      {:else}
+      {:else if step === TourStep.Get}
         <DownloadCard />
         <p class="vscode">{$_('tour.get.vscode')}</p>
+      {:else}
+        <ul class="support" data-testid="tour-support">
+          {#each SOCIAL_LINKS as link (link.href)}
+            <li>
+              <a href={link.href} target="_blank" rel="noopener noreferrer">
+                <span class="icon">{@html link.icon}</span>
+                <span class="name">{link.href === GITHUB_URL ? $_('tour.support.star') : link.label}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
       {/if}
     </div>
 
@@ -343,6 +355,46 @@
     margin: 0;
     font-size: 14px;
     color: var(--sx-ink-3);
+  }
+
+  .support {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .support a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 56px;
+    padding: 0 20px;
+    border: 1px solid var(--sx-line);
+    border-radius: 16px;
+    background: #0d0d0d;
+    color: var(--sx-ink);
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .support a:hover {
+    background: var(--sx-grey-1);
+  }
+
+  .icon {
+    display: flex;
+    width: 22px;
+    height: 22px;
+    color: var(--sx-ink-2);
+  }
+
+  .icon :global(svg) {
+    width: 100%;
+    height: 100%;
   }
 
   .dots {

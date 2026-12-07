@@ -494,6 +494,11 @@
       "title": "Get Feega on your computer",
       "body": "Use the desktop app, run npx feega in a project folder, or install the VS Code extension.",
       "vscode": "VS Code extension"
+    },
+    "support": {
+      "title": "Help a free, open-source project",
+      "body": "Optional. Star the repository and follow along. Each one is a small way to keep Feega going.",
+      "star": "Star the repository"
     }
   },
   "cookie": {
