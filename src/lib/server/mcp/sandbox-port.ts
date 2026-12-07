@@ -1,6 +1,7 @@
 import { Denial, type Account, type Allowance } from '$lib/server/cloud-sandbox/abuse';
 import { githubFactsOf, type Github } from '$lib/server/cloud-sandbox/github-facts';
-import { Outcome, Refusal, type Deps, type Opened, type OpenInput, type Status } from '$lib/server/cloud-sandbox/service';
+import { chosenAppOf } from '$lib/server/cloud-sandbox/bootstrap';
+import { Outcome, Refusal, Switched, type Deps, type Opened, type OpenInput, type Status, type SwitchInput } from '$lib/server/cloud-sandbox/service';
 import { SandboxState } from '$lib/server/cloud-sandbox/states';
 import { Phase, type CloudPort, type Opening, type SandboxPort, type SandboxView } from './ports';
 
@@ -13,6 +14,7 @@ export type SandboxPortDeps = {
   github: (userId: string) => Promise<Github | null>;
   statusOf: (deps: Deps, input: { projectId: string }) => Promise<Status>;
   openSandbox: (deps: Deps, input: OpenInput) => Promise<Opened>;
+  switchApp: (deps: Deps, input: SwitchInput) => Promise<Switched>;
 };
 
 const PHASE_OF: Record<SandboxState, Phase> = {
@@ -27,6 +29,9 @@ const PHASE_OF: Record<SandboxState, Phase> = {
   [SandboxState.Failed]: Phase.Failed
 };
 
+const APP_DOWN = 'The app did not start';
+const BAD_APP = 'That is not a folder of the project. Use a path like apps/web.';
+const NOT_RUNNING = 'The project is not running, so there is no app to switch. Call feega_open without app first.';
 const NOT_AVAILABLE = 'Feega Cloud sandboxes are not available on this server.';
 const NO_GITHUB = 'Connect GitHub in Feega (oh.feega.app/app/settings/github) so the sandbox can fetch the repo, then ask again.';
 const cannotRead = (repo: string) => `Feega cannot read ${repo} on GitHub with your connection. Check that your GitHub account has access to it in oh.feega.app/app/settings/github, then ask again.`;
@@ -40,6 +45,7 @@ const REFUSAL_TEXT: Record<Refusal | Denial, string> = {
   [Refusal.CapDaily]: "This team used up today's Feega Cloud sandbox hours. They come back tomorrow.",
   [Refusal.CapMonthly]: "This team used up this month's Feega Cloud sandbox hours.",
   [Refusal.NoCommit]: 'There is nothing to wake yet: open the project once in Feega Cloud (oh.feega.app), then ask again.',
+  [Refusal.UnsavedChanges]: 'Another Feega Cloud sandbox has unsaved changes. Save them in Feega, then ask again.',
   [Denial.EmailUnconfirmed]: 'Confirm your email in Feega first, then ask again.',
   [Denial.AccountTooNew]: 'New Feega accounts can start Cloud sandboxes after their first day.',
   [Denial.Paused]: 'Your Feega Cloud sandboxes are paused for review. Contact support@feega.app.',
@@ -47,7 +53,7 @@ const REFUSAL_TEXT: Record<Refusal | Denial, string> = {
   [Denial.LimitDaily]: "You used today's Feega Cloud sandbox hours. They come back within a day."
 };
 
-export function sandboxPortOf({ engine, cloud, account, allowance, nameOf, github, statusOf, openSandbox }: SandboxPortDeps): SandboxPort {
+export function sandboxPortOf({ engine, cloud, account, allowance, nameOf, github, statusOf, openSandbox, switchApp }: SandboxPortDeps): SandboxPort {
   return {
     status: async (project): Promise<SandboxView> => {
       const deps = engine();
@@ -57,10 +63,15 @@ export function sandboxPortOf({ engine, cloud, account, allowance, nameOf, githu
 
       const status = await statusOf(deps, { projectId: project.id });
 
-      return { phase: status.state === null ? Phase.Asleep : PHASE_OF[status.state], failure: status.failedReason ?? status.failedStage };
+      return { phase: status.state === null ? Phase.Asleep : PHASE_OF[status.state], failure: status.failedReason ?? status.failedStage, appDown: status.app?.state === 'down' ? (status.app.reason ?? APP_DOWN) : null, appStarting: status.app?.state === 'starting' };
     },
 
-    open: async (project, caller): Promise<Opening> => {
+    open: async (project, caller, app): Promise<Opening> => {
+      const appDir = app === undefined ? null : chosenAppOf(app);
+      if (app !== undefined && appDir === null) {
+        return { ok: false, reason: BAD_APP };
+      }
+
       const deps = engine();
       if (!deps) {
         return { ok: false, reason: NOT_AVAILABLE };
@@ -74,12 +85,11 @@ export function sandboxPortOf({ engine, cloud, account, allowance, nameOf, githu
         return { ok: false, reason: link.reason };
       }
 
-      const current = await statusOf(deps, { projectId: project.id });
-      const facts = current.state === SandboxState.Stopped ? null : await githubFactsOf(await github(caller.userId), project.repo);
-      if (current.state !== SandboxState.Stopped && !facts) {
+      const facts = await githubFactsOf(await github(caller.userId), project.repo);
+      if (!facts) {
         return { ok: false, reason: NO_GITHUB };
       }
-      if (current.state !== SandboxState.Stopped && !facts?.sha) {
+      if (!facts.sha) {
         return { ok: false, reason: cannotRead(project.repo) };
       }
 
@@ -87,16 +97,29 @@ export function sandboxPortOf({ engine, cloud, account, allowance, nameOf, githu
         userId: caller.userId,
         orgId: project.orgId,
         project: { id: project.id, name: project.name, repo: project.repo },
-        sha: facts?.sha ?? null,
-        githubToken: facts?.githubToken ?? null,
+        sha: facts.sha,
+        githubToken: facts.githubToken ?? null,
         account: await account(caller.userId),
-        allowance: await allowance(project.orgId)
+        allowance: await allowance(project.orgId),
+        ...(appDir !== null && { appDir })
       });
       if (opened.outcome === Outcome.Refused) {
         return { ok: false, reason: REFUSAL_TEXT[opened.why] };
       }
 
       return { ok: true, paused: opened.paused ? await nameOf(opened.paused) : null };
+    },
+
+    chooseApp: async (project, caller, app): Promise<Opening> => {
+      const appDir = chosenAppOf(app);
+      const deps = engine();
+      if (appDir === null || !deps) {
+        return { ok: false, reason: appDir === null ? BAD_APP : NOT_AVAILABLE };
+      }
+
+      const switched = await switchApp(deps, { projectId: project.id, orgId: project.orgId, userId: caller.userId, appDir });
+
+      return switched === Switched.Restarted ? { ok: true, paused: null } : { ok: false, reason: NOT_RUNNING };
     }
   };
 }

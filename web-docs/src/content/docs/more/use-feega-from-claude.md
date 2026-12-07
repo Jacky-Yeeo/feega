@@ -82,7 +82,9 @@ For a project that runs in Feega Cloud, Claude drives the project's sandbox itse
 | `feega_open` | Wakes the project's sandbox and waits for it, up to 90 seconds. Claude calls it first | Starts the sandbox |
 | `feega_list_files`, `feega_search`, `feega_read_file` | Lists, searches and reads the files as they are in the editor now | Read only |
 | `feega_edit_file` | Edits a file through the editor, with a one-line summary, and returns the step to undo | Writes |
-| `feega_screenshot` | A screenshot of the live preview | Read only |
+| `feega_context` | Where you are: the page, the preview width and the selected element of each open editor, plus the routes of the app. Claude calls it right after `feega_open` | Read only |
+| `feega_routes` | The pages of the app with their params and example slugs | Read only |
+| `feega_screenshot` | A screenshot of any page, mobile or desktop, rendered in the sandbox with a headless browser. No editor needs to be open | Read only |
 | `feega_undo` | Reverts one of its edits through the editor's undo history | Writes |
 | `feega_say` | Shows a message to you in the editor: a note at the start, a question, a summary at the end | Message |
 

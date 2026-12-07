@@ -26,7 +26,10 @@ const STEP_RULES: Record<AskKind, StepRule | null> = {
   [AskKind.ListFiles]: { kind: StepKind.Read, label: (args) => `files in ${pathOrRoot(args)}` },
   [AskKind.SearchFiles]: { kind: StepKind.Read, label: (args) => `"${args?.query ?? ''}"` },
   [AskKind.Undo]: { kind: StepKind.Run, label: (args) => `undo of step ${args?.id ?? ''}` },
-  [AskKind.Say]: null
+  [AskKind.Say]: null,
+  [AskKind.Render]: { kind: StepKind.Screenshot, label: (args) => args?.route ?? '' },
+  [AskKind.Context]: null,
+  [AskKind.Routes]: { kind: StepKind.Read, label: () => 'the pages' }
 };
 
 const MESSAGE_KINDS: Record<SayKind, MessageKind> = {

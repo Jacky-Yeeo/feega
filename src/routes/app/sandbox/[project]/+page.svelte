@@ -1,14 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { AppReport } from '$lib/cloud/client/sandbox-failure';
   import BootStatus from '$lib/cloud/ui/BootStatus.svelte';
   import { Action, Phase, backoffMs, bootOf, enterEditor, noticeOf, pollMsOf, problemOf, viewOf, type Reply, type View } from '$lib/cloud/client/sandbox-view';
 
   let { data } = $props();
 
-  type Status = { state: string | null; sid: string | null; warnInMs: number | null; failedStage?: string | null; failedReason?: string | null };
+  type Status = { state: string | null; sid: string | null; warnInMs: number | null; failedStage?: string | null; failedReason?: string | null; app?: AppReport };
 
   const TICK_MS = 1000;
-  const post = (path: string, project: string = data.project) => fetch(`/api/cloud/sandbox/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project }) });
+  const post = (path: string, project: string = data.project, extra: Record<string, unknown> = {}) => fetch(`/api/cloud/sandbox/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project, ...extra }) });
 
   async function replyOf(response: Response): Promise<Reply> {
     const body = await response.json().catch(() => ({}));
@@ -24,7 +25,7 @@
   let retryAt = $state(0);
   let now = $state(Date.now());
 
-  const view = $derived(problem && !opening ? problem : viewOf({ state: status.state, warnInMs: status.warnInMs, member: data.member, opening, failure: { stage: status.failedStage ?? null, reason: status.failedReason ?? null } }));
+  const view = $derived(problem && !opening ? problem : viewOf({ state: status.state, warnInMs: status.warnInMs, member: data.member, opening, failure: { stage: status.failedStage ?? null, reason: status.failedReason ?? null }, app: status.app ?? null, sid: status.sid }));
   const waitMs = $derived(Math.max(0, retryAt - now));
   const boot = $derived(bootOf(view, waitMs));
   const toast = $derived(view.phase === Phase.Warning ? view : null);
@@ -71,6 +72,14 @@
     await poll();
   }
 
+  async function choose(app: string) {
+    const response = await post('app', data.project, { app }).catch(() => null);
+    if (response?.ok) {
+      status = { ...status, app: { state: 'starting', reason: null } };
+    }
+    await poll();
+  }
+
   async function act(action: Action) {
     if (action === Action.Swap && view.swap) {
       await post('stop', view.swap.projectId);
@@ -105,7 +114,7 @@
 
 <svelte:head><title>{data.name} - Feega</title></svelte:head>
 
-<BootStatus repo={data.name} phase={boot?.phase ?? EDITOR_LOADER} failure="" exit={null} refused={null} crash={null} problem={boot?.problem ?? null} onretry={() => act(view.action)} log={() => ''} />
+<BootStatus repo={data.name} phase={boot?.phase ?? EDITOR_LOADER} failure="" exit={null} refused={null} crash={null} problem={boot?.problem ?? null} onretry={() => act(view.action)} onchoose={choose} log={() => ''} />
 
 {#if notice}
   <aside class="toast" role="status" data-testid="sandbox-swap-notice">

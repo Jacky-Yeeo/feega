@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AskKind, MAX_FILE_CHARS, MAX_PNG_CHARS, SayKind, UNKNOWN_QUESTION } from '../../../../packages/share-protocol/src/ask';
+import { AskKind, MAX_FILE_CHARS, MAX_PNG_CHARS, SayKind, UNKNOWN_QUESTION, Viewport } from '../../../../packages/share-protocol/src/ask';
 import type { ChangeRow } from '../../messages';
 import { hostAnswers, type HostFacts } from './host-answers';
 import type { AgentPort } from './host-answers';
@@ -15,6 +15,9 @@ const facts = (over: Partial<HostFacts> = {}): HostFacts => ({
   selection: () => null,
   changes: () => [],
   screenshot: async () => null,
+  render: async () => ({ png: 'iVBOR' }),
+  view: async () => null,
+  pages: async () => [],
   read: async () => null,
   write: async () => null,
   files: async () => [],
@@ -204,5 +207,73 @@ describe('hostAnswers', () => {
 
     expect((await answer(AskKind.WriteFile, { path: 'a.ts', content: 'agent' })).error).toBeUndefined();
     expect(write).toHaveBeenCalledWith('a.ts', 'agent');
+  });
+});
+
+describe('hostAnswers for the page questions', () => {
+  it('renders the route in the viewport asked and answers the png', async () => {
+    const render = vi.fn(async () => ({ png: 'iVBOR' }));
+
+    const answered = await hostAnswers(facts({ render }))(AskKind.Render, { path: '', route: '/wiki/en/a/b', viewport: Viewport.Mobile });
+
+    expect(answered).toEqual({ text: null, png: 'iVBOR' });
+    expect(render).toHaveBeenCalledWith('/wiki/en/a/b', Viewport.Mobile);
+  });
+
+  it('refuses with the reason the render gave', async () => {
+    const answer = hostAnswers(facts({ render: async () => ({ error: 'The app did not answer at /x.' }) }));
+
+    expect((await answer(AskKind.Render, { path: '', route: '/x', viewport: Viewport.Desktop })).error).toBe('The app did not answer at /x.');
+  });
+
+  it('refuses a render above the png cap instead of dropping it silently', async () => {
+    const answer = hostAnswers(facts({ render: async () => ({ png: 'x'.repeat(MAX_PNG_CHARS + 1) }) }));
+
+    const answered = await answer(AskKind.Render, { path: '', route: '/', viewport: Viewport.Desktop });
+
+    expect(answered.png).toBeNull();
+    expect(answered.error).toMatch(/too large/);
+  });
+
+  it('refuses a render of a route that is not a path', async () => {
+    const render = vi.fn();
+
+    const answered = await hostAnswers(facts({ render }))(AskKind.Render, { path: '', route: '//evil.com' });
+
+    expect(answered.error).toBeTruthy();
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it('answers the context with each editor view, the selection, the dev server and the routes', async () => {
+    const answer = hostAnswers(
+      facts({
+        view: async () => `Feega selection\nsource: ${ROOT}/src/Hero.svelte:4:2\nselector: h1.title\npage: /wiki/en/a/b\npreview: 390px`,
+        selection: () => null,
+        status: () => ({ devServer: 'up' }),
+        pages: async () => [{ route: '/', dynamic: false }, { route: '/wiki/[lang]/[section]/[slug]', dynamic: true, sourced: ['/wiki/en/a/b'] }]
+      })
+    );
+
+    const context = JSON.parse((await answer(AskKind.Context)).text!);
+
+    expect(context.editors).toEqual([['Feega selection', 'source: src/Hero.svelte:4:2', 'selector: h1.title', 'page: /wiki/en/a/b', 'preview: 390px']]);
+    expect(context.devServer).toBe('up');
+    expect(context.routes).toEqual(['/', '/wiki/[lang]/[section]/[slug]']);
+  });
+
+  it('answers the context with no editor when none answers', async () => {
+    const context = JSON.parse((await hostAnswers(facts())(AskKind.Context)).text!);
+
+    expect(context.editors).toEqual([]);
+  });
+
+  it('answers the routes with params and the example slugs found', async () => {
+    const answer = hostAnswers(facts({ pages: async () => [{ route: '/', dynamic: false }, { route: '/wiki/[lang]/[slug]', dynamic: true, sourced: ['/wiki/en/a', '/wiki/it/b'] }] }));
+
+    expect((await answer(AskKind.Routes)).text).toBe('/\n/wiki/[lang]/[slug]  e.g. /wiki/en/a, /wiki/it/b');
+  });
+
+  it('says there are no routes when the project has none', async () => {
+    expect((await hostAnswers(facts())(AskKind.Routes)).text).toBe('No pages found.');
   });
 });

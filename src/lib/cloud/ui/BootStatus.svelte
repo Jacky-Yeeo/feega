@@ -7,10 +7,11 @@
   import { BootView, ProblemKind, bootViewOf, elapsedOf, type Problem } from '../client/boot-view';
   import { tailOf, type DevExit } from '../client/dev-exit';
   import { CrashAction, crashScreenOf, type Explained } from '../client/crash-screen';
+  import { frameworkIconPath } from '../../../../packages/desktop-ui/src/framework-logo';
 
-  type Props = { repo: string; phase: string; failure: string; exit: DevExit | null; refused: Refusal | null; crash: Explained | null; onretry: () => void; log: () => string; problem?: Problem | null };
+  type Props = { repo: string; phase: string; failure: string; exit: DevExit | null; refused: Refusal | null; crash: Explained | null; onretry: () => void; log: () => string; problem?: Problem | null; onchoose?: (dir: string) => void };
 
-  let { repo, phase, failure, exit, refused, crash, onretry, log, problem = null }: Props = $props();
+  let { repo, phase, failure, exit, refused, crash, onretry, log, problem = null, onchoose = () => undefined }: Props = $props();
 
   const view = $derived(bootViewOf(phase));
   const name = $derived(repo.split('/').pop() ?? repo);
@@ -40,6 +41,19 @@
   <AppHead title={problem.title} lead={repo} />
   <section class="fd-card" data-testid="boot-problem">
     <p class="cause">{problem.cause}</p>
+    {#if problem.choices?.length}
+      <ul class="choices" data-testid="app-choices">
+        {#each problem.choices as choice (choice.dir)}
+          {@const icon = frameworkIconPath(choice.framework)}
+          <li>
+            <button class="choice" type="button" onclick={() => onchoose(choice.dir || '.')} data-testid="app-choice">
+              {#if icon}<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={icon} /></svg>{/if}
+              <span>{choice.dir || '.'}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     {#if problem.errorId}
       <p class="error-id" data-testid="boot-error-id">Error ID {problem.errorId}</p>
     {/if}
@@ -134,6 +148,36 @@
 
   .cause {
     color: #fff;
+  }
+
+  .choices {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid var(--sx-pill);
+    border-radius: 12px;
+    background: transparent;
+    color: #fff;
+    font-family: var(--sx-mono);
+    font-size: var(--sx-fs-mono);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .choice svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
   }
 
   pre {

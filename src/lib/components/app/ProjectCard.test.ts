@@ -45,6 +45,11 @@ describe('project card', () => {
     expect(body).toContain('Running · 2 viewing');
   });
 
+  it('lights the dot only while the sandbox runs', () => {
+    expect(draw({ presence: [{ kind: PresenceKind.Sandbox, phase: SandboxPhase.Paused, viewers: 0 }] })).toMatch(/class="dot[^"]*\bidle\b/);
+    expect(draw({ presence: [{ kind: PresenceKind.Sandbox, phase: SandboxPhase.Running, viewers: 1 }] })).not.toMatch(/class="dot[^"]*\bidle\b/);
+  });
+
   it('opens a project with a repo in the browser', () => {
     expect(draw({})).toContain('href="/app/p/ada--site?ref=main"');
   });

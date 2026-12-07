@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { clientOf, launcherOf } from '../../../inspect/src/sources';
+import { clientOf, hostOfEnv, launcherOf } from '../../../inspect/src/sources';
 import { settingsWith, type SettingValue } from '../../../inspect/src/settings';
 import { Device, terminalEditor, fileInstallStore, installOf, nodeUsageEnabled, usageSession, UsageKind, type InstallStore, type Send } from '../../../inspect/src/host/usage';
 
@@ -20,8 +20,8 @@ const settingsAt = (cwd: string): Record<string, SettingValue> => {
 
 export function mcpUsage({ cwd, env, version, install = fileInstallStore(), send }: McpUsageHost) {
   const session = usageSession({
-    identity: () => ({ ...installOf(install), version, editor: terminalEditor(env), os: process.platform, arch: process.arch, device: Device.Cli }),
-    enabled: () => nodeUsageEnabled(env, settingsWith((row) => settingsAt(cwd)[row.key])),
+    identity: () => ({ ...installOf(install), version, editor: terminalEditor(env), ...hostOfEnv(env), os: process.platform, arch: process.arch, device: Device.Cli }),
+    enabled: () => nodeUsageEnabled(env, settingsWith((row) => settingsAt(cwd)[row.key]), version),
     send
   });
   session.begin();

@@ -10,7 +10,15 @@ export enum AskKind {
   ListFiles = 'list_files',
   SearchFiles = 'search_files',
   Undo = 'undo',
-  Say = 'say'
+  Say = 'say',
+  Render = 'render',
+  Context = 'context',
+  Routes = 'routes'
+}
+
+export enum Viewport {
+  Desktop = 'desktop',
+  Mobile = 'mobile'
 }
 
 export enum SayKind {
@@ -23,7 +31,7 @@ export type Answered = { text: string | null; png: string | null; error?: string
 
 export const ROOT_PATH = '';
 
-export type AskArgs = { path: string; content?: string; summary?: string; query?: string; id?: number; text?: string; say?: SayKind };
+export type AskArgs = { path: string; content?: string; summary?: string; query?: string; id?: number; text?: string; say?: SayKind; route?: string; viewport?: Viewport };
 
 export const ASK_PATH = '/ask';
 export const MAX_PNG_CHARS = 1_500_000;
@@ -31,6 +39,8 @@ export const MAX_FILE_CHARS = 1_000_000;
 export const SAY_MAX_CHARS = 1000;
 export const SUMMARY_MAX_CHARS = 200;
 export const QUERY_MAX_CHARS = 200;
+export const ROUTE_MAX_CHARS = 300;
+export const HOME_ROUTE = '/';
 export const ASK_KINDS: readonly string[] = Object.values(AskKind);
 export const NO_ANSWER: Answered = { text: null, png: null };
 
@@ -71,14 +81,16 @@ export enum Needs {
   FolderOrRoot,
   Query,
   StepId,
-  Message
+  Message,
+  Page
 }
 
-export type AgentRule = { level: Level; args: Needs; timeoutMs: number; journaled: boolean };
+export type AgentRule = { level: Level; args: Needs; timeoutMs: number; journaled: boolean; pngMaxChars?: number };
 
 const SHORT_ASK_MS = 10_000;
 const FILE_ASK_MS = 20_000;
 const LONG_ASK_MS = 30_000;
+const RENDER_ASK_MS = 60_000;
 const LEVELS: readonly string[] = [Level.Read, Level.Write, Level.Execute, Level.Admin];
 
 export const UNKNOWN_QUESTION = 'unknown question';
@@ -86,14 +98,17 @@ export const UNKNOWN_QUESTION = 'unknown question';
 export const AGENT_RULES: Record<AskKind, AgentRule> = {
   [AskKind.Selection]: { level: Level.Read, args: Needs.Nothing, timeoutMs: SHORT_ASK_MS, journaled: false },
   [AskKind.Changes]: { level: Level.Read, args: Needs.Nothing, timeoutMs: SHORT_ASK_MS, journaled: false },
-  [AskKind.Screenshot]: { level: Level.Read, args: Needs.Nothing, timeoutMs: LONG_ASK_MS, journaled: false },
+  [AskKind.Screenshot]: { level: Level.Read, args: Needs.Nothing, timeoutMs: LONG_ASK_MS, journaled: false, pngMaxChars: MAX_PNG_CHARS },
   [AskKind.ReadFile]: { level: Level.Read, args: Needs.Path, timeoutMs: FILE_ASK_MS, journaled: false },
   [AskKind.WriteFile]: { level: Level.Write, args: Needs.PathAndContent, timeoutMs: LONG_ASK_MS, journaled: true },
   [AskKind.Status]: { level: Level.Read, args: Needs.Nothing, timeoutMs: SHORT_ASK_MS, journaled: false },
   [AskKind.ListFiles]: { level: Level.Read, args: Needs.FolderOrRoot, timeoutMs: FILE_ASK_MS, journaled: false },
   [AskKind.SearchFiles]: { level: Level.Read, args: Needs.Query, timeoutMs: LONG_ASK_MS, journaled: false },
   [AskKind.Undo]: { level: Level.Write, args: Needs.StepId, timeoutMs: LONG_ASK_MS, journaled: false },
-  [AskKind.Say]: { level: Level.Write, args: Needs.Message, timeoutMs: SHORT_ASK_MS, journaled: false }
+  [AskKind.Say]: { level: Level.Write, args: Needs.Message, timeoutMs: SHORT_ASK_MS, journaled: false },
+  [AskKind.Render]: { level: Level.Read, args: Needs.Page, timeoutMs: RENDER_ASK_MS, journaled: false, pngMaxChars: MAX_PNG_CHARS },
+  [AskKind.Context]: { level: Level.Read, args: Needs.Nothing, timeoutMs: SHORT_ASK_MS, journaled: false },
+  [AskKind.Routes]: { level: Level.Read, args: Needs.Nothing, timeoutMs: FILE_ASK_MS, journaled: false }
 };
 
 export const LONGEST_ASK_MS = Math.max(...Object.values(AGENT_RULES).map((rule) => rule.timeoutMs));
@@ -106,7 +121,7 @@ export const levelAllows = (granted: Level, required: Level): boolean => LEVELS.
 
 export type Question = { ok: true; args?: AskArgs } | { ok: false };
 
-type Given = { path?: unknown; query?: unknown; id?: unknown; text?: unknown; say?: unknown };
+type Given = { path?: unknown; query?: unknown; id?: unknown; text?: unknown; say?: unknown; route?: unknown; viewport?: unknown };
 
 const SAY_KINDS: readonly string[] = Object.values(SayKind);
 
@@ -135,11 +150,24 @@ const messageOf = (given: Given): AskArgs | null => {
   return text !== '' && text.length <= SAY_MAX_CHARS && say ? { path: ROOT_PATH, text, say } : null;
 };
 
+const ROUTE_SHAPE = /^\/(?!\/)[A-Za-z0-9\-._~!$&'()*+,;=:@%/?#[\]]*$/;
+
+const VIEWPORTS: readonly string[] = Object.values(Viewport);
+
+const pageOf = (given: Given): AskArgs | null => {
+  const route = given.route === undefined ? HOME_ROUTE : given.route;
+  const viewport = given.viewport === undefined ? Viewport.Desktop : given.viewport;
+  const valid = typeof route === 'string' && route.length <= ROUTE_MAX_CHARS && ROUTE_SHAPE.test(route) && typeof viewport === 'string' && VIEWPORTS.includes(viewport);
+
+  return valid ? { path: ROOT_PATH, route, viewport: viewport as Viewport } : null;
+};
+
 const EXTRA_ARGS: Partial<Record<Needs, (given: Given) => AskArgs | null>> = {
   [Needs.FolderOrRoot]: folderOf,
   [Needs.Query]: queryOf,
   [Needs.StepId]: stepOf,
-  [Needs.Message]: messageOf
+  [Needs.Message]: messageOf,
+  [Needs.Page]: pageOf
 };
 
 export function questionOf(kind: AskKind, body: unknown): Question {

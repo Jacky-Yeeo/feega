@@ -1,4 +1,5 @@
 import { sandboxStore } from '$lib/server/cloud-sandbox/ledger-db';
+import { sandboxProvider } from '$lib/server/cloud-sandbox/runtime';
 import { sandboxDb } from '$lib/server/cloud-sandbox/service-db';
 import type { AbusePort } from './sandbox-abuse';
 
@@ -12,6 +13,7 @@ export function liveAbuse(): AbusePort {
     resolve: store.resolve,
     sessionsSince: store.allSessionsSince,
     reconcilesSince: store.reconcilesSince,
+    snapshots: async () => (await sandboxProvider()?.snapshots()) ?? [],
     emailOf: async (userId) => {
       const { data } = await db.from('profiles').select('email').eq('id', userId).maybeSingle();
 

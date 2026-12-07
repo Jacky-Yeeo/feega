@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appOf, Framework, Manager, NodeLine, planFile, PlanRefusal, PortPolicy, runPlan, textsWanted, type RepoFacts } from './run-plan';
+import { appChoicesIn, appOf, Framework, Manager, NodeLine, planFile, PlanRefusal, PortPolicy, runPlan, textsWanted, type RepoFacts } from './run-plan';
 
 const SANDBOX = { host: '0.0.0.0', port: 4174 };
 const LOOPBACK = { host: '127.0.0.1', port: 51234 };
@@ -77,7 +77,7 @@ const PLANS: { name: string; facts: RepoFacts; app?: string; want: object }[] = 
   {
     name: 'Create React App: only start, yarn classic, port and host through the environment',
     facts: repo({ 'package.json': { scripts: { start: 'react-scripts start', build: 'react-scripts build' }, dependencies: { 'react-scripts': '5' } } }, ['yarn.lock']),
-    want: { framework: Framework.Cra, manager: Manager.Yarn, install: ['npx', '-y', 'yarn@1', 'install', '--non-interactive', '--silent'], dev: ['npx', '-y', 'yarn@1', 'run', 'start'], env: expect.objectContaining({ PORT: '4174', HOST: '0.0.0.0', BROWSER: 'none' }) }
+    want: { framework: Framework.Cra, manager: Manager.Yarn, install: ['npx', '-y', 'yarn@1', 'install', '--non-interactive', '--silent', '--ignore-engines'], dev: ['npx', '-y', 'yarn@1', 'run', 'start'], env: expect.objectContaining({ PORT: '4174', HOST: '0.0.0.0', BROWSER: 'none' }) }
   },
   {
     name: 'Astro',
@@ -287,6 +287,37 @@ describe('a package.json with no dev script', () => {
   });
 });
 
+describe('a root that holds no app of its own', () => {
+  const CONTAINER = repo(
+    {
+      'package.json': { name: 'bulletproof', scripts: { prepare: 'husky' } },
+      'apps/react-vite/package.json': { scripts: { dev: 'vite' }, devDependencies: { vite: '6' } },
+      'apps/nextjs-app/package.json': { scripts: { dev: 'next dev' }, dependencies: { next: '15' } }
+    },
+    ['package-lock.json']
+  );
+
+  it('asks which app of the folders below to run, instead of refusing for a missing root script', () => {
+    expect(runPlan(CONTAINER, null, SANDBOX)).toMatchObject({ ok: false, refusal: PlanRefusal.ChooseApp, apps: ['apps/nextjs-app', 'apps/react-vite'] });
+  });
+
+  it('runs the only app below, with no question', () => {
+    const one = repo({ 'package.json': { scripts: { prepare: 'husky' } }, 'templates/basic/package.json': { scripts: { dev: 'vite' }, devDependencies: { vite: '6' } } }, ['package-lock.json']);
+
+    expect(runPlan(one, null, SANDBOX)).toMatchObject({ ok: true, appDir: 'templates/basic', framework: Framework.Vite });
+  });
+
+  it('still plans the root when the root has a dev script of its own', () => {
+    const rooted = repo({ 'package.json': { scripts: { dev: 'node server.js' } }, 'examples/web/package.json': { scripts: { dev: 'vite' }, devDependencies: { vite: '6' } } }, ['package-lock.json']);
+
+    expect(runPlan(rooted, null, SANDBOX)).toMatchObject({ ok: true, appDir: '' });
+  });
+
+  it('still refuses with the scripts to pick from when nothing below is an app either', () => {
+    expect(runPlan(repo({ 'package.json': { scripts: { build: 'x' } } }), null, SANDBOX)).toMatchObject({ ok: false, refusal: PlanRefusal.NoScript });
+  });
+});
+
 describe('Node version', () => {
   const withNode = (texts: Texts) => runPlan(repo({ 'package.json': { scripts: { dev: 'vite' }, devDependencies: { vite: '6' } }, ...texts }), null, SANDBOX);
 
@@ -346,5 +377,18 @@ describe('the files a plan reads', () => {
 
   it('reads the manifests and version files only', () => {
     expect(textsWanted(['package.json', 'pnpm-lock.yaml', 'apps/web/package.json', '.nvmrc', 'next.config.ts'])).toEqual(['package.json', 'apps/web/package.json', '.nvmrc']);
+  });
+});
+
+describe('appChoicesIn', () => {
+  it('lists each app folder with its framework, the way the host plans them', () => {
+    expect(appChoicesIn(TWO_APPS)).toEqual([
+      { dir: 'apps/docs', framework: Framework.Astro },
+      { dir: 'apps/web', framework: Framework.Next }
+    ]);
+  });
+
+  it('is empty when no folder holds an app', () => {
+    expect(appChoicesIn(repo({ 'package.json': { scripts: { prepare: 'x' } } }))).toEqual([]);
   });
 });

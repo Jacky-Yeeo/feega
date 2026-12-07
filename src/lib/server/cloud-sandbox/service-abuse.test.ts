@@ -5,7 +5,7 @@ import { Subject } from './anomaly';
 import { HOUR_MS } from './limits';
 import { sandboxStore } from './ledger-db';
 import { SandboxState } from './states';
-import { Outcome, openSandbox, stopSandbox, type Deps, type OpenInput } from './service';
+import { Outcome, Refusal, nameOf, openSandbox, stopSandbox, type Deps, type OpenInput } from './service';
 import { fakeProvider } from './testing/fake-provider';
 
 const NOW = Date.UTC(2026, 11, 6, 12, 0, 0);
@@ -51,7 +51,7 @@ function setup() {
   return { deps, provider, store, crowd };
 }
 
-const untouched = (provider: ReturnType<typeof fakeProvider>) => provider.calls.filter((call) => ['create', 'wake', 'run', 'write'].includes(call.op));
+const untouched = (provider: ReturnType<typeof fakeProvider>) => provider.calls.filter((call) => ['create', 'run', 'write'].includes(call.op));
 
 describe('opening a sandbox past the abuse gate', () => {
   it('refuses an unconfirmed email without touching the provider', async () => {
@@ -106,12 +106,22 @@ describe('opening a sandbox past the abuse gate', () => {
     expect(provider.calls.some((call) => call.op === 'stop')).toBe(true);
   });
 
-  it('wakes the paused sandbox again later by swapping back', async () => {
+  it('refuses to swap away from a sandbox that holds unsaved changes, and stops nothing', async () => {
+    const { deps, store, provider } = setup();
+    await openSandbox(deps, input());
+    provider.setChanges(nameOf(ORG, PROJECT), 2);
+
+    expect(await openSandbox(deps, input({ project: OTHER }))).toEqual({ outcome: Outcome.Refused, why: Refusal.UnsavedChanges, retryAtMs: null, rival: PROJECT });
+    expect((await store.byProject(PROJECT))?.state).toBe(SandboxState.Installing);
+    expect(await store.byProject(OTHER_PROJECT)).toBeNull();
+  });
+
+  it('opens the paused sandbox again later by swapping back', async () => {
     const { deps, store } = setup();
     await openSandbox(deps, input());
     await openSandbox(deps, input({ project: OTHER }));
 
-    expect(await openSandbox(deps, input())).toMatchObject({ outcome: Outcome.Waking, paused: OTHER_PROJECT });
+    expect(await openSandbox(deps, input())).toMatchObject({ outcome: Outcome.Started, paused: OTHER_PROJECT });
     expect((await store.byProject(OTHER_PROJECT))?.state).toBe(SandboxState.Stopped);
   });
 

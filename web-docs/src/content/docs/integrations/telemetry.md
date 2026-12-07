@@ -131,7 +131,8 @@ Code, class names, property values, text, file names and paths (only the extensi
 - **Extension:** set `feegaInspect.telemetry` to off in Settings. It is also off whenever VS Code
   telemetry is off (`telemetry.telemetryLevel` set to `off`).
 - **`npx feega`:** set `FEEGA_TELEMETRY=0`, `DO_NOT_TRACK=1` or `FEEGA_INTERNAL=1` in the environment. The
-  `feegaInspect.telemetry` entry in `.feega/settings.json` works too.
+  `feegaInspect.telemetry` entry in `.feega/settings.json` works too. A local build with the placeholder
+  version `0.3.0` or `0.0.0` sends nothing unless `FEEGA_TELEMETRY=1`.
 
 - **Cloud:** the browser setting Do Not Track, or `localStorage['feega-telemetry'] = '0'`.
 

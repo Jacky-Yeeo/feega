@@ -4,7 +4,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { fakeDb } from '$lib/server/cloud/testing/fake-db';
 import { liveOf } from './live';
 import { placesIn } from './ports-db';
-import { Surface, type Asker, type ProjectInfo } from './ports';
+import { ProjectSandbox, Surface, type Asker, type ProjectInfo } from './ports';
 import { buildServer } from './tools';
 
 const ORG = 'org-1';
@@ -19,11 +19,11 @@ async function editThrough(teamProjectId: string | null) {
   const relay: Asker = vi.fn(async () => ({ text: 'written', png: null }));
   const repo = { read: vi.fn(async () => ''), edit: vi.fn(async () => ({ commitUrl: 'https://github.com/acme/shop/commit/abc' })) };
   const ports = {
-    projects: { list: async () => [SHOP], find: async () => SHOP, presence: async () => [] },
+    projects: { list: async () => [{ ...SHOP, sandbox: ProjectSandbox.NeverOpened, attached: false, viewers: 0 }], find: async () => SHOP, presence: async () => [] },
     repo,
     live: liveOf({ places: (project) => placesIn(db, project), askers: { [Surface.Relay]: relay, [Surface.Cloud]: vi.fn() as unknown as Asker } }),
     cloud: { link: async () => ({ ok: false as const, reason: 'none' }), liveLink: (id: string) => `https://oh.feega.app/s/${id}` },
-    sandbox: { status: vi.fn(), open: vi.fn() },
+    sandbox: { status: vi.fn(), open: vi.fn(), chooseApp: vi.fn() },
     clock: { now: () => 0, sleep: async () => undefined },
     audit: { record: async () => undefined }
   };

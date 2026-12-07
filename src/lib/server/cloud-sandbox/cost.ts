@@ -34,6 +34,10 @@ export function runningCost({ startedAtMs }: { startedAtMs: number }, nowMs: num
   return bookSession({ durationMs: null, activeCpuMs: null, deadlineWallMs: Math.max(0, nowMs - startedAtMs) }).micros;
 }
 
+export function snapshotMicrosPerMonth(bytes: number): number {
+  return Math.round((bytes / BYTES_PER_GB) * SNAPSHOT_MICROS_PER_GB_MONTH);
+}
+
 export function snapshotMicrosPerDay(bytes: number | null): number {
   if (!bytes) {
     return 0;

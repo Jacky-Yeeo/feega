@@ -3,7 +3,7 @@ import { fakeDb } from '$lib/server/cloud/testing/fake-db';
 import { IDLE_WINDOW_MS, SANDBOX_TIMEOUT_MS, STOP_ATTEMPTS, STUCK_MS } from './limits';
 import { sandboxStore } from './ledger-db';
 import { RunState } from './provider';
-import { Outcome, Refusal, StopResult, activity, nameOf, openSandbox, statusOf, stopSandbox, type Deps, type OpenInput } from './service';
+import { Outcome, Readiness, Refusal, StopCause, StopResult, Switched, activity, nameOf, openSandbox, statusOf, stopSandbox, switchApp, type Deps, type OpenInput } from './service';
 import { SandboxState } from './states';
 import { fakeProvider } from './testing/fake-provider';
 import { ROOMY_ALLOWANCE, TRUSTED_ACCOUNT } from './testing/trusted';
@@ -50,7 +50,7 @@ function setup(env: Record<string, string | undefined> = READY_ENV) {
   return { deps, provider, store, db, clock, touched, closed, started, ended, expiry, setFresh: (sid: string | null) => (fresh = sid) };
 }
 
-const mutating = (calls: { op: string }[]) => calls.filter((call) => ['create', 'wake', 'run', 'write', 'extend', 'retarget', 'stop', 'remove'].includes(call.op));
+const mutating = (calls: { op: string }[]) => calls.filter((call) => ['create', 'run', 'write', 'extend', 'retarget', 'stop', 'remove'].includes(call.op));
 
 describe('opening a sandbox', () => {
   it('is refused, with no provider call, for an org that is not on the allow-list', async () => {
@@ -268,11 +268,11 @@ describe('stopping a sandbox', () => {
 
     const opened = await openSandbox(deps, input());
 
-    expect(opened).toMatchObject({ outcome: Outcome.Waking });
+    expect(opened).toMatchObject({ outcome: Outcome.Started });
   });
 });
 
-describe('waking a stopped sandbox', () => {
+describe('opening a stopped sandbox', () => {
   async function asleep() {
     const world = setup();
     await openSandbox(world.deps, input());
@@ -285,23 +285,24 @@ describe('waking a stopped sandbox', () => {
     return world;
   }
 
-  it('resumes explicitly, replaces the network policy with one that brokers no token, and restarts the host on a fresh share', async () => {
+  it('removes what is left, then creates fresh from the base snapshot: nothing is resumed', async () => {
     const { deps, provider } = await asleep();
+    deps.baseSnapshotId = 'snap_base';
 
-    const woke = await openSandbox(deps, input({ githubToken: 'ghs_2' }));
+    const opened = await openSandbox(deps, input({ githubToken: 'ghs_2' }));
 
-    expect(woke).toEqual({ outcome: Outcome.Waking, sid: 'sid2', state: SandboxState.Starting });
-    expect(provider.calls.map((call) => call.op).filter((op) => ['wake', 'retarget', 'run'].includes(op))).toEqual(['wake', 'retarget', 'run', 'run']);
-    expect(JSON.stringify(provider.calls.find((call) => call.op === 'retarget')!.args)).not.toContain('ghs_');
-    expect((provider.calls.filter((call) => call.op === 'run').at(-1)!.args as { env: Record<string, string> }).env.FEEGA_SHARE_SID).toBe('sid2');
+    expect(opened).toEqual({ outcome: Outcome.Started, sid: 'sid2', state: SandboxState.Installing });
+    expect(provider.calls.map((call) => call.op).filter((op) => ['remove', 'create'].includes(op))).toEqual(['remove', 'create']);
+    expect(provider.calls.some((call) => call.op === 'wake')).toBe(false);
+    expect(provider.calls.find((call) => call.op === 'create')!.args).toMatchObject({ baseSnapshotId: 'snap_base' });
   });
 
-  it('never reuses the old share on wake: the relay ended it when the host stopped, even if the database still says live', async () => {
+  it('never reuses the old share: the relay ended it when the host stopped, even if the database still says live', async () => {
     const { deps, store } = await asleep();
 
-    const woke = await openSandbox(deps, input());
+    const opened = await openSandbox(deps, input());
 
-    expect(woke).toMatchObject({ sid: 'sid2' });
+    expect(opened).toMatchObject({ sid: 'sid2' });
     expect((await store.byProject(PROJECT))!.shareSessionId).toBe('sid2');
   });
 
@@ -309,59 +310,63 @@ describe('waking a stopped sandbox', () => {
     const { deps, store, ended } = await asleep();
     ended.add('sid1');
 
-    const woke = await openSandbox(deps, input());
+    await openSandbox(deps, input());
 
-    expect(woke).toEqual({ outcome: Outcome.Waking, sid: 'sid2', state: SandboxState.Starting });
     expect((await store.byProject(PROJECT))!.shareSessionId).toBe('sid2');
   });
 
-  it('starts a fresh share when the old session has expired', async () => {
-    const { deps, expiry } = await asleep();
-    expiry.ms = NOW - 1;
+  it('needs a commit to clone, because the files are not kept', async () => {
+    const { deps, provider } = await asleep();
 
-    expect(await openSandbox(deps, input())).toMatchObject({ sid: 'sid2' });
+    expect(await openSandbox(deps, input({ sha: null }))).toEqual({ outcome: Outcome.Refused, why: Refusal.NoCommit });
+    expect(provider.calls.some((call) => call.op === 'create')).toBe(false);
   });
 
-  it('installs the pinned host before starting it, and records the version', async () => {
-    const { deps, provider, store } = await asleep();
-    const row = (await store.byProject(PROJECT))!;
-    await store.move(row.id, [SandboxState.Stopped], SandboxState.Stopped, { hostVersion: 'feega@0.5.0' });
-    await store.move(row.id, [SandboxState.Stopped], SandboxState.Stopped);
-    provider.calls.length = 0;
-
-    await openSandbox(deps, input());
-
-    const scripts = provider.calls.filter((call) => call.op === 'run').map((call) => (call.args as { args: string[] }).args.join(' '));
-    expect(scripts[0]).toContain('npm install');
-    expect(scripts[0]).toContain('feega@0.5.9');
-    expect(scripts[1]).toContain('nohup node');
-    expect((await store.byProject(PROJECT))!.hostVersion).toBe('feega@0.5.9');
-  });
-
-  it('keeps the new share, the new session and the start time even when the status poll flips the row to running first', async () => {
-    const { deps, provider, store, clock } = await asleep();
-    const name = nameOf(ORG, PROJECT);
-    const wake = provider.wake;
-    provider.wake = async (target) => {
-      const view = await wake(target);
-      provider.setStage(name, 'ready');
-      await statusOf(deps, { projectId: PROJECT });
-
-      return view;
-    };
-    clock.nowMs = NOW + 3 * 3_600_000;
-
-    await openSandbox(deps, input());
-
-    expect(await store.byProject(PROJECT)).toMatchObject({ state: SandboxState.Running, shareSessionId: 'sid2', startedAtMs: clock.nowMs });
-  });
-
-  it('wakes once when two members click at the same time', async () => {
+  it('creates once when two members click at the same time', async () => {
     const { deps, provider } = await asleep();
 
     await Promise.all([openSandbox(deps, input()), openSandbox(deps, input({ userId: 'bo' }))]);
 
-    expect(provider.calls.filter((call) => call.op === 'wake')).toHaveLength(1);
+    expect(provider.calls.filter((call) => call.op === 'create')).toHaveLength(1);
+  });
+});
+
+describe('stopping a sandbox that holds unsaved changes', () => {
+  async function running() {
+    const world = setup();
+    await openSandbox(world.deps, input());
+    world.provider.setStage(nameOf(ORG, PROJECT), 'ready');
+    await statusOf(world.deps, { projectId: PROJECT });
+
+    return { ...world, name: nameOf(ORG, PROJECT) };
+  }
+
+  const refusing = [StopCause.User, StopCause.Idle, StopCause.Overdue, StopCause.Swap];
+  const forcing = [StopCause.Confirmed, StopCause.Expired, StopCause.Capped, StopCause.Restop, StopCause.Stray];
+
+  it.each(refusing)('refuses to stop on %s, leaves it running, and counts the changes', async (cause) => {
+    const { deps, store, provider, name } = await running();
+    provider.setChanges(name, 2);
+
+    const result = await stopSandbox(deps, (await store.byProject(PROJECT))!, cause);
+
+    expect(result).toBe(StopResult.Unsaved);
+    expect(provider.boxes.get(name)!.state).toBe(RunState.Running);
+    expect((await store.byProject(PROJECT))!.state).toBe(SandboxState.Running);
+  });
+
+  it.each(forcing)('stops on %s whatever it holds', async (cause) => {
+    const { deps, store, provider, name } = await running();
+    provider.setChanges(name, 2);
+
+    expect(await stopSandbox(deps, (await store.byProject(PROJECT))!, cause)).toBe(StopResult.Stopped);
+    expect(provider.boxes.get(name)!.state).toBe(RunState.Stopped);
+  });
+
+  it.each(refusing)('stops on %s when there is nothing to lose', async (cause) => {
+    const { deps, store } = await running();
+
+    expect(await stopSandbox(deps, (await store.byProject(PROJECT))!, cause)).toBe(StopResult.Stopped);
   });
 });
 
@@ -492,22 +497,6 @@ describe('the status', () => {
     expect(await statusOf(deps, { projectId: PROJECT })).toMatchObject({ state: SandboxState.Failed, failedStage: 'timeout', failedReason: expect.stringContaining('15 minutes') });
   });
 
-  it('measures the ceiling from the wake, not from the first start hours earlier', async () => {
-    const { deps, provider, store, clock } = setup();
-    await openSandbox(deps, input());
-    const row = (await store.byProject(PROJECT))!;
-    await store.move(row.id, [SandboxState.Installing], SandboxState.Stopped, { stoppedAtMs: NOW });
-    provider.kill(nameOf(ORG, PROJECT));
-    clock.nowMs = NOW + 3 * STUCK_MS;
-    provider.wake = async () => new Promise(() => undefined);
-
-    void openSandbox(deps, input());
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    provider.setStage(nameOf(ORG, PROJECT), 'starting');
-
-    expect(await statusOf(deps, { projectId: PROJECT })).toMatchObject({ state: SandboxState.Starting });
-  });
-
   it('keeps waiting before the ceiling', async () => {
     const { deps, provider, clock } = setup();
     await openSandbox(deps, input());
@@ -535,6 +524,33 @@ describe('the status', () => {
     expect(await statusOf(deps, { projectId: PROJECT })).toMatchObject({ state: SandboxState.Running, app: { state: 'up', reason: null } });
   });
 
+  it('is ready-no-app, not live, when the stage says the share is live but the app is not', async () => {
+    const { deps, provider } = setup();
+    await openSandbox(deps, input());
+    provider.setStage(nameOf(ORG, PROJECT), 'ready-no-app');
+    provider.setApp(nameOf(ORG, PROJECT), 'down:feega: this repository holds 9 apps: choose one');
+
+    expect(await statusOf(deps, { projectId: PROJECT })).toMatchObject({ state: SandboxState.Running, readiness: Readiness.NoApp });
+  });
+
+  it('is live only while the app answers', async () => {
+    const { deps, provider } = setup();
+    await openSandbox(deps, input());
+    provider.setStage(nameOf(ORG, PROJECT), 'ready');
+    provider.setApp(nameOf(ORG, PROJECT), 'up');
+
+    expect(await statusOf(deps, { projectId: PROJECT })).toMatchObject({ readiness: Readiness.Live });
+  });
+
+  it('turns ready-no-app when the app dies after the sandbox went live', async () => {
+    const { deps, provider } = setup();
+    await openSandbox(deps, input());
+    provider.setStage(nameOf(ORG, PROJECT), 'ready');
+    provider.setApp(nameOf(ORG, PROJECT), 'down:The app is not answering');
+
+    expect(await statusOf(deps, { projectId: PROJECT })).toMatchObject({ readiness: Readiness.NoApp });
+  });
+
   it('asks nothing of the sandbox about the app until it runs', async () => {
     const { deps, provider } = setup();
     await openSandbox(deps, input());
@@ -546,7 +562,7 @@ describe('the status', () => {
   it('is unknown for a project that never opened one', async () => {
     const { deps } = setup();
 
-    expect(await statusOf(deps, { projectId: PROJECT })).toEqual({ state: null, sid: null, deadlineMs: null, warnInMs: null, failedStage: null, failedReason: null, app: null });
+    expect(await statusOf(deps, { projectId: PROJECT })).toEqual({ state: null, sid: null, deadlineMs: null, warnInMs: null, failedStage: null, failedReason: null, app: null, readiness: null });
   });
 });
 
@@ -555,5 +571,54 @@ describe('the sandbox name', () => {
     expect(nameOf(ORG, PROJECT)).toBe(nameOf(ORG, PROJECT));
     expect(nameOf(ORG, PROJECT)).toMatch(/^fs-[0-9a-f]{24}$/);
     expect(nameOf(ORG, PROJECT)).not.toBe(nameOf(ORG, '44444444-4444-4444-8444-444444444444'));
+  });
+});
+
+describe('the app a sandbox opens', () => {
+  const runsOf = (calls: { op: string; args?: unknown }[]) => calls.filter((call) => call.op === 'run').map((call) => JSON.stringify(call.args));
+
+  it('is named to the host the first time the sandbox boots', async () => {
+    const { deps, provider } = setup();
+
+    await openSandbox(deps, input({ appDir: 'apps/web' }));
+
+    expect(runsOf(provider.calls).join('\n')).toContain('export FEEGA_APP=apps/web');
+  });
+
+  it('is named to the host again when a stopped sandbox wakes', async () => {
+    const { deps, provider, store } = setup();
+    await openSandbox(deps, input());
+    const row = (await store.byProject(PROJECT))!;
+    await store.move(row.id, [SandboxState.Installing], SandboxState.Stopped);
+    provider.calls.length = 0;
+
+    await openSandbox(deps, input({ appDir: 'apps/docs' }));
+
+    expect(runsOf(provider.calls).join('\n')).toContain('export FEEGA_APP=apps/docs');
+  });
+
+  it('restarts the host of a running sandbox on the chosen app, on the same share', async () => {
+    const { deps, provider } = setup();
+    await openSandbox(deps, input());
+    provider.setStage(nameOf(ORG, PROJECT), 'ready');
+    await statusOf(deps, { projectId: PROJECT });
+    provider.calls.length = 0;
+
+    expect(await switchApp(deps, { projectId: PROJECT, orgId: ORG, userId: 'ada', appDir: 'apps/web' })).toBe(Switched.Restarted);
+
+    const text = runsOf(provider.calls).join('\n');
+    expect(text).toContain('export FEEGA_APP=apps/web');
+    expect(text).toContain('rm -f /vercel/feega.pid');
+    expect(text).toContain('FEEGA_SHARE_SID');
+    expect(text).toContain('host-sid1');
+  });
+
+  it('is not switched when the sandbox is not running', async () => {
+    const { deps, provider } = setup();
+    await openSandbox(deps, input());
+    provider.calls.length = 0;
+
+    expect(await switchApp(deps, { projectId: PROJECT, orgId: ORG, userId: 'ada', appDir: 'apps/web' })).toBe(Switched.NotRunning);
+    expect(mutating(provider.calls)).toEqual([]);
   });
 });

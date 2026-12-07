@@ -1,6 +1,7 @@
-import { runningCost } from '$lib/server/cloud-sandbox/cost';
+import { runningCost, snapshotMicrosPerMonth } from '$lib/server/cloud-sandbox/cost';
 import type { SandboxRow } from '$lib/server/cloud-sandbox/ledger-db';
-import { ALERT_RUNNING_MS, HOUR_MS } from '$lib/server/cloud-sandbox/limits';
+import { ALERT_RUNNING_MS, HOUR_MS, SNAPSHOT_ALERT_BYTES } from '$lib/server/cloud-sandbox/limits';
+import type { ProviderSnapshot } from '$lib/server/cloud-sandbox/provider';
 import { ORPHAN_ACTIONS, type ReconcileRow } from '$lib/server/cloud-sandbox/reconcile';
 import { SandboxState } from '$lib/server/cloud-sandbox/states';
 
@@ -21,8 +22,11 @@ export type SandboxStats = {
   recent: ReconcileRow[];
 };
 
+export type SnapshotStats = { count: number; gigabytes: number; monthlyMicros: number; alert: boolean };
+
 type Input = { sessions: SpendSession[]; reconciles: ReconcileRow[]; rows: SandboxRow[]; nowMs: number };
 
+const BYTES_PER_GB = 1_000_000_000;
 const DAY_MS = 24 * HOUR_MS;
 const WEEK_MS = 7 * DAY_MS;
 const RECENT_ACTIONS = 20;
@@ -60,4 +64,10 @@ export function sandboxStatsOf({ sessions, reconciles, rows, nowMs }: Input): Sa
     alert: overTwoHours.length > 0 || stopFailed > 0 || orphansToday > 0,
     recent: [...reconciles].sort((a, b) => b.atMs - a.atMs).slice(0, RECENT_ACTIONS)
   };
+}
+
+export function snapshotStatsOf(snapshots: ProviderSnapshot[]): SnapshotStats {
+  const bytes = snapshots.reduce((sum, one) => sum + one.sizeBytes, 0);
+
+  return { count: snapshots.length, gigabytes: bytes / BYTES_PER_GB, monthlyMicros: snapshotMicrosPerMonth(bytes), alert: bytes > SNAPSHOT_ALERT_BYTES };
 }

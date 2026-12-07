@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT_RULES, ASK_KINDS, AskKind, Level, MAX_FILE_CHARS, MAX_PNG_CHARS, SAY_MAX_CHARS, SayKind, answeredOf, argsOf, isAskKind, isLevel, levelAllows, questionOf } from './ask';
+import { AGENT_RULES, ASK_KINDS, AskKind, Level, MAX_FILE_CHARS, MAX_PNG_CHARS, ROUTE_MAX_CHARS, SAY_MAX_CHARS, SayKind, Viewport, answeredOf, argsOf, isAskKind, isLevel, levelAllows, questionOf } from './ask';
 import { Access } from './file-path';
 import { FRAME_PAYLOADS, FrameType, Payload } from './frame';
 import { signToken, verifyToken, TokenFault, type Claims } from './token';
@@ -10,7 +10,7 @@ const agent = (over: Partial<Claims> = {}): Claims => ({ sid: 'abcdefghij', role
 
 describe('ask kinds', () => {
   it('lists the questions the MCP can put to a host', () => {
-    expect([...ASK_KINDS].sort()).toEqual(['changes', 'list_files', 'read_file', 'say', 'screenshot', 'search_files', 'selection', 'status', 'undo', 'write_file']);
+    expect([...ASK_KINDS].sort()).toEqual(['changes', 'context', 'list_files', 'read_file', 'render', 'routes', 'say', 'screenshot', 'search_files', 'selection', 'status', 'undo', 'write_file']);
   });
 
   it('recognises only those', () => {
@@ -115,6 +115,35 @@ describe('questionOf for the agent tools', () => {
 
   it('keeps the one line summary of a write', () => {
     expect(questionOf(AskKind.WriteFile, { path: 'a.ts', content: 'x', summary: 'Shorten the headline' })).toEqual({ ok: true, args: { path: 'a.ts', content: 'x', summary: 'Shorten the headline' } });
+  });
+});
+
+describe('questionOf for the page questions', () => {
+  it('renders the home page on desktop when nothing is said', () => {
+    expect(questionOf(AskKind.Render, {})).toEqual({ ok: true, args: { path: '', route: '/', viewport: Viewport.Desktop } });
+  });
+
+  it('keeps a route with its query and a mobile viewport', () => {
+    expect(questionOf(AskKind.Render, { route: '/wiki/en/a/b?x=1', viewport: 'mobile' })).toEqual({ ok: true, args: { path: '', route: '/wiki/en/a/b?x=1', viewport: Viewport.Mobile } });
+  });
+
+  it('refuses a route that leaves the app or is not a path', () => {
+    ['//evil.com', 'http://evil.com', '/a b', '/a\\b', 'wiki', `/${'a'.repeat(ROUTE_MAX_CHARS)}`, 4].forEach((route) => expect(questionOf(AskKind.Render, { route })).toEqual({ ok: false }));
+  });
+
+  it('refuses a viewport that is not known', () => {
+    expect(questionOf(AskKind.Render, { viewport: 'watch' })).toEqual({ ok: false });
+  });
+
+  it('needs nothing to read the context or the routes', () => {
+    expect(questionOf(AskKind.Context, null)).toEqual({ ok: true });
+    expect(questionOf(AskKind.Routes, null)).toEqual({ ok: true });
+  });
+
+  it('reads at the read level, and gives a render a png cap and the longest wait', () => {
+    expect(AGENT_RULES[AskKind.Render]).toMatchObject({ level: Level.Read, pngMaxChars: MAX_PNG_CHARS });
+    expect(AGENT_RULES[AskKind.Render].timeoutMs).toBeGreaterThan(AGENT_RULES[AskKind.Screenshot].timeoutMs);
+    [AskKind.Context, AskKind.Routes].forEach((kind) => expect(AGENT_RULES[kind].level).toBe(Level.Read));
   });
 });
 

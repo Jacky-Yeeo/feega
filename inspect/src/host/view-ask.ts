@@ -9,10 +9,10 @@ export function viewAsker(post: (message: ViewMessage) => unknown) {
   let next = 0;
 
   return {
-    ask: (ask: AgentAsk, selection: boolean): Promise<ViewAnswer | null> =>
+    ask: (ask: AgentAsk, selection: boolean, timeoutMs = ASK_TIMEOUT_MS): Promise<ViewAnswer | null> =>
       new Promise((resolve) => {
         const id = ++next;
-        const timer = setTimeout(() => (waiting.delete(id), resolve(null)), ASK_TIMEOUT_MS);
+        const timer = setTimeout(() => (waiting.delete(id), resolve(null)), timeoutMs);
         waiting.set(id, (answer) => (clearTimeout(timer), resolve(answer)));
         post({ kind: ToView.AgentAsk, id, ask, selection });
       }),

@@ -3,7 +3,7 @@
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import { sharePathOf } from '$lib/cloud/links';
-  import { PresenceKind, type ProjectCard } from '$lib/projects/card';
+  import { PresenceKind, SandboxPhase, type Presence, type ProjectCard } from '$lib/projects/card';
   import { CardAction, actionsOf } from '$lib/projects/card-actions';
   import { desktopLinkOf, projectPathOf } from '$lib/projects/paths';
   import { presenceText } from '$lib/projects/presence-text';
@@ -11,6 +11,7 @@
   import { frameworkIconPath } from '../../../../packages/desktop-ui/src/framework-logo';
 
   const COPIED_MS = 1500;
+  const isLit = (presence: Presence) => presence.kind !== PresenceKind.Idle && (presence.kind !== PresenceKind.Sandbox || presence.phase === SandboxPhase.Running);
 
   let { project, now = new Date() }: { project: ProjectCard; now?: Date } = $props();
 
@@ -42,7 +43,7 @@
           {#if 'avatar' in presence && presence.avatar}
             <img class="presence-face" src={presence.avatar} alt="" referrerpolicy="no-referrer" />
           {:else}
-            <span class="dot" class:idle={presence.kind === PresenceKind.Idle}></span>
+            <span class="dot" class:idle={!isLit(presence)}></span>
           {/if}
           {presenceText(presence, now)}
         </li>

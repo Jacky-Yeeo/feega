@@ -42,7 +42,7 @@ Found my-app (Next.js) in ./apps/web
 
 With several projects found, each one is listed, then the dashboard. The dashboard is the same home that opens where there is no project. Feega waits as long as you take. It does not ask without a terminal (CI, pipes, agents), or when you give a `dir`, `--open` or `--yes`.
 
-Run it in a terminal where there is no web project (your home folder, Desktop, an empty folder) and it opens the Feega home in the browser: your recent projects, web apps found in common code folders, a path field, and New project. Pick one and the same `npx feega` switches to editing it. The scan stays on your machine. Feega prints why it found no app (a Python project, a lone `index.html`, nothing) and the address. Without a terminal it prints that reason instead. An invalid `package.json` or an API project stops with its message.
+Run it in a terminal where there is no web project (your home folder, Desktop, an empty folder) and it opens the Feega home in the browser: your recent projects, web apps found in common code folders, a path field, and New project. Pick one and the same `npx feega` switches to editing it. The scan stays on your machine. Feega prints why it found no app (a Python project, nothing) and the address. Without a terminal it prints that reason instead. An invalid `package.json` or an API project stops with its message. A folder of plain pages (an `index.html` and no `package.json`, or a project with no dev script and a page in `public`, `src` or `docs`) is served as a static site, so you can open and edit it without a dev server.
 
 Options:
 

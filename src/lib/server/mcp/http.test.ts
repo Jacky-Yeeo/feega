@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { memoryOAuthStore } from '$lib/server/testing/memory-oauth-store';
 import { authServerMetadata, handleMcp, handleRegister, handleRevoke, handleToken, protectedResourceMetadata, type McpDeps } from './http';
 import { completeAuthorize } from './oauth';
-import { Surface, type ProjectInfo } from './ports';
+import { Surface, type ProjectInfo, ProjectSandbox } from './ports';
 
 const ORIGIN = 'https://oh.feega.app';
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
@@ -54,14 +54,14 @@ beforeEach(() => {
     editOrgIdsOf: async (userId) => editors[userId] ?? memberships[userId] ?? [],
     ports: {
       projects: {
-        list: vi.fn(async (orgIds: string[]) => [landing, secret].filter((p) => orgIds.includes(p.orgId))),
+        list: vi.fn(async (orgIds: string[]) => [landing, secret].filter((p) => orgIds.includes(p.orgId)).map((p) => ({ ...p, sandbox: ProjectSandbox.NeverOpened, attached: false, viewers: 0 }))),
         find: vi.fn(async (orgIds: string[], ref: string) => [landing, secret].find((p) => orgIds.includes(p.orgId) && p.name === ref) ?? null),
         presence: vi.fn(async () => [])
       },
       repo: { read: vi.fn(async () => 'hello'), edit: vi.fn(async () => ({ commitUrl: 'u' })) },
       live: { ask: vi.fn(async () => null), places: vi.fn(async () => []) },
       cloud: { link: vi.fn(async () => ({ ok: false as const, reason: 'not in this test' })), liveLink: (session: string) => session },
-      sandbox: { status: vi.fn(), open: vi.fn() },
+      sandbox: { status: vi.fn(), open: vi.fn(), chooseApp: vi.fn() },
       clock: { now: () => NOW_MS, sleep: async () => undefined },
       audit: { record: vi.fn(async () => undefined) }
     }

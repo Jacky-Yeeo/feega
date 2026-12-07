@@ -9,7 +9,9 @@ export enum ReconcileAction {
   StopStray = 'stop_stray',
   RemoveOrphan = 'remove_orphan',
   StopUnverified = 'stop_unverified',
-  DeleteIdle = 'delete_idle'
+  DeleteIdle = 'delete_idle',
+  DeleteSnapshot = 'delete_snapshot',
+  RemoveLeftover = 'remove_leftover'
 }
 
 export const ORPHAN_ACTIONS: ReadonlySet<ReconcileAction> = new Set([ReconcileAction.StopStray, ReconcileAction.RemoveOrphan]);

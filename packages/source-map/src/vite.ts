@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { searchForWorkspaceRoot, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
+import { workspaceRootOf } from './workspace-root.ts';
 import { MAPPED_EXTENSIONS, injectSource } from './inject.ts';
 import { fsUrl, sourceId } from './source-id.ts';
 import { PROVIDERS_QUERY } from './mount-page.ts';
@@ -39,7 +40,7 @@ export function feegaSource({ bridge = Bridge.ViteClient, root: projectRoot }: S
     },
 
     config() {
-      return { server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), dirname(BRIDGE_PATH)] } } };
+      return { server: { fs: { allow: [workspaceRootOf(process.cwd()), dirname(BRIDGE_PATH)] } } };
     },
 
     configureServer(server) {

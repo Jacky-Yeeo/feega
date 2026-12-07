@@ -1645,6 +1645,12 @@ Signal: the GitHub path refused `package.json` and the live-session path did not
 
 ## Sandbox
 
+### Il ponte Feega non trova `vite` sotto pnpm: un import runtime dentro `node_modules/.feega-inspect`
+Segnale: `Cannot find package 'vite' imported from …/node_modules/.feega-inspect/vite.js` su un progetto Astro con pnpm (astro-paper); il messaggio mostrato era «Dependencies aren't installed». Il launcher sta in una cartella che risolve solo i pacchetti di primo livello, e pnpm non rende `vite` di primo livello se non è una dipendenza diretta. Mossa: il bundle del plugin non importa `vite` a runtime (`workspaceRootOf` sostituisce `searchForWorkspaceRoot`), e un test fa il build e cerca `from "vite"`.
+
+### «ready» non diceva se l'app girava, e la sonda della porta non scattava mai
+Segnale: 18 repo su 33 «ready» con anteprima vuota. `share live` esce anche senza dev server, e `appProbe` leggeva la porta con `[0-9]*$` mentre l'URL del log finisce con `/`: la porta restava vuota e l'app risultava sempre su. Mossa: lo stage finale è `ready-no-app` se la sonda non dice `up`, e il test apre una porta vera per il caso su e una chiusa per il caso giù.
+
 ### Il bootstrap in `sh -c` muore in silenzio sull'immagine Vercel Sandbox
 Segnale: la sandbox resta `installing`, `/vercel/app` non esiste, nessun errore. `/bin/sh` è dash e rifiuta `trap … ERR`; con `set -e` lo script esce alla prima riga e il comando detached non lascia traccia. Mossa: lanciare ogni script con `bash -c`, e provarlo in una sandbox vera prima di fidarsi dei test con il provider finto.
 
@@ -1744,3 +1750,17 @@ Una app con Paraglide carica i plugin inlang da `cdn.jsdelivr.net` a dev time; l
 
 ### A woken sandbox showed Host offline for hours while the row said running
 **Signal:** a stopped project reopens, the page joins its share and the host never answers; `cloud_sandboxes` says `running` with the old `started_at` and the old share, and a newer share sits `live` beside it. The wake probe read the share-live line left in `feega.log` by the previous session, `statusOf` flipped `starting` to `running`, and the wake's own write (`move` from `starting`) then matched no row, so the new share and session were never recorded. **Move:** the wake probe also needs the host pid alive, and the wake records its share with `store.patch` (keeps the state) before it starts the host. Two checks on any "row stuck running" report: `cloud_sandbox_sessions` shows what the provider really billed, and the Supabase api log shows every PATCH on the row.
+
+### "The project is not open" on a screenshot while the sandbox was running
+**Signal:** `agent_actions` shows `feega_screenshot` refused with "The project is not open" at the same millisecond for three projects, and the project in use fine seconds before. Claude passed names of other projects (`fixture`, `anomalia-leads`) that have no live `share_sessions` row: `LivePort.ask` returns null for a project with no place, which is the right answer, worded as if it were about the project in use. **Move:** the refusal names the project (`traidue is not open. Call feega_open with project traidue`) so a wrong name is seen. Check `share_sessions` of the named project before suspecting routing.
+
+### A browser in the sandbox base image is invisible to every sandbox already running
+**Signal:** `feega_screenshot` with a route answers "No headless browser is installed here" on a sandbox that was fine yesterday. The browser lives in the base snapshot (`scripts/sandbox-base.ts`, `baseSetupScript`) and a project's own snapshot keeps the base it was made from. **Move:** rebuild the base, set the new `SANDBOX_BASE_SNAPSHOT_ID`, and expect old sandboxes to show the message until they are recreated.
+
+## Cloud sandbox
+
+### Gli snapshot si fatturano dopo la fine del test
+Segnale: lo storage snapshot Vercel arriva a 30 GB con 3 snapshot necessari; test (parity, sweep) e
+vecchie basi restano vivi 30 giorni. Mossa: i sandbox di progetto sono non persistenti (nessuno
+snapshot allo stop), il reaper cancella ogni snapshot tranne la base oltre un'ora, e ogni sandbox di
+prova si elimina con `deleteOrphanSnapshots`. Lo stato sta in `/app/admin/stats/sandboxes`.

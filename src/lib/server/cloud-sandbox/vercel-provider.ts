@@ -1,5 +1,5 @@
 import type { NetworkPolicy, Sandbox } from '@vercel/sandbox';
-import { SANDBOX_IMAGE, SNAPSHOTS_KEPT, VCPUS } from './limits';
+import { SANDBOX_IMAGE, VCPUS } from './limits';
 import { NotRunning, RunState, type Command, type CreateSpec, type ProviderSession, type ProviderView, type RunResult, type SandboxProvider } from './provider';
 
 export type SdkSandbox = Pick<Sandbox, 'name' | 'status' | 'expiresAt' | 'currentSession' | 'runCommand' | 'writeFiles' | 'extendTimeout' | 'stop' | 'update' | 'delete' | 'listSessions'>;
@@ -9,8 +9,8 @@ type Page<T> = { toArray: () => Promise<T[]> };
 export type Sdk = {
   create: (params: Record<string, unknown>) => Promise<SdkSandbox>;
   get: (params: Record<string, unknown>) => Promise<SdkSandbox>;
-  list: (params: Record<string, unknown>) => Promise<Page<{ name: string }>>;
-  listSnapshots: (params: Record<string, unknown>) => Promise<Page<{ id: string; status: string; sizeBytes: number }>>;
+  list: (params: Record<string, unknown>) => Promise<Page<{ name: string; createdAt?: number; tags?: Record<string, string> }>>;
+  listSnapshots: (params: Record<string, unknown>) => Promise<Page<{ id: string; status: string; sizeBytes: number; createdAt: number; expiresAt?: number }>>;
   deleteSnapshot: (id: string) => Promise<void>;
 };
 
@@ -104,13 +104,12 @@ export function vercelProvider({ sdk, credentials, region }: Config): SandboxPro
     async create(spec: CreateSpec) {
       const params = {
         name: spec.name,
-        persistent: true,
+        persistent: false,
         resources: { vcpus: VCPUS },
         timeout: spec.timeoutMs,
         region,
         tags: spec.tags,
         networkPolicy: spec.networkPolicy,
-        keepLastSnapshots: { count: SNAPSHOTS_KEPT, deleteEvicted: true },
         ...credentials
       };
       const fromImage = () => sdk.create({ ...params, image: SANDBOX_IMAGE });
@@ -127,12 +126,6 @@ export function vercelProvider({ sdk, credentials, region }: Config): SandboxPro
 
         return viewOf(await fromImage());
       }
-    },
-
-    async wake(name) {
-      const box = await find(name, true);
-
-      return box ? viewOf(box) : GONE(name);
     },
 
     async stop(name) {
@@ -195,6 +188,18 @@ export function vercelProvider({ sdk, credentials, region }: Config): SandboxPro
       return (await page.toArray()).filter((one) => one.status !== SNAPSHOT_DELETED).reduce((sum, one) => sum + one.sizeBytes, 0);
     },
 
+    async snapshots() {
+      const page = await sdk.listSnapshots({ ...credentials });
+
+      return (await page.toArray())
+        .filter((one) => one.status !== SNAPSHOT_DELETED)
+        .map((one) => ({ id: one.id, sizeBytes: one.sizeBytes, createdAtMs: one.createdAt, expiresAtMs: one.expiresAt ?? null }));
+    },
+
+    async dropSnapshot(id) {
+      await sdk.deleteSnapshot(id);
+    },
+
     async sessions(name) {
       const box = await find(name, false);
       if (!box) {
@@ -204,6 +209,12 @@ export function vercelProvider({ sdk, credentials, region }: Config): SandboxPro
       const page = (await box.listSessions()) as unknown as Page<Record<string, unknown>>;
 
       return (await page.toArray()).map(sessionOf);
+    },
+
+    async all() {
+      const page = await sdk.list({ ...credentials });
+
+      return (await page.toArray()).map((one) => ({ name: one.name, tags: one.tags ?? {}, createdAtMs: one.createdAt ?? 0 }));
     },
 
     async tagged(tags) {

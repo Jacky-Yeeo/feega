@@ -4,13 +4,14 @@ import { SCAN_DEPTH, apiOf, manifestOf } from './diagnosis';
 
 export type Exists = (path: string) => Promise<boolean>;
 export type Dirs = (path: string) => Promise<string[]>;
-export type Tree = { has: Exists; dirs: Dirs; runs: Exists };
+export type Tree = { has: Exists; dirs: Dirs; runs: Exists; html?: Exists };
 export type AppChoice = { label: string; app: string };
 export type ChooseApp = (apps: AppChoice[]) => Promise<string | null>;
 
 const MANIFEST = 'package.json';
 const SKIPPED = new Set(['node_modules', '.git', '.claude', 'dist', 'build', '.svelte-kit', '.next', '.output', '__fixtures__', 'fixtures']);
 const DEPTH = SCAN_DEPTH;
+const STATIC_PAGE = 'index.html';
 const DEV_SCRIPTS = ['dev', 'start', 'serve'];
 
 export function hasDevScript(manifestText: string): boolean {
@@ -77,7 +78,7 @@ export async function chosenApp(start: string, workspace: string, tree: Tree, ch
   }
   const apps = await appsUnder(workspace, tree.has, tree.dirs, tree.runs);
   if (apps.length <= 1) {
-    return apps[0] ?? null;
+    return apps[0] ?? ((await tree.has(join(workspace, STATIC_PAGE))) || (await tree.html?.(workspace)) ? workspace : null);
   }
   return choose(apps.map((app) => ({ label: relative(workspace, app).split(sep).join('/'), app })));
 }

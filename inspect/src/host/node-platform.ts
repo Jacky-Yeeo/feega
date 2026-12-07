@@ -24,6 +24,7 @@ import { CLOUD_BASE } from './cloud-api';
 import { deviceDimsOf, nodeMachine } from './device-dims';
 import { nodeDeviceId } from './device-id';
 import { Device, terminalEditor, fileFirstEdit, fileInstallStore, installOf, nodeUsageEnabled, type FirstEditFlag, type InstallStore } from './usage';
+import { hostOfEnv } from '../sources';
 
 const FEEGA_DIR = '.feega';
 const ADAPTERS_DIR = 'adapters';
@@ -216,9 +217,9 @@ export function nodePlatform({ root, launcher, version, transport, print, launch
     chatImagesDir: join(stateDir, CHAT_IMAGES_DIR),
     agents: () => machineAgents(),
     usage: {
-      identity: () => ({ ...installOf(install), version, editor: terminalEditor(env), os: process.platform, arch: process.arch, device: Device.Cli, deviceId: nodeDeviceId() }),
+      identity: () => ({ ...installOf(install), version, editor: terminalEditor(env), ...hostOfEnv(env), os: process.platform, arch: process.arch, device: Device.Cli, deviceId: nodeDeviceId() }),
       device: () => deviceDimsOf(nodeMachine(), null),
-      enabled: () => nodeUsageEnabled(env, settingsWith((row) => currentSettings()[row.key])),
+      enabled: () => nodeUsageEnabled(env, settingsWith((row) => currentSettings()[row.key]), version),
       firstEdit
     }
   };

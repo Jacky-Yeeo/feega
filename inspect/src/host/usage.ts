@@ -15,6 +15,8 @@ export const USAGE_URL = `${APP_URL}/api/v1/telemetry`;
 const FLUSH_INTERVAL_MS = 3 * 60 * 1000;
 const RESUME_AFTER_MS = 30 * 60 * 1000;
 const SEND_TIMEOUT_MS = 5000;
+const WEBVIEW_ERRORS_PER_SESSION = 20;
+const SAME_ERROR_GAP_MS = 60 * 1000;
 const FLUSH_AT = 40;
 const MAX_BATCH = 50;
 const DIFF_SOURCE_REVERT = 'revert';
@@ -284,7 +286,11 @@ export const automated = (env: NodeJS.ProcessEnv): boolean => AUTOMATION_MARKERS
 
 export const optedOut = (env: NodeJS.ProcessEnv): boolean => env.FEEGA_TELEMETRY === '0' || env.DO_NOT_TRACK === '1' || env.FEEGA_INTERNAL === '1';
 
-export const nodeUsageEnabled = (env: NodeJS.ProcessEnv, settings: Settings): boolean => !optedOut(env) && !automated(env) && settings[SettingKey.Telemetry] !== false;
+const UNSTAMPED_VERSIONS = ['0.3.0', '0.0.0'];
+
+const unstamped = (env: NodeJS.ProcessEnv, version: string): boolean => UNSTAMPED_VERSIONS.includes(version) && env.FEEGA_TELEMETRY !== '1';
+
+export const nodeUsageEnabled = (env: NodeJS.ProcessEnv, settings: Settings, version = ''): boolean => !optedOut(env) && !automated(env) && !unstamped(env, version) && settings[SettingKey.Telemetry] !== false;
 
 export function usageSession({ identity: identityOf, enabled, send = httpSend, now = Date.now, every = intervalEvery, newId = randomUUID, facts, firstEdit, context, device, project: readProject }: UsageHost) {
   const sessionId = newId();
@@ -424,8 +430,28 @@ export function usageSession({ identity: identityOf, enabled, send = httpSend, n
     }
   }
 
+  const webviewErrorsAt = new Map<string, number>();
+  let webviewErrors = 0;
+
+  function webviewErrorAllowed(extra: UsageDims): boolean {
+    const key = `${extra.error_class}|${extra.error_hint}`;
+    const last = webviewErrorsAt.get(key);
+
+    if (webviewErrors >= WEBVIEW_ERRORS_PER_SESSION || (last !== undefined && now() - last < SAME_ERROR_GAP_MS)) {
+      return false;
+    }
+
+    webviewErrors++;
+    webviewErrorsAt.set(key, now());
+
+    return true;
+  }
+
   function track(kind: UsageKind, extra: UsageDims & { framework?: string } = {}) {
     if (state === 'running' && enabled()) {
+      if (kind === UsageKind.ErrorWebview && !webviewErrorAllowed(extra)) {
+        return;
+      }
       if (kind === UsageKind.ProjectDetected) {
         loadProject();
       }

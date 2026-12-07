@@ -59,3 +59,36 @@ describe('a warning that looks like a failure', () => {
     expect(ready).toBe(warning);
   });
 });
+
+describe('a failure the dev server cannot recover from', () => {
+  const FATAL_GRACE_MS = 30_000;
+  const fatal = { failure: Failure.NeedsEnv, line: 'Invalid environment variables', message: 'The app needs environment variables', action: FailureAction.ShowLogs };
+
+  const ticking = (timeoutMs: number) => {
+    const clock = { now: 0 };
+    const probe: Probes = { listening: async () => false, ours: async () => false, wait: async () => void (clock.now += 1000), now: () => clock.now, timeoutMs };
+
+    return { clock, probe };
+  };
+
+  it('ends the wait once it has stood for the grace period with nothing listening, not at the full budget', async () => {
+    const { clock, probe } = ticking(300_000);
+
+    expect(await until(PLANNED, alive, { url: null, failed: fatal }, probe)).toBe(fatal);
+    expect(clock.now).toBeLessThanOrEqual(FATAL_GRACE_MS + 2000);
+  });
+
+  it('waits the whole budget for a failure that may recover', async () => {
+    const { clock, probe } = ticking(100_000);
+
+    await until(PLANNED, alive, { url: null, failed: { ...fatal, failure: Failure.MissingModule } }, probe);
+
+    expect(clock.now).toBeGreaterThanOrEqual(100_000);
+  });
+
+  it('still returns the app when it comes up within the grace period', async () => {
+    const seen: Watched = { url: `http://localhost:${FALLBACK}/`, failed: fatal };
+
+    expect(await until(PLANNED, alive, seen, probes([FALLBACK], [FALLBACK]))).toBe(`http://localhost:${FALLBACK}/`);
+  });
+});

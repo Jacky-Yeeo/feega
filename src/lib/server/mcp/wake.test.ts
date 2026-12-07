@@ -13,18 +13,62 @@ const ANSWERS = { text: '{}', png: null, place: { surface: 'relay' as const, see
 function rig(views: SandboxView[], opening: Opening = { ok: true, paused: null }, answers: (() => Promise<unknown>)[] = []) {
   let clock = 0;
   const seen = [...views];
-  const sandbox: SandboxPort = { status: vi.fn(async () => (seen.length > 1 ? seen.shift()! : seen[0])), open: vi.fn(async () => opening) };
+  const sandbox: SandboxPort = { status: vi.fn(async () => (seen.length > 1 ? seen.shift()! : seen[0])), open: vi.fn(async () => opening), chooseApp: vi.fn(async () => ({ ok: true as const, paused: null })) };
   const live = { places: vi.fn(async () => []), ask: vi.fn(async () => (answers.length ? answers.shift()!() : ANSWERS)) } as unknown as LivePort;
   const clockPort = { now: () => clock, sleep: vi.fn(async (ms: number) => void (clock += ms)) };
 
   return { sandbox, live, clock: clockPort, run: () => wake({ sandbox, live, clock: clockPort }, PROJECT, CALLER) };
 }
 
+describe('wake with an app', () => {
+  const app = 'apps/web';
+
+  it('opens a sleeping project on that app', async () => {
+    const { sandbox, live, clock } = rig([view(Phase.Asleep), view(Phase.Awake)]);
+
+    await wake({ sandbox, live, clock }, PROJECT, CALLER, app);
+
+    expect(sandbox.open).toHaveBeenCalledWith(PROJECT, CALLER, app);
+  });
+
+  it('switches a running project to that app once, and waits while the host restarts on it', async () => {
+    const { sandbox, live, clock } = rig([view(Phase.Awake), { phase: Phase.Awake, failure: null, appStarting: true }, view(Phase.Awake)]);
+
+    const woke = await wake({ sandbox, live, clock }, PROJECT, CALLER, app);
+
+    expect(sandbox.chooseApp).toHaveBeenCalledTimes(1);
+    expect(sandbox.chooseApp).toHaveBeenCalledWith(PROJECT, CALLER, app);
+    expect(woke.ready).toBe(true);
+    expect(clock.sleep).toHaveBeenCalled();
+  });
+
+  it('refuses with the reason when the app cannot be chosen', async () => {
+    const { sandbox, live, clock } = rig([view(Phase.Awake)]);
+    (sandbox.chooseApp as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: false, reason: 'No such app.' });
+
+    await expect(wake({ sandbox, live, clock }, PROJECT, CALLER, app)).rejects.toThrow('No such app.');
+  });
+
+  it('leaves a running project alone when no app is asked for', async () => {
+    const { sandbox, run } = rig([view(Phase.Awake)]);
+
+    await run();
+
+    expect(sandbox.chooseApp).not.toHaveBeenCalled();
+  });
+});
+
 describe('wake', () => {
+  it('returns ready with the reason when the host answers but the app is down', async () => {
+    const { run } = rig([{ phase: Phase.Awake, failure: null, appDown: 'feega: this repository holds 9 apps: choose one' }]);
+
+    expect(await run()).toMatchObject({ ready: true, appDown: 'feega: this repository holds 9 apps: choose one' });
+  });
+
   it('returns at once when the project is awake and the host answers', async () => {
     const { run, sandbox, clock } = rig([view(Phase.Awake)]);
 
-    expect(await run()).toEqual({ ready: true, waitedMs: 0, paused: null });
+    expect(await run()).toEqual({ ready: true, waitedMs: 0, paused: null, appDown: null });
     expect(sandbox.open).not.toHaveBeenCalled();
     expect(clock.sleep).not.toHaveBeenCalled();
   });
@@ -34,7 +78,7 @@ describe('wake', () => {
 
     const woke = await run();
 
-    expect(woke).toEqual({ ready: true, waitedMs: POLL_MS * 3, paused: null });
+    expect(woke).toEqual({ ready: true, waitedMs: POLL_MS * 3, paused: null, appDown: null });
     expect(sandbox.open).toHaveBeenCalledTimes(1);
     expect(clock.sleep).toHaveBeenCalledWith(POLL_MS);
   });

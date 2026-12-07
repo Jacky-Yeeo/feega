@@ -10,10 +10,15 @@ import { isProjectId } from '$lib/server/projects/validate';
 import type { Account } from './abuse';
 import { sandboxDeps } from './deps';
 import { githubFactsOf } from './github-facts';
-import { StopResult, activity, openSandbox, statusOf, stopSandbox, type Deps, type Opened } from './service';
+import { chosenAppOf } from './bootstrap';
+import { StopCause, StopResult, Switched, activity, openSandbox, statusOf, stopSandbox, switchApp, type Deps, type Opened } from './service';
 import { SandboxState } from './states';
 
-const STOP_UNVERIFIED = 'stop_unverified';
+const STOP_FAILURE: Record<StopResult, { error: string; status: number } | null> = {
+  [StopResult.Stopped]: null,
+  [StopResult.Unverified]: { error: 'stop_unverified', status: Http.BadGateway },
+  [StopResult.Unsaved]: { error: 'unsaved_changes', status: Http.Conflict }
+};
 
 type Call = Pick<CloudCall, 'userId' | 'hub'> & { sessionToken?: string };
 
@@ -100,6 +105,23 @@ export async function openHandler(call: Call, body: Record<string, unknown>): Pr
   return json(await withNames(supabase, opened));
 }
 
+export async function appHandler(call: Call, body: Record<string, unknown>): Promise<Response> {
+  const found = await known(call, body, OrgAction.Edit);
+  if (found instanceof Response) {
+    return found;
+  }
+
+  const appDir = typeof body.app === 'string' ? chosenAppOf(body.app) : null;
+  if (appDir === null) {
+    return reject('invalid_app', Http.BadRequest);
+  }
+
+  const { deps, project, userId } = found;
+  const switched = await switchApp(deps, { projectId: project.id, orgId: project.orgId, userId, appDir });
+
+  return switched === Switched.Restarted ? json({ outcome: switched }) : reject('not_running', Http.Conflict);
+}
+
 export async function statusHandler(call: Call, body: Record<string, unknown>): Promise<Response> {
   const found = await known(call, body, OrgAction.View);
 
@@ -134,9 +156,8 @@ export async function stopHandler(call: Call, body: Record<string, unknown>): Pr
   }
 
   const row = await found.deps.store.byProject(found.project.id);
-  if (row && (await stopSandbox(found.deps, row)) === StopResult.Unverified) {
-    return json({ ok: false, error: STOP_UNVERIFIED }, { status: Http.BadGateway });
-  }
+  const stopped = row ? await stopSandbox(found.deps, row, body.discard === true ? StopCause.Confirmed : StopCause.User) : StopResult.Stopped;
+  const failure = STOP_FAILURE[stopped];
 
-  return json({ ok: true });
+  return failure ? json({ ok: false, error: failure.error }, { status: failure.status }) : json({ ok: true });
 }

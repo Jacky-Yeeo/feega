@@ -42,7 +42,7 @@ describe('the sandbox cron handlers', () => {
     const response = await reapHandler(request({ authorization: 'Bearer cron' }));
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ closed: 0, stopped: 0, failed: 0, capped: 0, orphans: 0, strays: 0, expired: 0, idle: 0, errors: 0, deleted: 0, flagged: 0 });
+    expect(await response.json()).toEqual({ closed: 0, stopped: 0, failed: 0, capped: 0, orphans: 0, strays: 0, expired: 0, idle: 0, errors: 0, deleted: 0, flagged: 0, snapshots: 0, held: 0, leftovers: 0 });
   });
 
   it('reap does nothing when the sandbox is not configured', async () => {

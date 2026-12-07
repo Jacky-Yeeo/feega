@@ -24,6 +24,11 @@ try {
 
   const snapshot = await box.snapshot({ expiration: NEVER_EXPIRES });
   console.log(`SANDBOX_BASE_SNAPSHOT_ID=${snapshot.snapshotId}`);
+
+  const previous = process.env.SANDBOX_BASE_SNAPSHOT_ID;
+  if (previous && previous !== snapshot.snapshotId) {
+    console.log(`After the env var is updated and the new base is verified, delete the old one:\n  vercel sandbox snapshots delete ${previous}`);
+  }
 } catch (error) {
   await box.stop().catch(() => undefined);
   throw error;

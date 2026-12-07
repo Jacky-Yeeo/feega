@@ -57,7 +57,7 @@ function fakeSdk(calls: Calls, status: string, found = true): Sdk {
     listSnapshots: async (params) => {
       calls.push({ op: 'listSnapshots', args: params });
 
-      return { toArray: async () => [{ id: 'snap_old', status: 'created', sizeBytes: 5 }, { id: 'snap_gone', status: 'deleted', sizeBytes: 5 }] };
+      return { toArray: async () => [{ id: 'snap_old', status: 'created', sizeBytes: 5, createdAt: 7, expiresAt: 9 }, { id: 'snap_gone', status: 'deleted', sizeBytes: 5, createdAt: 8 }] };
     },
     deleteSnapshot: async (id) => {
       calls.push({ op: 'deleteSnapshot', args: id });
@@ -89,7 +89,7 @@ describe('the Vercel provider', () => {
     expect((await port.view(NAME)).state).toBe(RunState.Missing);
   });
 
-  it('creates with one snapshot kept and evictions deleted, 2 vCPU, persistent, the Node 24 image', async () => {
+  it('creates not persistent, so stopping keeps no snapshot: 2 vCPU, the Node 24 image', async () => {
     const { calls, port } = provider('running');
 
     await port.create({ name: NAME, tags: { org: 'o', project: 'p' }, timeoutMs: 300_000, networkPolicy: 'deny-all' });
@@ -97,13 +97,12 @@ describe('the Vercel provider', () => {
     expect(calls[0].args).toEqual(
       expect.objectContaining({
         name: NAME,
-        persistent: true,
+        persistent: false,
         image: 'vercel/sandbox/node:24',
         resources: { vcpus: 2 },
         timeout: 300_000,
         region: 'fra1',
         tags: { org: 'o', project: 'p' },
-        keepLastSnapshots: { count: 1, deleteEvicted: true },
         networkPolicy: 'deny-all',
         ...CREDENTIALS
       })
@@ -115,7 +114,7 @@ describe('the Vercel provider', () => {
 
     await port.create({ name: NAME, tags: {}, timeoutMs: 300_000, networkPolicy: 'deny-all', baseSnapshotId: 'snap_base' });
 
-    expect(calls[0].args).toEqual(expect.objectContaining({ name: NAME, persistent: true, source: { type: 'snapshot', snapshotId: 'snap_base' } }));
+    expect(calls[0].args).toEqual(expect.objectContaining({ name: NAME, persistent: false, source: { type: 'snapshot', snapshotId: 'snap_base' } }));
     expect(calls[0].args).not.toHaveProperty('image');
   });
 
@@ -151,14 +150,6 @@ describe('the Vercel provider', () => {
     await port.stop(NAME);
 
     expect(opsOf(calls)).not.toContain('stop');
-  });
-
-  it('wakes explicitly with resume on', async () => {
-    const { calls, port } = provider('stopped');
-
-    await port.wake(NAME);
-
-    expect(calls[0].args).toEqual(expect.objectContaining({ name: NAME, resume: true }));
   });
 
   it('refuses to extend a sandbox that is not running, and never calls extend', async () => {
@@ -247,12 +238,33 @@ describe('the Vercel provider', () => {
     expect(await port.snapshotBytes(NAME)).toBe(5);
   });
 
+  it('lists every live snapshot of the project, whoever made it, leaving deleted ones out', async () => {
+    const { calls, port } = provider('stopped');
+
+    expect(await port.snapshots()).toEqual([{ id: 'snap_old', sizeBytes: 5, createdAtMs: 7, expiresAtMs: 9 }]);
+    expect(calls.find((call) => call.op === 'listSnapshots')!.args).toEqual(CREDENTIALS);
+  });
+
+  it('deletes one snapshot by id', async () => {
+    const { calls, port } = provider('stopped');
+
+    await port.dropSnapshot('snap_old');
+
+    expect(calls.find((call) => call.op === 'deleteSnapshot')!.args).toBe('snap_old');
+  });
+
   it('writes bytes as well as text', async () => {
     const { calls, port } = provider('running');
 
     await port.write(NAME, '/vercel/feega.tgz', new Uint8Array([1, 2]));
 
     expect(calls.find((call) => call.op === 'writeFiles')?.args).toEqual([{ path: '/vercel/feega.tgz', content: new Uint8Array([1, 2]) }]);
+  });
+
+  it('lists every sandbox of the project with its tags and creation time, tagged or not', async () => {
+    const { port } = provider('running');
+
+    expect(await port.all()).toEqual([{ name: 'fs-a', tags: {}, createdAtMs: 0 }, { name: 'fs-b', tags: {}, createdAtMs: 0 }]);
   });
 
   it('lists sandbox names by tag', async () => {

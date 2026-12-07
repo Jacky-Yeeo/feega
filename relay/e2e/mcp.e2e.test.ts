@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ import { memoryOnboardingStore } from '../../inspect/src/host/onboarding';
 import type { Platform } from '../../inspect/src/host/platform';
 import { inspectSession } from '../../inspect/src/host/session';
 import { cloudShare } from '../../inspect/src/host/share/share-port-factory';
-import { SOCKET_PATH, ShareState, ToHost, ToView, type HostMessage, type ViewMessage } from '../../inspect/src/messages';
+import { AgentAsk, SOCKET_PATH, ShareState, ToHost, ToView, type HostMessage, type ViewMessage } from '../../inspect/src/messages';
 import { liveOf } from '../../src/lib/server/mcp/live';
 import { AuditResult, Phase, Surface, type Asker, type AuditEntry, type ProjectInfo } from '../../src/lib/server/mcp/ports';
 import { relayAsker } from '../../src/lib/server/mcp/relay-ask';
@@ -53,6 +53,9 @@ describe('the /mcp tools of Claude, through the real relay, on the real host, wa
     root = mkdtempSync(join(tmpdir(), 'feega-mcp-e2e-'));
     cpSync(FIXTURE, root, { recursive: true });
     writeFileSync(join(root, HERO), `import './Hero.css';\n\nexport function Hero() {\n  return <section className="hero">${LONG}</section>;\n}\n`);
+    mkdirSync(join(root, 'src/pages/wiki/[lang]'), { recursive: true });
+    writeFileSync(join(root, 'src/pages/index.tsx'), 'export default () => null;\n');
+    writeFileSync(join(root, 'src/pages/wiki/[lang]/[slug].tsx'), 'export default () => null;\n');
     editor = await editorServer(root, 0);
     const api = {
       startSession: async () => ({ id: sid, url: `http://${sid}.localhost:${relay.port}`, hostToken: await token(sid, 'host', 'host-1', 'Host'), expiresAt: new Date(Date.now() + HOUR_S * 1000).toISOString() }),
@@ -167,5 +170,36 @@ describe('the /mcp tools of Claude, through the real relay, on the real host, wa
     expect(edited.error).toBe(false);
     expect(read(HERO)).toContain('typed by the host');
     expect(read(HERO)).toContain('>Short<');
+  });
+
+  it('lists the pages of the app with their params', async () => {
+    const routes = await call('feega_routes', {});
+
+    expect(routes.error).toBe(false);
+    expect(routes.text.split('\n')).toEqual(expect.arrayContaining(['/', '/wiki/[lang]/[slug]']));
+  });
+
+  it('tells where the user is: the page and element their editor shows, and the routes', async () => {
+    const view = `Feega selection\nsource: ${root}/${HERO}:4:2\nselector: section.hero\npage: /wiki/en/a\npreview: 390px`;
+    const answering = (data: unknown) => {
+      const message = JSON.parse(String(data)) as ViewMessage;
+      if (message.kind === ToView.AgentAsk && message.ask === AgentAsk.Context) {
+        send(panel, { kind: ToHost.AgentAnswer, id: message.id, png: null, text: view });
+      }
+    };
+    panel.socket.on('message', answering);
+
+    const context = await call('feega_context', {});
+    panel.socket.off('message', answering);
+
+    expect(context.error).toBe(false);
+    expect(JSON.parse(context.text)).toMatchObject({ editors: [['Feega selection', `source: ${HERO}:4:2`, 'selector: section.hero', 'page: /wiki/en/a', 'preview: 390px']], routes: expect.arrayContaining(['/', '/wiki/[lang]/[slug]']) });
+  });
+
+  it('refuses a screenshot of a page with the reason from the host when the dev server is not running', async () => {
+    const shot = await call('feega_screenshot', { route: '/wiki/en/a', viewport: 'mobile' });
+
+    expect(shot.error).toBe(true);
+    expect(shot.text).toMatch(/dev server is not running/i);
   });
 });

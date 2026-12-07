@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SandboxRow } from '$lib/server/cloud-sandbox/ledger-db';
 import { SandboxState } from '$lib/server/cloud-sandbox/states';
 import { ReconcileAction } from '$lib/server/cloud-sandbox/reconcile';
-import { sandboxStatsOf } from './sandbox-stats';
+import { snapshotStatsOf, sandboxStatsOf } from './sandbox-stats';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -71,5 +71,25 @@ describe('the sandbox stats', () => {
 
     expect(stats.recent).toHaveLength(20);
     expect(stats.recent[0].atMs).toBe(NOW);
+  });
+});
+
+describe('the snapshot storage stats', () => {
+  const GB = 1_000_000_000;
+  const snap = (sizeBytes: number) => ({ id: `s${sizeBytes}`, sizeBytes, createdAtMs: NOW, expiresAtMs: null });
+
+  it('counts the live snapshots, their gigabytes and what a month of storage costs', () => {
+    const stats = snapshotStatsOf([snap(2 * GB), snap(GB)]);
+
+    expect(stats).toEqual({ count: 2, gigabytes: 3, monthlyMicros: 240_000, alert: false });
+  });
+
+  it('alerts above five gigabytes, not at five', () => {
+    expect(snapshotStatsOf([snap(5 * GB)]).alert).toBe(false);
+    expect(snapshotStatsOf([snap(5 * GB + 1)]).alert).toBe(true);
+  });
+
+  it('is empty and quiet with no snapshot', () => {
+    expect(snapshotStatsOf([])).toEqual({ count: 0, gigabytes: 0, monthlyMicros: 0, alert: false });
   });
 });

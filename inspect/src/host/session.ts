@@ -87,6 +87,7 @@ import { editorMcp } from './ai/editor-mcp';
 import { viewAsker } from './view-ask';
 import { machineEnv } from './agents';
 import { listRoutes, listedFiles } from './project-routes';
+import { pageRenderer, realRender } from './render-page';
 import { generatorPages, routeRuntime } from './route-runtime';
 import { listComponents, scanComponents } from './component-list';
 import { projectLive } from './project-live';
@@ -105,6 +106,7 @@ const SHARE_ATTEMPTS = 4;
 const SHARE_RETRY_MS = 5000;
 const SYNC_SELECTION_DELAY_MS = 200;
 const REMOTE_AGENT = 'Claude (remote)';
+const VIEW_CONTEXT_MS = 4000;
 const FILE_ASKS = { [AgentAsk.Read]: AskKind.ReadFile, [AgentAsk.Write]: AskKind.WriteFile };
 enum Install {
   Ask = 'ask',
@@ -179,6 +181,9 @@ const START_FAILURES: Record<StartCause, UsageKind> = {
   [StartCause.PortInUse]: UsageKind.DevServerFailed,
   [StartCause.MissingModule]: UsageKind.DevServerFailed,
   [StartCause.Syntax]: UsageKind.DevServerFailed,
+  [StartCause.NeedsEnv]: UsageKind.DevServerFailed,
+  [StartCause.BuildFailed]: UsageKind.DevServerFailed,
+  [StartCause.ChildExited]: UsageKind.DevServerFailed,
   [StartCause.Exited]: UsageKind.DevServerFailed,
   [StartCause.Timeout]: UsageKind.DevServerFailed,
   [StartCause.Unreachable]: UsageKind.DevServerFailed,
@@ -581,6 +586,9 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     selection: () => agentContext,
     changes: () => edits.history(),
     screenshot: async () => (await viewAsks.ask(AgentAsk.Screenshot, false))?.png ?? null,
+    render: pageRenderer(realRender(() => running?.upstream ?? null)),
+    view: async () => (await viewAsks.ask(AgentAsk.Context, false, VIEW_CONTEXT_MS))?.text ?? null,
+    pages: routesNow,
     ...agentFiles,
     files: listed,
     search: (query, folder) => searchProject({ files: listed, read: agentFiles.read }, query, folder),

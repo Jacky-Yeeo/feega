@@ -69,7 +69,7 @@ export const LISTING_URLS = [
   'https://www.npmjs.com/package/feega',
   'https://www.npmjs.com/package/feega-source-map',
   'https://www.npmjs.com/package/opencode-feega',
-  'https://github.com/andreabuttarelli/feega-orca',
+  'https://github.com/andreabuttarelli/feega/tree/main/plugins/orca',
   'https://github.com/andreabuttarelli/feega/tree/main/plugins/grok',
   'https://github.com/andreabuttarelli/feega/tree/main/plugins/opencode',
   'https://github.com/andreabuttarelli/feega/tree/main/plugins/amp'

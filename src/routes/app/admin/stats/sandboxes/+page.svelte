@@ -10,11 +10,25 @@
   const stamp = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
   const MICROS_PER_DOLLAR = 1_000_000;
   const dollars = (micros: number) => `$${(micros / MICROS_PER_DOLLAR).toFixed(2)}`;
+  const SNAPSHOT_ALERT_GB = 5;
   const hours = (value: number) => value.toFixed(1);
 </script>
 
 {#if data.view}
   {@const stats = data.view.stats}
+  {@const storage = data.view.snapshots}
+  {#if storage.alert}
+    <p class="note error" role="alert" data-testid="snapshot-alert">Snapshot storage is {storage.gigabytes.toFixed(1)} GB, over {SNAPSHOT_ALERT_GB} GB. Only the base snapshot should be kept.</p>
+  {/if}
+  <h2>Snapshot storage</h2>
+  <div class="scroll"><table data-testid="sandbox-storage">
+    <thead><tr><th>Live snapshots</th><th>GB</th><th>Estimated per month</th></tr></thead>
+    <tbody>
+      <tr><td>{storage.count}</td><td>{storage.gigabytes.toFixed(1)}</td><td>{dollars(storage.monthlyMicros)}</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Priced at $0.08 per GB-month, the Vercel Sandbox snapshot storage rate. The reaper deletes every snapshot but the base one.</p>
+
   <h2>Sandbox spend</h2>
   {#if stats.alert}
     <p class="note error" role="alert" data-testid="sandbox-alert">

@@ -28,6 +28,10 @@ export type ProviderSession = {
   stopReason: string | null;
 };
 
+export type ProviderSandbox = { name: string; tags: Record<string, string>; createdAtMs: number };
+
+export type ProviderSnapshot = { id: string; sizeBytes: number; createdAtMs: number; expiresAtMs: number | null };
+
 export class NotRunning extends Error {
   constructor(name: string, state: RunState) {
     super(`sandbox ${name} is ${state}, not running`);
@@ -37,7 +41,6 @@ export class NotRunning extends Error {
 export interface SandboxProvider {
   view(name: string): Promise<ProviderView>;
   create(spec: CreateSpec): Promise<ProviderView>;
-  wake(name: string): Promise<ProviderView>;
   stop(name: string): Promise<void>;
   remove(name: string): Promise<void>;
   extend(name: string, ms: number): Promise<ProviderView>;
@@ -46,5 +49,8 @@ export interface SandboxProvider {
   write(name: string, path: string, content: string | Uint8Array): Promise<void>;
   snapshotBytes(name: string): Promise<number>;
   sessions(name: string): Promise<ProviderSession[]>;
+  snapshots(): Promise<ProviderSnapshot[]>;
+  dropSnapshot(id: string): Promise<void>;
   tagged(tags: Record<string, string>): Promise<string[]>;
+  all(): Promise<ProviderSandbox[]>;
 }

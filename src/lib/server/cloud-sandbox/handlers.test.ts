@@ -18,7 +18,7 @@ vi.mock('./deps', () => ({ sandboxDeps: () => mocks.deps }));
 import { fakeDb } from '$lib/server/cloud/testing/fake-db';
 import { sandboxStore } from './ledger-db';
 import { fakeProvider } from './testing/fake-provider';
-import { activityHandler, openHandler, statusHandler, stayHandler, stopHandler } from './handlers';
+import { activityHandler, appHandler, openHandler, statusHandler, stayHandler, stopHandler } from './handlers';
 import { nameOf, type Deps } from './service';
 
 const NOW = Date.UTC(2026, 11, 5, 12, 0, 0);
@@ -235,5 +235,56 @@ describe('the status, activity, stay and stop handlers', () => {
 
     expect(response.status).toBe(200);
     expect(provider.boxes.get(nameOf(ORG, PROJECT))!.state).toBe('stopped');
+  });
+});
+
+describe('the app handler', () => {
+  async function running() {
+    const w = world();
+    await openHandler(call, { project: PROJECT });
+    w.provider.setStage(nameOf(ORG, PROJECT), 'ready');
+    await statusHandler(call, { project: PROJECT });
+    w.deps.shares.session = async (sid) => ({ sid, url: `https://oh.feega.app/s/${sid}`, expiresAtMs: NOW + 3_600_000, ended: false });
+    w.provider.calls.length = 0;
+
+    return w;
+  }
+
+  it('restarts the host of the running sandbox on the chosen app', async () => {
+    const { provider } = await running();
+
+    const response = await appHandler(call, { project: PROJECT, app: 'apps/web' });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ outcome: 'restarted' });
+    expect(JSON.stringify(provider.calls.filter((one) => one.op === 'run'))).toContain('export FEEGA_APP=apps/web');
+  });
+
+  it('restarts on the repository root when the choice is the root, which a monorepo with an app at its root lists', async () => {
+    const { provider } = await running();
+
+    expect((await appHandler(call, { project: PROJECT, app: '.' })).status).toBe(200);
+    expect(JSON.stringify(provider.calls.filter((one) => one.op === 'run'))).toContain('unset FEEGA_APP');
+  });
+
+  it('refuses a folder that is not plain, with no provider call', async () => {
+    const { provider } = await running();
+
+    for (const app of ['../etc', 'a b', '', 7]) {
+      expect((await appHandler(call, { project: PROJECT, app })).status).toBe(400);
+    }
+    expect(provider.calls).toEqual([]);
+  });
+
+  it('answers 409 when the sandbox is not running', async () => {
+    world();
+
+    expect((await appHandler(call, { project: PROJECT, app: 'apps/web' })).status).toBe(409);
+  });
+
+  it('refuses a viewer', async () => {
+    world('viewer');
+
+    expect((await appHandler(call, { project: PROJECT, app: 'apps/web' })).status).toBe(403);
   });
 });

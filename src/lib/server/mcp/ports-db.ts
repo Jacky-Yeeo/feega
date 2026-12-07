@@ -3,7 +3,7 @@ import { EDITOR_ROLES } from '$lib/org-roles';
 import { createServiceRoleDb } from '$lib/server/db/client';
 import { SERVICE_ROLE_USES } from '$lib/server/db/service-role-uses';
 import { projectsOf, type ProjectEntry } from '$lib/server/projects/list';
-import { presenceOfEntry, projectInfoOf } from './entry-ports';
+import { listingOf, presenceOfEntry, projectInfoOf } from './entry-ports';
 import { placesOf, type PresenceRow, type SessionRow } from './places';
 import { isOrgRole } from '$lib/org-roles';
 import { planOf, SANDBOX_ALLOWANCE } from '$lib/server/cloud/plan';
@@ -76,7 +76,7 @@ async function projectsOfOrgs(orgIds: string[]): Promise<{ orgId: string; entry:
 const byRecentEdit = (a: ProjectInfo, b: ProjectInfo) => (b.lastEditedAt ?? '').localeCompare(a.lastEditedAt ?? '');
 
 export const dbProjects: ProjectsPort = {
-  list: async (orgIds) => (await projectsOfOrgs(orgIds)).map(({ orgId, entry }) => projectInfoOf(orgId, entry)).sort(byRecentEdit),
+  list: async (orgIds) => (await projectsOfOrgs(orgIds)).map(({ orgId, entry }) => listingOf(orgId, entry)).sort(byRecentEdit),
 
   find: async (orgIds, ref) => {
     const all = await projectsOfOrgs(orgIds);

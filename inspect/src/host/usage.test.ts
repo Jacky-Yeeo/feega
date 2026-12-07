@@ -340,6 +340,60 @@ describe('nodeUsageEnabled', () => {
   it('the setting turns it off', () => {
     expect(nodeUsageEnabled({}, settings(false))).toBe(false);
   });
+
+  it.each(['0.3.0', '0.0.0'])('an unstamped %s build sends nothing', (version) => {
+    expect(nodeUsageEnabled({}, settings(true), version)).toBe(false);
+  });
+
+  it('an unstamped build sends when FEEGA_TELEMETRY=1', () => {
+    expect(nodeUsageEnabled({ FEEGA_TELEMETRY: '1' }, settings(true), '0.3.0')).toBe(true);
+  });
+
+  it('a stamped build sends', () => {
+    expect(nodeUsageEnabled({}, settings(true), '0.6.4')).toBe(true);
+  });
+});
+
+describe('webview error loop guard', () => {
+  const fail = (t: ReturnType<typeof setup>, hint: string) => t.session.track(UsageKind.ErrorWebview, { error_class: 'Error.other', error_hint: hint });
+  const errorsOf = (t: ReturnType<typeof setup>) => t.sent.flat().filter((e) => e.event === 'error_webview');
+
+  it('sends at most 20 per session', async () => {
+    const t = setup();
+    t.session.begin();
+    for (let i = 0; i < 100; i++) {
+      t.advance(61_000);
+      fail(t, `error ${i}`);
+    }
+    await t.session.end();
+
+    expect(errorsOf(t)).toHaveLength(20);
+  });
+
+  it('sends the same error once a minute', async () => {
+    const t = setup();
+    t.session.begin();
+    fail(t, 'boom');
+    t.advance(10_000);
+    fail(t, 'boom');
+    fail(t, 'other');
+    t.advance(60_000);
+    fail(t, 'boom');
+    await t.session.end();
+
+    expect(errorsOf(t).map((e) => e.error_hint)).toEqual(['boom', 'other', 'boom']);
+  });
+
+  it('leaves other events unlimited', async () => {
+    const t = setup();
+    t.session.begin();
+    for (let i = 0; i < 30; i++) {
+      t.session.track(UsageKind.CopyForAgent);
+    }
+    await t.session.end();
+
+    expect(t.sent.flat().filter((e) => e.event === 'copy_for_agent')).toHaveLength(30);
+  });
 });
 
 describe('automated runs never send usage', () => {

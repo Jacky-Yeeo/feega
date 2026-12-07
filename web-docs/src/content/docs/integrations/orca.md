@@ -11,11 +11,11 @@ skill.
 
 ## Start Feega with the plugin
 
-The plugin is [`andreabuttarelli/feega-orca`](https://github.com/andreabuttarelli/feega-orca). It
+The plugin is [`plugins/orca`](https://github.com/andreabuttarelli/feega/tree/main/plugins/orca). It
 needs Orca 1.4.291 or later.
 
 ```bash
-orca plugin install andreabuttarelli/feega-orca
+orca plugin install andreabuttarelli.feega-orca
 ```
 
 Orca lists what the plugin may do before you

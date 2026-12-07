@@ -12,5 +12,8 @@ export enum StartCause {
   Timeout = 'timeout',
   Unreachable = 'unreachable',
   AttachDeclined = 'attach_declined',
-  NotWeb = 'not_web'
+  NotWeb = 'not_web',
+  NeedsEnv = 'needs_env',
+  BuildFailed = 'build_failed',
+  ChildExited = 'child_exited'
 }
