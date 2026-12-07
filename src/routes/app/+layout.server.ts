@@ -2,6 +2,8 @@ import { redirect } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import { DASHBOARD_PATH, isReachable } from '$lib/app-routes';
 import { ORG_COOKIE } from '$lib/server/tenancy/context';
+import { TOUR_PATH } from '$lib/onboarding/tour';
+import { tourSeen } from '$lib/server/onboarding/tour';
 import { onboardingPathFor } from '$lib/server/onboarding/onboarding';
 
 const SEE_OTHER = 303;
@@ -20,5 +22,9 @@ export const load: LayoutServerLoad = async ({ url, cookies, locals: { safeGetSe
   const onboarding = await onboardingPathFor(client, user, cookies.get(ORG_COOKIE) ?? null, `${url.pathname}${url.search}`);
   if (onboarding) {
     throw redirect(SEE_OTHER, onboarding);
+  }
+
+  if (!(await tourSeen(client, user.id))) {
+    throw redirect(SEE_OTHER, TOUR_PATH);
   }
 };

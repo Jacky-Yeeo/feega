@@ -105,3 +105,13 @@ describe('the /app projects page', () => {
     expect(page([])).not.toContain('<form');
   });
 });
+
+describe('the /app tour card', () => {
+  it.each([[[]], [[CARD]]])('offers the replay of the tour with %j projects', (projects) => {
+    const body = page(projects);
+
+    expect(body).toContain('data-testid="tour-card"');
+    expect(body).toContain('href="/welcome?replay=1"');
+    expect(body).toContain('Watch the tour');
+  });
+});

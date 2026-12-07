@@ -267,7 +267,13 @@
       "settings": "Account",
       "signOut": "Sign out",
       "billing": "Billing",
-      "team": "Team"
+      "team": "Team",
+      "tour": "Product tour"
+    },
+    "tour": {
+      "title": "New here? See how Feega works",
+      "body": "Five short steps: edit your running app, share it live, take it anywhere.",
+      "watch": "Watch the tour"
     },
     "links": {
       "title": "Links",
