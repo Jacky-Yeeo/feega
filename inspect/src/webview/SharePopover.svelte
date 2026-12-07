@@ -8,7 +8,9 @@
   import { PreviewAsk, PreviewState, TEAM_PATH, previewViewOf } from './client-preview-view';
   import CopyButton from './CopyButton.svelte';
   import PersonFace from './PersonFace.svelte';
-  import { LIVE_LINK_EXPLAINER, LIVE_LINK_NAME, ORG_NEEDS_PLAN, PopoverState, SignInLabel, UPGRADE_BODY, UPGRADE_LABEL, UPGRADE_TITLE, expiryLabel, openedBy, otherRole, popoverOf, roleLabel, roleToggleLabel, statusOf, visibilityLabel } from './share-view';
+  import ShareHero from './ShareHero.svelte';
+  import ShareQr from './ShareQr.svelte';
+  import { Head, LIVE_LINK_EXPLAINER, LIVE_LINK_NAME, ORG_NEEDS_PLAN, PopoverState, SignInLabel, ctaOf, expiryLabel, headOf, openedBy, otherRole, pitchOf, popoverOf, roleLabel, roleToggleLabel, statusOf, visibilityLabel } from './share-view';
 
   type ShareView = Extract<ViewMessage, { kind: ToView.Share }>;
 
@@ -46,6 +48,9 @@
   let visibility = $state<ShareVisibility>('link');
 
   const view = $derived(popoverOf(share, account));
+  const head = $derived(headOf(view.state));
+  const pitch = $derived(pitchOf(view.state));
+  const cta = $derived(ctaOf(view));
   const status = $derived(statusOf(share));
   const chosen = $derived<ShareVisibility>(share?.orgSharing ? visibility : 'link');
   const shown = $derived(previewViewOf(preview, ask));
@@ -71,28 +76,33 @@
   <Popover.Trigger class="review-trigger" title="Share this app" data-testid="share-button">Share</Popover.Trigger>
   <Popover.Portal>
     <Popover.Content class="review-popover" align="end" sideOffset={8} data-testid="share-popover">
-      <div class="head">
-        <h3>{LIVE_LINK_NAME}</h3>
-        <span class="status" class:on={status === 'Live'} data-testid="share-status">{status}</span>
-      </div>
-      <p class="note" data-testid="share-kind">{LIVE_LINK_EXPLAINER}</p>
+      {#if head === Head.Pitch}
+        <ShareHero />
+        <h3 class="pitch" data-testid="share-pitch-title">{pitch.title}</h3>
+        <p class="note" data-testid="share-pitch-line">{pitch.line}</p>
+      {:else if head === Head.Link}
+        <div class="head">
+          <h3>{LIVE_LINK_NAME}</h3>
+          <span class="status on" data-testid="share-status">{status}</span>
+        </div>
+      {/if}
 
       {#if view.state === PopoverState.Unavailable}
         <p class="note" data-testid="share-unavailable">Sharing works from the Feega extension and from npx feega.</p>
       {:else if view.state === PopoverState.SignedOut}
-        <p class="note" data-testid="share-signin-note">Sign in to Feega to share. The editor works without it.</p>
-        <button type="button" class="primary" data-testid="share-signin" disabled={view.action !== SignInLabel.Idle} onclick={onsignin}>{view.action}</button>
+        <button type="button" class="primary big" data-testid="share-signin" disabled={view.action !== SignInLabel.Idle} onclick={onsignin}>{cta}</button>
+        <p class="note small" data-testid="share-signin-note">The editor works without signing in.</p>
       {:else if view.state === PopoverState.Upgrade && share}
-        <p class="upgrade-title" data-testid="share-upgrade-title">{UPGRADE_TITLE}</p>
-        <p class="note" data-testid="share-upgrade-body">{UPGRADE_BODY}</p>
-        <button type="button" class="primary" data-testid="share-upgrade" onclick={() => onopen(share.upgradeUrl)}>{UPGRADE_LABEL}</button>
+        <button type="button" class="primary big" data-testid="share-upgrade" onclick={() => onopen(share.upgradeUrl)}>{cta}</button>
       {:else if view.state === PopoverState.Live && share}
-        <p class="note" data-testid="share-opened-by">{openedBy(share.visibility)}</p>
-        <div class="row field">
+        <div class="row field link">
           <input readonly value={share.url} aria-label="Share link" data-testid="share-link" onfocus={(e) => e.currentTarget.select()} />
           <button type="button" class="icon" aria-label="Open in a browser" title="Open in a browser" data-testid="share-open" onclick={() => share.url && onopen(share.url)}><ExternalLink size={13} /></button>
           <CopyButton text={share.url ?? ''} label="Copy link" testid="share-copy" />
         </div>
+        {#if share.url}<ShareQr url={share.url} />{/if}
+        <p class="note small" data-testid="share-kind">{LIVE_LINK_EXPLAINER}</p>
+        <p class="note small" data-testid="share-opened-by">{openedBy(share.visibility)}</p>
         <dl>
           <dt>Who can open</dt><dd>{visibilityLabel(share.visibility)}</dd>
           <dt>Ends</dt><dd>{expiryLabel(share.expiresAt)}</dd>
@@ -109,16 +119,19 @@
         <button type="button" class="secondary danger" data-testid="share-stop" onclick={() => (onstop(), (open = false))}>Stop sharing</button>
       {:else if share}
         {#if share.notice}
-          <p class="note" data-testid="share-notice">Sharing puts your dev server on the internet for the people you invite: every page, asset and file it serves is visible to them. Members of your team who sign in can edit, everyone else can only view until you make them an editor, and with Only collaborators they must sign in and belong to your team. Nothing they do is stored on our servers, only a snapshot of the page when you stop.</p>
+          <p class="note small" data-testid="share-notice">Sharing puts your dev server on the internet for the people you invite: every page, asset and file it serves is visible to them. Members of your team who sign in can edit, everyone else can only view until you make them an editor, and with Only collaborators they must sign in and belong to your team. Nothing they do is stored on our servers, only a snapshot of the page when you stop.</p>
         {/if}
-        <label class="field-label">Project name<input class="text-input" bind:value={name} data-testid="share-name" spellcheck="false" /></label>
-        <fieldset class="visibility" data-testid="share-visibility">
-          <legend>Who can open it</legend>
-          <label class="choice"><input type="radio" name="visibility" value="link" bind:group={visibility} data-testid="share-visibility-link" /><span class="stack">{visibilityLabel('link')}<small>Signed-in visitors edit, guests only view.</small></span></label>
-          <label class="choice" class:disabled={!share.orgSharing}><input type="radio" name="visibility" value="org" bind:group={visibility} disabled={!share.orgSharing} data-testid="share-visibility-org" /><span class="stack">{visibilityLabel('org')}<small>{#if share.orgSharing}Only members of your team.{:else}<a href={share.teamUrl} target="_blank" rel="noreferrer" data-testid="share-team-link">{ORG_NEEDS_PLAN}</a>{/if}</small></span></label>
-        </fieldset>
         {#if share.error}<p class="error" data-testid="share-error">{share.error}</p>{/if}
-        <button type="button" class="primary" data-testid="share-go" disabled={share.state === ShareState.Starting || !name.trim()} onclick={() => onstart(name.trim(), chosen)}>{share.state === ShareState.Starting ? 'Starting' : share.notice ? 'I understand, share' : 'Start live link'}</button>
+        <button type="button" class="primary big" data-testid="share-go" disabled={share.state === ShareState.Starting || !name.trim()} onclick={() => onstart(name.trim(), chosen)}>{share.notice && share.state !== ShareState.Starting ? 'I understand, share' : cta}</button>
+        <details class="options" data-testid="share-options">
+          <summary>Options</summary>
+          <label class="field-label">Project name<input class="text-input" bind:value={name} data-testid="share-name" spellcheck="false" /></label>
+          <fieldset class="visibility" data-testid="share-visibility">
+            <legend>Who can open it</legend>
+            <label class="choice"><input type="radio" name="visibility" value="link" bind:group={visibility} data-testid="share-visibility-link" /><span class="stack">{visibilityLabel('link')}<small>Signed-in visitors edit, guests only view.</small></span></label>
+            <label class="choice" class:disabled={!share.orgSharing}><input type="radio" name="visibility" value="org" bind:group={visibility} disabled={!share.orgSharing} data-testid="share-visibility-org" /><span class="stack">{visibilityLabel('org')}<small>{#if share.orgSharing}Only members of your team.{:else}<a href={share.teamUrl} target="_blank" rel="noreferrer" data-testid="share-team-link">{ORG_NEEDS_PLAN}</a>{/if}</small></span></label>
+          </fieldset>
+        </details>
       {/if}
 
       {#if cloud}
@@ -224,8 +237,37 @@
     color: #ff453a;
   }
 
-  .upgrade-title {
-    font-weight: 600;
+  .pitch {
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+
+  .small {
+    font-size: var(--ui-text-xs);
+  }
+
+  .big {
+    height: 36px;
+    font-size: var(--ui-text-sm);
+  }
+
+  .link {
+    padding: 8px 8px 8px 10px;
+  }
+
+  .options summary {
+    color: var(--ui-text-2);
+    cursor: pointer;
+  }
+
+  .options[open] summary {
+    margin-bottom: 8px;
+  }
+
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
 
   .status {
