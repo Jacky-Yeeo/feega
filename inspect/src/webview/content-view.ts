@@ -1,3 +1,4 @@
+import { isMediaTag } from '../host/content/editability';
 import type { Source } from '../messages';
 import { Review, type ContentState, type FieldView } from '../host/content/content-state';
 
@@ -44,3 +45,5 @@ export function sourceOf(text: string): Source {
 }
 
 export const AREA_SLOT = 'area:';
+
+export const hoverTip = (tag: string) => (isMediaTag(tag) ? 'Click to replace' : 'Click to edit');

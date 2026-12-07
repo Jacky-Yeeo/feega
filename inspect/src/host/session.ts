@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { basename, join, posix, relative, resolve } from 'node:path';
 import { appsIn } from '@feega/dev-run/run-plan';
 import { GIT_MISSING, gitPanel } from './git-panel';
+import { agencyContent } from './content/agency-content';
+import { MediaAttribute } from './content/agency-types';
 import { contentHost } from './content/content-host';
 import { dataHost } from './data/data-host';
 import { realPg } from './data/pg-port';
@@ -414,6 +416,15 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await post(out.ok ? { kind: ToView.ImageSaved, url: out.url } : { kind: ToView.Edited, ok: false, reason: out.reason });
   }
 
+  async function contentUploaded(at: string, name: string, bytes: Uint8Array) {
+    const copied = await copyImage(join(root, running?.plan.appDir ?? ''), name, bytes);
+    if (!copied.ok) {
+      await post({ kind: ToView.Edited, ok: false, reason: copied.reason });
+      return;
+    }
+    await agencyNow().media(at, MediaAttribute.Src, copied.url).then((out) => edited(out, null));
+  }
+
   async function imageChosen() {
     const image = await platform.pickImage?.();
     if (image) {
@@ -595,6 +606,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
       author: (by) => ({ name: by?.name ?? author?.name ?? CONTENT_AUTHOR, email: CONTENT_EMAIL })
     });
   const dataNow = dataHost({ root: appRootNow, fence: () => workspace, appUrl: () => running?.url ?? null, post, pg: realPg, http: realHttp });
+  const agencyNow = () => agencyContent({ root, edits: { structure: (ask) => edits.structure(ask), attribute: (at, name, value) => edits.attribute(at, name, value) } });
   const agentSteps = agentLog({ post, now: Date.now });
   const agentFiles = contained(root, { read: (path) => reader(root)(path), write: (path, content) => agentWrote(path, content, REMOTE_AGENT) });
   const listed = async (folder: string) => ((await realInside(root, folder)) ? (await filesIn(root, folder)).filter((path) => !protectedPath(path, Access.Read)) : []);
@@ -1236,6 +1248,10 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.Data]: (m) => dataNow.handle(m),
     [ToHost.DataRun]: (m) => dataNow.handle(m),
     [ToHost.DataWrite]: (m) => dataNow.handle(m),
+    [ToHost.ContentProbe]: async (m) => post({ kind: ToView.ContentProbed, id: m.id, probe: await agencyNow().probe(m.at, m.instances) }),
+    [ToHost.ContentInsert]: (m) => agencyNow().insert(m.at, m.block, m.placement).then((out) => edited(out, null)),
+    [ToHost.ContentUpload]: (m) => contentUploaded(m.at, m.name, Buffer.from(m.data, 'base64')),
+    [ToHost.ContentMedia]: (m) => agencyNow().media(m.at, m.attribute, m.value).then((out) => edited(out, null)),
     [ToHost.LibraryList]: libraryShown,
     [ToHost.Routes]: routesShown,
     [ToHost.Components]: componentsShown,

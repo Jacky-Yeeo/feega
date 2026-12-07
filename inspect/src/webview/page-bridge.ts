@@ -1,7 +1,7 @@
 import type { PropControl, Variant } from './prop-controls';
 import type { ElementState } from '@feega/live-edit/element-state';
 import type { Apply } from '@feega/live-edit/themes';
-import { BRIDGE_READY, CAPTURE, CAPTURED, INSPECT, INSPECT_RESULT, KEY, LINKS, LOCAL_ORIGIN, LOCATION, MODE, PREVIEW, PREVIEW_CLEAR, PREVIEW_CLEAR_ALL, PREVIEW_SETTLE, PREVIEW_SETTLED, SCROLL, SCROLLED, REVEAL, FOCUS, FOCUS_CANVAS, FOCUS_ZOOM, FOCUS_ZOOMED, FOCUSED, MOUNT_PROPS, MOUNT_STATUS, HIDE, PALETTE, PALETTE_RESULT, type Palette, TREE, TREE_RESULT, type LayerNode, TEXT_CANCEL, TEXT_DONE, TEXT_EDIT, TEXT_RESTORE, TRACK, TRACKED, LEAVE, FORCE, THEME, TOKEN, TOKEN_SETTLE, MOTION_READ, MOTION_STATE, MOTION_SEEK, MOTION_PLAY, MOTION_REPLAY, MOTION_CATCH, MOTION_EASE, type MotionState, type Slot, type Mode, type Move, type Pick, type Source } from '../messages';
+import { BRIDGE_READY, CAPTURE, CAPTURED, INSPECT, INSPECT_RESULT, KEY, LINKS, LOCAL_ORIGIN, LOCATION, MODE, PREVIEW, PREVIEW_CLEAR, PREVIEW_CLEAR_ALL, PREVIEW_SETTLE, PREVIEW_SETTLED, SCROLL, SCROLLED, REVEAL, FOCUS, FOCUS_CANVAS, FOCUS_ZOOM, FOCUS_ZOOMED, FOCUSED, MOUNT_PROPS, MOUNT_STATUS, HIDE, PALETTE, PALETTE_RESULT, type Palette, TREE, TREE_RESULT, type LayerNode, TEXT_CANCEL, TEXT_DONE, TEXT_EDIT, TEXT_REMOVE, TEXT_RESTORE, TEXT_SLASH, TRACK, TRACKED, LEAVE, FORCE, THEME, TOKEN, TOKEN_SETTLE, MOTION_READ, MOTION_STATE, MOTION_SEEK, MOTION_PLAY, MOTION_REPLAY, MOTION_CATCH, MOTION_EASE, type MotionState, type Slot, type Mode, type Move, type Pick, type Source } from '../messages';
 
 export enum FocusMode {
   Mount = 'mount',
@@ -34,8 +34,10 @@ export type PageEvents = {
   tree: (tree: LayerNode[]) => void;
   palette: (palette: Palette) => void;
   settled: (source: string, unapplied: string[]) => void;
-  text: (source: string, text: string, was: string) => void;
+  text: (source: string, text: string, was: string, next?: boolean) => void;
   textEnded: () => void;
+  slash?: (source: string) => void;
+  removed?: (source: string) => void;
   tracked: (slot: string, rect: Pick['rect'] | null) => void;
   focused: (count: number, mode: FocusMode, reason?: string, detail?: string, dark?: boolean) => void;
   zoomed: (zoom: number) => void;
@@ -120,7 +122,15 @@ export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents
       return;
     }
     if (data?.type === TEXT_DONE) {
-      on.text(data.source, data.text, data.was);
+      on.text(data.source, data.text, data.was, data.next === true);
+      return;
+    }
+    if (data?.type === TEXT_SLASH) {
+      on.slash?.(data.source);
+      return;
+    }
+    if (data?.type === TEXT_REMOVE) {
+      on.removed?.(data.source);
       return;
     }
     if (data?.type === TEXT_CANCEL) {
@@ -198,6 +208,7 @@ export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents
     motionEase: (id: string, offset: number | null, easing: string) => send({ type: MOTION_EASE, id, offset, easing }, Target.Page),
     motionReplay: () => send({ type: MOTION_REPLAY }, Target.Page),
     restoreText: (source: string) => send({ type: TEXT_RESTORE, source }),
-    editText: (x: number, y: number) => send({ type: TEXT_EDIT, x, y })
+    editText: (x: number, y: number, blocks = false) => send({ type: TEXT_EDIT, x, y, blocks }),
+    editBlock: (source: Source) => send({ type: TEXT_EDIT, selector: selectorOf(source), blocks: true, select: true })
   };
 }

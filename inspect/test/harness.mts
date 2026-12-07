@@ -36,6 +36,10 @@ import { buildCatalog } from '../../packages/library/src/catalog.ts';
 import type { AddPlace } from '@feega/live-edit/add-node';
 import type { AcpId } from '../src/host/ai/acp-agents.ts';
 import { randomUUID } from 'node:crypto';
+import { agencyContent } from '../src/host/content/agency-content.ts';
+import { copyImage } from '../src/host/image-copy.ts';
+import { MediaAttribute, type Placement } from '../src/host/content/agency-types.ts';
+import type { BlockKind } from '../src/host/content/blocks.ts';
 import { contentHost } from '../src/host/content/content-host.ts';
 import { editGate } from '../src/host/share/gate.ts';
 import { viewForVisitor } from '../src/host/share/view-filter.ts';
@@ -150,6 +154,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
   const previewIcons = previewQueue(fetch, (name, svg) => reply({ kind: ToView.IconPreview, name, svg }));
 
   const data = dataHost({ root: () => appRoot, fence: () => process.env.DATA_FENCE ?? appRoot, appUrl: () => running.url, post: reply, pg: realPg, http: realHttp });
+  const agency = agencyContent({ root: appRoot, edits });
   const content = contentHost({ root: appRoot, edits, git: nodeGit(appRoot), post: reply, today: () => '2026-12-07', author: () => ({ name: CLIENT.name, email: 'cleo@client.example' }) });
 
   await page.exposeFunction('toHost', async (m: { kind: ToHost; from?: string; to?: string; google?: boolean; family?: string; ask?: EditAsk; id?: number | string; pick?: Pick | null; query?: string; names?: string[]; text?: string; draft?: CommentDraft; at?: string; place?: string }) => {
@@ -169,6 +174,25 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       await reply({ kind: ToView.Server, state: ServerState.Running });
       await comments.show();
       await reply({ kind: ToView.Settings, values: Object.fromEntries(SETTINGS.map((r) => [r.key, r.key === SettingKey.Motion && process.env.MOTION_ON ? true : r.fallback])), facts: { version: '0.1.0', framework: 'sveltekit', styling } });
+    }
+    if (m.kind === ToHost.ContentProbe) {
+      const ask = m as unknown as { id: number; at: string; instances: number };
+      await reply({ kind: ToView.ContentProbed, id: ask.id, probe: await agency.probe(ask.at, ask.instances) });
+    }
+    if (m.kind === ToHost.ContentInsert || m.kind === ToHost.ContentMedia) {
+      const ask = m as unknown as { at: string; block: BlockKind; placement: Placement; attribute: MediaAttribute; value: string };
+      const out = m.kind === ToHost.ContentInsert ? await agency.insert(ask.at, ask.block, ask.placement) : await agency.media(ask.at, ask.attribute, ask.value);
+      saves.push(out);
+      await history();
+      await reply(out.ok ? { kind: ToView.Edited, ok: true, written: out.written, select: out.selected } : { kind: ToView.Edited, ok: false, reason: out.reason, at: out.at });
+    }
+    if (m.kind === ToHost.ContentUpload) {
+      const ask = m as unknown as { at: string; name: string; data: string };
+      const copiedImage = await copyImage(appRoot, ask.name, Buffer.from(ask.data, 'base64'));
+      const out = copiedImage.ok ? await agency.media(ask.at, MediaAttribute.Src, copiedImage.url) : copiedImage;
+      saves.push(out);
+      await history();
+      await reply(out.ok ? { kind: ToView.Edited, ok: true, written: 'written' in out ? out.written : '' } : { kind: ToView.Edited, ok: false, reason: out.reason });
     }
     if (m.kind === ToHost.AiList) {
       ai?.list();
@@ -302,7 +326,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     if (m.kind === ToHost.CommentResolve) {
       await comments.resolve(m.id as string);
     }
-    if (m.kind === ToHost.Undo) {
+    if (m.kind === ToHost.Undo || m.kind === ToHost.Revert) {
       const out = await edits.undo();
       await history();
       await reply(out.ok ? { kind: ToView.Edited, ok: true, written: '' } : { kind: ToView.Edited, ok: false, reason: out.reason });

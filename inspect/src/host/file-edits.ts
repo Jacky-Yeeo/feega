@@ -51,7 +51,7 @@ import { proposalChanges } from './proposal';
 import { filesIn } from './wiring';
 import { scanProject } from './project-scan';
 
-export type StructureAsk = { op: StructureOp; at: string; to?: string; usage?: Usage; loop?: LoopMove; instance?: number; add?: { kind: AddKind; src?: string; place?: AddPlace }; wrap?: WrapTag };
+export type StructureAsk = { op: StructureOp; at: string; to?: string; usage?: Usage; loop?: LoopMove; instance?: number; add?: { kind: AddKind; src?: string; place?: AddPlace; markup?: string }; wrap?: WrapTag };
 
 export type DetachAsk = { at: string; usage: string; which: Which };
 

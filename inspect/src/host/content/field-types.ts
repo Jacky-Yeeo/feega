@@ -31,6 +31,7 @@ const SAFE_LINK = /^(https?:\/\/[^\s"'<>]+|mailto:[^\s"'<>]+|tel:[+\d\s().-]+|\/
 const IMAGE_FILE = /^[^\s"'<>]+\.(png|jpe?g|webp|avif|gif|svg)(\?[^\s"'<>]*)?$/i;
 const HTTPS = 'https://';
 const PARENT_PATH = /(^|\/)\.\.(\/|$)/;
+const PROTOCOL_RELATIVE = '//';
 
 const anything = () => null;
 
@@ -39,7 +40,7 @@ const priceHasNumber = (value: string) => (HAS_DIGIT.test(value) ? null : 'A pri
 const linkIsSafe = (value: string) => (SAFE_LINK.test(value) ? null : 'Use a web address, an email (mailto:), a phone (tel:), a page path or an anchor');
 
 function imageIsSafe(value: string): string | null {
-  const local = !value.startsWith(HTTPS) && !value.includes(':') && !PARENT_PATH.test(value);
+  const local = !value.startsWith(HTTPS) && !value.includes(':') && !value.startsWith(PROTOCOL_RELATIVE) && !PARENT_PATH.test(value);
   const named = IMAGE_FILE.test(value) && (local || value.startsWith(HTTPS));
 
   return named ? null : 'Pick an image file from the project or an https address';

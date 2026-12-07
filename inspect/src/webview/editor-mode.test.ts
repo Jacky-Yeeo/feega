@@ -24,7 +24,7 @@ describe('editor mode', () => {
   });
 
   it('swaps Style and Tokens for Content in Content mode', () => {
-    expect(tabsOfMode(EditorMode.Content)).toEqual([Tab.Content, Tab.Ai, Tab.Changes]);
+    expect(tabsOfMode(EditorMode.Content)).toEqual([Tab.Content, Tab.Ai]);
     expect(tabsOfMode(EditorMode.Design)).toEqual([Tab.Ai, Tab.Properties, Tab.Tokens, Tab.Changes]);
   });
 });
