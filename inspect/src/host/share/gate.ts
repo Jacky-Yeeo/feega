@@ -70,7 +70,8 @@ const RULES: Partial<Record<string, Rule>> = {
   [ToHost.ContentMake]: onElement(at),
   [ToHost.ContentProbe]: READ,
   [ToHost.ContentInsert]: onElement(at),
-  [ToHost.ContentMedia]: onElement(at)
+  [ToHost.ContentMedia]: onElement(at),
+  [ToHost.ContentUpload]: onElement(at)
 };
 
 export type { Verdict };

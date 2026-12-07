@@ -6,6 +6,7 @@ import { basename, join, posix, relative, resolve } from 'node:path';
 import { appsIn } from '@feega/dev-run/run-plan';
 import { GIT_MISSING, gitPanel } from './git-panel';
 import { agencyContent } from './content/agency-content';
+import { MediaAttribute } from './content/agency-types';
 import { contentHost } from './content/content-host';
 import { AddKind, type AddPlace } from '@feega/live-edit/add-node';
 import { inside, liveAtOf, reader } from '@feega/live-edit/live-ask';
@@ -410,6 +411,15 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   async function imageSaved(name: string, bytes: Uint8Array) {
     const out = await copyImage(join(root, running?.plan.appDir ?? ''), name, bytes);
     await post(out.ok ? { kind: ToView.ImageSaved, url: out.url } : { kind: ToView.Edited, ok: false, reason: out.reason });
+  }
+
+  async function contentUploaded(at: string, name: string, bytes: Uint8Array) {
+    const copied = await copyImage(join(root, running?.plan.appDir ?? ''), name, bytes);
+    if (!copied.ok) {
+      await post({ kind: ToView.Edited, ok: false, reason: copied.reason });
+      return;
+    }
+    await agencyNow().media(at, MediaAttribute.Src, copied.url).then((out) => edited(out, null));
   }
 
   async function imageChosen() {
@@ -1233,6 +1243,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.ContentMake]: (m) => contentNow().handle(m),
     [ToHost.ContentProbe]: async (m) => post({ kind: ToView.ContentProbed, id: m.id, probe: await agencyNow().probe(m.at, m.instances) }),
     [ToHost.ContentInsert]: (m) => agencyNow().insert(m.at, m.block, m.placement).then((out) => edited(out, null)),
+    [ToHost.ContentUpload]: (m) => contentUploaded(m.at, m.name, Buffer.from(m.data, 'base64')),
     [ToHost.ContentMedia]: (m) => agencyNow().media(m.at, m.attribute, m.value).then((out) => edited(out, null)),
     [ToHost.LibraryList]: libraryShown,
     [ToHost.Routes]: routesShown,

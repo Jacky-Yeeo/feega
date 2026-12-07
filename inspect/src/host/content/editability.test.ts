@@ -30,7 +30,7 @@ describe('editabilityOf', () => {
   });
 
   it('says why text cannot be edited here', () => {
-    expect(HINT[Editability.CodeText]).toBe('This text comes from code');
+    expect(HINT[Editability.CodeText]).toBe('Set by the developer');
     expect(HINT[Editability.None]).toBeNull();
     expect(HINT[Editability.Text]).toBeNull();
   });

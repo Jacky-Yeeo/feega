@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FieldType, Input } from '../host/content/field-types';
 import { Review, type ContentState, type FieldView } from '../host/content/content-state';
-import { fieldsAt, groupsOf, sendState, SendState, savedMark, SavedMark, sourceOf } from './content-view';
+import { fieldsAt, groupsOf, sendState, SendState, savedMark, SavedMark, sourceOf, hoverTip } from './content-view';
 
 const field = (id: string, group: string, at = `index.html:${id.length}:1`): FieldView => ({ id, label: id, group, type: FieldType.Text, input: Input.Line, value: '', at });
 
@@ -52,5 +52,14 @@ describe('sourceOf', () => {
   it('reads a source position, even when the path has colons', () => {
     expect(sourceOf('src/pages/index.html:22:11')).toEqual({ file: 'src/pages/index.html', line: 22, col: 11 });
     expect(sourceOf('C:/site/index.html:3:5')).toEqual({ file: 'C:/site/index.html', line: 3, col: 5 });
+  });
+});
+
+describe('hoverTip', () => {
+  it('invites a click, said for the kind of thing', () => {
+    expect(hoverTip('h1')).toBe('Click to edit');
+    expect(hoverTip('p')).toBe('Click to edit');
+    expect(hoverTip('img')).toBe('Click to replace');
+    expect(hoverTip('video')).toBe('Click to replace');
   });
 });

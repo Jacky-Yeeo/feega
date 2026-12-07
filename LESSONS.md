@@ -1764,3 +1764,8 @@ Segnale: lo storage snapshot Vercel arriva a 30 GB con 3 snapshot necessari; tes
 vecchie basi restano vivi 30 giorni. Mossa: i sandbox di progetto sono non persistenti (nessuno
 snapshot allo stop), il reaper cancella ogni snapshot tranne la base oltre un'ora, e ogni sandbox di
 prova si elimina con `deleteOrphanSnapshots`. Lo stato sta in `/app/admin/stats/sandboxes`.
+
+## Inspect harness
+
+### Gli shots dell'harness girano con vite-node e un toast copre l'hover
+Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppure `add-handle` non compare mai dopo una modifica. Cause: gli enum richiedono `npx vite-node test/x.mts` (con `PANEL_PORT` libero e `FEEGA_TELEMETRY=0`); il toast "Saved" sta in basso a sinistra sulla pagina e intercetta il puntatore su quell'elemento. Mossa: passa sopra un elemento in alto, o chiudi il toast; e in Content `Enter` a fine testo apre un nuovo blocco, per salvare e basta usa `Escape`. Le pagine HTML piatte non compaiono tra le route: il sidebar le prende dai link della pagina.

@@ -268,10 +268,10 @@ function editText(win, target, request, reply, unsaved) {
     element.removeAttribute('contenteditable');
   };
 
-  const finish = () => {
+  const finish = (extra = {}) => {
     release();
     unsaved.set(element.getAttribute(SOURCE_ATTR), wasHtml);
-    reply({ type: TEXT_DONE, source: element.getAttribute(SOURCE_ATTR), text: element.textContent, was });
+    reply({ type: TEXT_DONE, source: element.getAttribute(SOURCE_ATTR), text: element.textContent, was, ...extra });
   };
 
   const asksBlock = (e) => request.blocks && BLOCK_KEYS[e.key] && !element.textContent;
@@ -283,6 +283,15 @@ function editText(win, target, request, reply, unsaved) {
       reply({ ...BLOCK_KEYS[e.key], source: element.getAttribute(SOURCE_ATTR) });
       return;
     }
+    if (request.blocks && e.key === 'Enter' && e.shiftKey) {
+      e.preventDefault();
+      return;
+    }
+    if (request.blocks && e.key === 'Enter') {
+      e.preventDefault();
+      finish({ next: caretAtEnd(win, element) });
+      return;
+    }
     if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) {
       e.preventDefault();
       finish();
@@ -292,6 +301,18 @@ function editText(win, target, request, reply, unsaved) {
 
   element.addEventListener('keydown', onKey);
   element.addEventListener('blur', onBlur);
+}
+
+function caretAtEnd(win, element) {
+  const selection = win.getSelection();
+  if (!selection?.rangeCount || !selection.isCollapsed || !element.contains(selection.focusNode)) {
+    return false;
+  }
+  const after = win.document.createRange();
+  after.selectNodeContents(element);
+  after.setStart(selection.focusNode, selection.focusOffset);
+
+  return after.toString() === '';
 }
 
 function selectAll(win, element) {

@@ -44,6 +44,8 @@ async function boxOf(selector: string) {
 
 async function hover(selector: string) {
   const box = await boxOf(selector);
+  await page.mouse.move(box.x + 40, box.y + box.height / 2);
+  await page.waitForTimeout(600);
   await page.mouse.move(box.x + 12, box.y + box.height / 2);
   await page.waitForTimeout(500);
   return box;
@@ -63,7 +65,7 @@ await page.locator('[data-testid=writing-outline]').waitFor({ timeout: 8000 });
 await page.keyboard.press('ControlOrMeta+a');
 await page.keyboard.type('Plan your launch in an afternoon, today');
 await shot('1-typing-in-heading');
-await page.keyboard.press('Enter');
+await page.keyboard.press('Escape');
 await settle();
 assert.match(html(), /<h1>Plan your launch in an afternoon, today<\/h1>/);
 
@@ -78,7 +80,7 @@ await page.locator('[data-testid=writing-outline]').waitFor({ timeout: 10000 });
 assert.match(html(), /class="lead">Briefs[^\n]*<\/p>\n\s*<p class="lead">Text<\/p>/, 'the new paragraph clones the lead paragraph and sits right under it');
 await page.keyboard.type('Second paragraph, same style.');
 await shot('3-inserted-paragraph-typing');
-await page.keyboard.press('Enter');
+await page.keyboard.press('Escape');
 await settle();
 assert.match(html(), /<p class="lead">Second paragraph, same style\.<\/p>/);
 await page.mouse.move(lead.x + lead.width + 80, lead.y - 40);
@@ -98,6 +100,7 @@ await page.locator('[data-testid=content-hint]').waitFor({ timeout: 6000 });
 await shot('7-code-text-hint');
 assert.match(html(), /Updated \{lastUpdated\}/, 'dynamic text is untouched');
 
+await page.locator('[data-testid=status] .close').click().catch(() => undefined);
 await hover('.price');
 await page.locator('[data-testid=add-handle]').click();
 await page.locator('[data-block=text]').click();

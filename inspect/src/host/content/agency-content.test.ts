@@ -33,7 +33,7 @@ describe('agencyContent probe', () => {
   it('refuses text that a loop renders and says it comes from code', async () => {
     const { content } = setup();
 
-    expect(await content.probe(H1, 3)).toMatchObject({ editability: Editability.CodeText, hint: 'This text comes from code' });
+    expect(await content.probe(H1, 3)).toMatchObject({ editability: Editability.CodeText, hint: 'Set by the developer' });
   });
 
   it('answers a position that is not an element as not editable', async () => {

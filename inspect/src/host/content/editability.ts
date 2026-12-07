@@ -12,9 +12,9 @@ export enum Editability {
 export const HINT: Record<Editability, string | null> = {
   [Editability.Text]: null,
   [Editability.Media]: null,
-  [Editability.CodeText]: 'This text comes from code',
-  [Editability.CodeMedia]: 'This comes from code',
-  [Editability.Formatted]: 'This text has formatting, edit it in the code',
+  [Editability.CodeText]: 'Set by the developer',
+  [Editability.CodeMedia]: 'Set by the developer',
+  [Editability.Formatted]: 'Set by the developer',
   [Editability.None]: null
 };
 
@@ -32,6 +32,7 @@ const BODY_RESULT: Record<Body, Editability> = {
 
 const TEXT_TAGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'a', 'button', 'span', 'blockquote', 'label', 'figcaption', 'dt', 'dd', 'td', 'th', 'summary', 'small', 'strong', 'em']);
 const MEDIA_TAGS = new Set(['img', 'video']);
+export const isMediaTag = (tag: string) => MEDIA_TAGS.has(tag);
 export const isContentTag = (tag: string) => TEXT_TAGS.has(tag) || MEDIA_TAGS.has(tag);
 
 const CODE = /[{}]/;

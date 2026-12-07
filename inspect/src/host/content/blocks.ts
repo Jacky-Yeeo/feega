@@ -24,3 +24,12 @@ const OPTIONS: Record<string, BlockKind[]> = {
 };
 
 export const blockOptions = (tag: string): BlockKind[] => (Object.hasOwn(OPTIONS, tag) ? OPTIONS[tag] : []);
+
+const NEXT: Record<string, BlockKind> = {
+  p: BlockKind.Text,
+  blockquote: BlockKind.Text,
+  li: BlockKind.ListItem,
+  ...Object.fromEntries(HEADINGS.map((tag) => [tag, BlockKind.Heading]))
+};
+
+export const nextKindAfter = (tag: string): BlockKind | null => (Object.hasOwn(NEXT, tag) ? NEXT[tag] : null);

@@ -41,14 +41,23 @@
   import Interactions from './Interactions.svelte';
   import Attributes from './Attributes.svelte';
   import ContentEditor from './ContentEditor.svelte';
-  import ContentOutline from './ContentOutline.svelte';
+  import ContentSide from './ContentSide.svelte';
+  import ContentSidebar from './ContentSidebar.svelte';
+  import { Part, SavedNote, looksOf, roleOfVisitor, Role } from './content-chrome';
+  import { humanChange } from './content-changes';
+  import { pageTitle } from './page-title';
+  import { pageEntries } from './content-pages';
+  import { pageOfFile } from '../host/page-route';
+  import { imageRefusal } from '../host/image-rules';
+  import { readAsBase64 } from './image-file.svelte';
+  import { sendState, SendState, sourceOf as sourceFrom } from './content-view';
   import EditorModes from './EditorModes.svelte';
   import { DEFAULT_EDITOR_MODE, EditorMode, editorModeOf, tabsOfMode } from './editor-mode';
   import FileText from '@lucide/svelte/icons/file-text';
   import Database from '@lucide/svelte/icons/database';
-  import { outlineOf } from './content-outline';
-  import type { BlockKind } from '../host/content/blocks';
-  import type { Placement, Probe } from '../host/content/agency-types';
+  import { lockedOf, outlineKey, outlineOf } from './content-outline';
+  import { nextKindAfter, type BlockKind } from '../host/content/blocks';
+  import { Placement, MediaAttribute, type Probe } from '../host/content/agency-types';
   import type { ContentState } from '../host/content/content-state';
   import { wiringState } from './wiring-state.svelte';
   import ClassesSection from './ClassesSection.svelte';
@@ -229,6 +238,13 @@
   let mode = $state(Mode.Design);
   let editing = $state(false);
   let textPending: string | null = null;
+  let afterSave: (() => void) | null = null;
+
+  async function nextKindOf(source: string) {
+    const found = await bridge.again(sourceFrom(source));
+
+    return found ? nextKindAfter(found.tag) : null;
+  }
   let hover = $state<Pick | null>(null);
   let picked = $state<Pick | null>(null);
   let selection = $state<Selection>(NONE);
@@ -406,6 +422,29 @@
   let contentState = $state<ContentState | null>(null);
   let editorMode = $state(DEFAULT_EDITOR_MODE);
   const outline = $derived(outlineOf(layers));
+  const OUTLINE_PROBE_CAP = 80;
+  let locked = $state<Record<string, boolean>>({});
+
+  $effect(() => {
+    const items = outline.slice(0, OUTLINE_PROBE_CAP);
+    if (editorMode !== EditorMode.Content || !bridged) {
+      return;
+    }
+    let live = true;
+    void (async () => {
+      for (const item of items) {
+        const found = await probe(sourceText(item.source), 1);
+        if (!live) {
+          return;
+        }
+        locked[outlineKey(item)] = lockedOf(found.editability);
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  });
   const CLIENT_CAN_EDIT = 'Your client can now edit this in Content';
   const WRITING_SLOT = 'writing';
   let contentWriting = $state<Pick['rect'] | null>(null);
@@ -516,6 +555,27 @@
   let settings = $state<Settings | null>(null);
   let facts = $state<ReportFacts | null>(null);
   let account = $state<AccountView>({ state: AccountState.SignedOut });
+  const role = $derived(roleOfVisitor(account.visitor?.role));
+  const look = $derived(looksOf(editorMode, role));
+  const hides = (part: Part) => look.hidden.includes(part);
+  const simpleBar = $derived(editorMode === EditorMode.Content);
+  const contentPages = $derived(pageEntries(listedPages, linked, route));
+  const tagAt = $derived(new Map(outline.map((item) => [outlineKey(item), item.tag])));
+  const entries = $derived(changes.map((row) => ({ id: row.id, time: row.time, text: humanChange(row, { pageOf: (file) => { const found = pageOfFile(file); return found ? pageTitle(found.route) : null; }, tagAt: (at) => tagAt.get(at) ?? null, here: pageTitle(route) }) })));
+  const finished = $derived(role === Role.Client && contentState !== null && sendState(contentState) === SendState.Sent);
+
+  function finishContent() {
+    toHost(role === Role.Client ? { kind: ToHost.ContentSubmit } : { kind: ToHost.SourceControl });
+  }
+
+  async function uploadImage(at: string, file: File) {
+    const refusal = imageRefusal(file.name, file.size);
+    if (refusal) {
+      showToast(refusal);
+      return;
+    }
+    toHost({ kind: ToHost.ContentUpload, at, name: file.name, data: await readAsBase64(file) });
+  }
   let cloudState = $state<CloudState>(CLOUD_STARTING);
   let teams = $state<Team[]>([]);
   let teamsUrl = $state<string | null>(null);
@@ -703,12 +763,15 @@
     textEnded: () => (editing = false),
     slash: (source) => ((editing = false), (contentSlash = source)),
     removed: (source) => ((editing = false), toHost({ kind: ToHost.Structure, op: StructureOp.Delete, at: source })),
-    text: (source, text, was) => {
+    text: async (source, text, was, next) => {
       editing = false;
+      const kind = next && editorMode === EditorMode.Content ? await nextKindOf(source) : null;
       if (editorMode === EditorMode.Content && text === was) {
+        kind && insertBlock(source, kind, Placement.After);
         return;
       }
       textPending = source;
+      afterSave = kind ? () => insertBlock(source, kind, Placement.After) : null;
       toHost({ kind: ToHost.Edit, ask: { at: source, prop: LiveProp.Text, value: text, was, instance: picked?.instanceIndex } });
     }
   });
@@ -1149,6 +1212,9 @@
       held = null;
       problem = null;
       remoteWrite = null;
+      const follow = afterSave;
+      afterSave = null;
+      follow?.();
       savedEdits += m.fromHistory ? 0 : 1;
       saved = m.saved ?? null;
       warning = m.note ?? '';
@@ -1207,7 +1273,7 @@
     [ToView.GitResult]: gitHeard,
     [ToView.Alert]: (m) => void pageAlerts.show(m.alert),
     [ToView.AlertClear]: (m) => pageAlerts.clear(m.chat),
-    [ToView.ShowChat]: (m) => ((tab = Tab.Ai), (barClosed = false)),
+    [ToView.ShowChat]: (m) => ((tab = hides(Part.Agent) ? tab : Tab.Ai), (barClosed = false)),
     [ToView.AiChat]: aiHeard,
     [ToView.AiImagePicked]: aiHeard,
     [ToView.AiImageData]: aiHeard,
@@ -2188,24 +2254,28 @@
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
     <div class="tb-left">
     <FeegaMenu onconnect={() => (reopened = true)} {github} ongithub={openGithub} cloud={inCloud ? cloudState : null} oncloud={(action) => toHost({ kind: ToHost.CloudAction, action })} onsettings={settingsRouteOf(hostKind) === SettingsRoute.DesktopPage ? () => desktopShell?.openSettings() : undefined} commands={plugins.commands} oncommand={(plugin, command) => plugins.host.command(plugin, command)} onplugins={() => (pluginsOpen = true)} values={settings} {facts} {account} {support} {teams} onteam={(id) => toHost({ kind: ToHost.ChooseTeam, id })} onmanage={manageTeam} onaccount={accountAction} onsupport={external.support} onsetting={(key, value) => toHost({ kind: ToHost.Setting, key, value })} onlink={(link) => external.link(link)} />
-    <button type="button" class="icon" class:on={!leftClosed} title="Layers (⇧⌘\)" aria-label="Toggle Layers" data-testid="left-toggle" onclick={() => ((leftClosed = !leftClosed), savePrefs())}><PanelLeft size={15} /></button>
-    <EditorModes mode={editorMode} onmode={setEditorMode} />
+    <button type="button" class="icon" class:on={!leftClosed} title={hides(Part.Layers) ? "Pages (⇧⌘\\)" : "Layers (⇧⌘\\)"} aria-label="Toggle sidebar" data-testid="left-toggle" onclick={() => ((leftClosed = !leftClosed), savePrefs())}><PanelLeft size={15} /></button>
+    {#if !hides(Part.ModeSwitch)}<EditorModes mode={editorMode} onmode={setEditorMode} />{/if}
     </div>
     <div class="tb-center">
+    {#if !hides(Part.Navigation)}
     <div class="nav">
       <button type="button" class="icon" title="Back (⌘[)" disabled={!canBack} onclick={() => go(history.back())}><ArrowLeft size={15} /></button>
       <button type="button" class="icon" title="Forward (⌘])" disabled={!canForward} onclick={() => go(history.forward())}><ArrowRight size={15} /></button>
       <button type="button" class="icon" title="Reload (⌘R)" onclick={() => go(route)}><RotateCw size={14} /></button>
     </div>
+    {/if}
     {#if CANVAS_RELEASED}<button type="button" class="icon" title="Pages canvas" aria-label="Pages canvas" data-testid="canvas-toggle" onclick={() => openCanvas(CanvasKind.Pages)}><LayoutGrid size={14} /></button>{/if}
+    {#if !hides(Part.Address)}
     <form class="address" onsubmit={(e) => (e.preventDefault(), go(address))}>
       <ServerPopover state={server} reason={serverReason} info={serverInfo} onopen={(link) => external.link(link)} onaction={serverAction} />
       {#if focusRow}<ComponentParams row={focusRow} props={componentProps} />{:else}<PageAddress bar={pageBar} bind:address path={route} onopen={go} onadd={typedExample} />{/if}
       <button type="button" class="open-external" title="Open in a browser" aria-label="Open in a browser" data-testid="open-in-browser" onclick={openInBrowser}><ExternalLink size={13} /></button>
     </form>
-    <DeviceBar {size} {fit} onsize={pickSize} onwidth={(w) => ((custom = snapped(w)), (size = Size.Custom), savePrefs())} />
+    {/if}
+    {#if !hides(Part.DeviceSize)}<DeviceBar {size} {fit} onsize={pickSize} onwidth={(w) => ((custom = snapped(w)), (size = Size.Custom), savePrefs())} />{/if}
     {#each plugins.topBar as item (item.plugin + item.entry.id)}<button type="button" class="plugin-action" data-testid="plugin-action" onclick={() => plugins.host.action(item.plugin, item.entry.id)}>{item.entry.title}</button>{/each}
-    <SchemeToggle scheme={shownScheme} extras={extraThemesOf(themes)} choice={extraChosen ? themeName : null} onscheme={switchScheme} onchoose={chooseExtra} />
+    {#if !hides(Part.Theme)}<SchemeToggle scheme={shownScheme} extras={extraThemesOf(themes)} choice={extraChosen ? themeName : null} onscheme={switchScheme} onchoose={chooseExtra} />{/if}
     {#if isViewOnly(account)}<span class="zoom" data-testid="view-only">View only</span>{/if}
     {#if fit.scale < 1}<span class="zoom" data-testid="zoom">{Math.round(fit.scale * 100)}%</span>{/if}
     </div>
@@ -2216,6 +2286,9 @@
     </div>
   </header>
   <aside class="left" class:closed={leftClosed}>
+    {#if hides(Part.Layers)}
+      <ContentSidebar context={{ pages: contentPages, outline, locked, onpage: openPage, onreveal: select }} />
+    {:else}
     <Tabs.Root bind:value={leftTab} onValueChange={(value) => (savePrefs(), listTab(value))}>
     <ScrollTabs class="tab-list left-head">
       <Tabs.Trigger value={LeftTab.Layers} class="tab" data-testid="layers-tab"><TabLayers size={14} />Layers</Tabs.Trigger>
@@ -2239,6 +2312,7 @@
       <CommentsList {cloud} {picked} access={commentsAccess} {composing} onsubmit={(draft) => (draft.parentId ? toHost({ kind: ToHost.CommentAdd, draft }) : sendComment(draft))} oncancel={() => (composing = false)} onresolve={(id) => toHost({ kind: ToHost.CommentResolve, id })} onselect={select} oncopy={copyComment} onpublish={(summary) => toHost({ kind: ToHost.RevisionPublish, summary })} />
     </Tabs.Content>
     </Tabs.Root>
+    {/if}
     {#if notices || devStop}<NoticesStack whatsNew={notices?.notices.whatsNew ?? null} update={notices?.notices.update ?? null} updateHow={notices?.updateHow ?? null} askEmail={emailDue} {devStop} onserver={(action) => toHost({ kind: ToHost.Server, action })} onlink={(url) => external.link(url)} onemail={answerEmail} />{/if}
     {#if !leftClosed}<span class="edge-right" role="separator" aria-orientation="vertical" aria-label="Resize Layers" title="Drag to resize, double-click to reset" onpointerdown={(e) => ((e.currentTarget as HTMLElement).setPointerCapture(e.pointerId), (leftSizing = { x: e.clientX, width: leftPx }))} onpointermove={(e) => leftSizing && (leftWidth = leftSizing.width + (e.clientX - leftSizing.x))} onpointerup={() => leftSizing && ((leftSizing = null), (leftWidth = leftPx), savePrefs())} ondblclick={() => ((leftWidth = LEFT_DEFAULT_PX), savePrefs())}></span>{/if}
   </aside>
@@ -2259,7 +2333,7 @@
         {#if agentFlash}{#key agentFlash.id}<div class="outline agent-flash" data-testid="agent-flash" style={`left:${agentFlash.rect.x * fit.scale}px;top:${agentFlash.rect.y * fit.scale}px;width:${agentFlash.rect.width * fit.scale}px;height:${agentFlash.rect.height * fit.scale}px`}></div>{/key}{/if}
         {#if url && !everBridged && previewState === Preview.Loading}<div class="loading" data-testid="preview-loading" role="status"><span class="spinner"></span><span class="loading-text">{phase ?? 'Loading the page…'}</span></div>{/if}
         {#if editorMode === EditorMode.Content && bridged}
-          <ContentEditor scale={fit.scale} base={url ?? ''} {editing} writing={contentWriting} focusing={contentFocus} slash={contentSlash} at={bridge.at} again={(source) => bridge.again(source)} {probe} onedit={editContent} oninsert={insertBlock} onmedia={(at, attribute, value) => toHost({ kind: ToHost.ContentMedia, at, attribute, value })} ondone={() => ((contentFocus = null), (contentSlash = null))} />
+          <ContentEditor scale={fit.scale} base={url ?? ''} {editing} writing={contentWriting} focusing={contentFocus} slash={contentSlash} at={bridge.at} again={(source) => bridge.again(source)} {probe} onedit={editContent} oninsert={insertBlock} onmedia={(at, attribute, value) => toHost({ kind: ToHost.ContentMedia, at, attribute, value })} onupload={uploadImage} ondone={() => ((contentFocus = null), (contentSlash = null))} />
         {:else if mode === Mode.Design && bridged && !editing}
           <div class="overlay" role="presentation" onpointerdown={pressOverlay} onpointermove={(e) => (pointed(e), dragOverlay(e))} onpointerleave={() => ((hover = null), toHost({ kind: ToHost.Cursor, at: null }))} onclick={onPick} oncontextmenu={onMenu} ondragover={overAdd} ondragleave={() => (addSpot = null)} ondrop={dropAdd} ondblclick={onDouble} onwheel={wheelOnFocus}>
             {#if hover && !lostSlots[Slot.Hovered]}<div class="outline hover" style={box(hover)}></div>{/if}
@@ -2367,7 +2441,11 @@
               <span>{problem.text}</span>
               {#if problem.at}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: problem!.at! })}>Open in editor</button>{/if}
             {:else}
+              {#if look.saved === SavedNote.Plain}
+                {#if saved}<span class="saved-plain"><span data-testid="saved-note">Saved</span><button type="button" class="link" data-testid="saved-undo" onclick={() => toHost({ kind: ToHost.Undo })}>Undo</button></span>{/if}
+              {:else}
               <button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: saved! })}>{saved ? `Saved to ${fileName(saved)}` : ''}</button>
+              {/if}
               {#if warning}<span class="warn">{warning}</span>{/if}
             {/if}
             <CloseButton onclose={() => ((problem = null), (saved = null), (warning = ''))} />
@@ -2379,7 +2457,7 @@
     </div>
     {#if bottomPanel !== BottomPanel.None}{@const Panel = BOTTOM_PANELS[bottomPanel]}<Panel />{/if}
     <footer class="strip" data-testid="strip">
-      <ModeSwitch {mode} onmode={setMode} />
+      {#if !hides(Part.DesignSwitch)}<ModeSwitch {mode} onmode={setMode} />{/if}
       <button type="button" class="icon" title="Undo (⌘Z)" disabled={!canUndo} onclick={() => toHost({ kind: ToHost.Undo })}><Undo2 size={13} /></button>
       <button type="button" class="icon" title="Redo (⇧⌘Z)" disabled={!canRedo} onclick={() => toHost({ kind: ToHost.Redo })}><Redo2 size={13} /></button>
       <span class="spacer"></span>
@@ -2396,17 +2474,19 @@
   <aside class="right" class:closed={barClosed} inert={isViewOnly(account)} data-testid="right-bar" data-view-only={isViewOnly(account) ? "true" : undefined}>
     {#if !barClosed}<span class="edge" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize, double-click to reset" onpointerdown={grabEdge} onpointermove={dragEdge} onpointerup={dropEdge} ondblclick={() => ((barWidth = BAR_DEFAULT_PX), savePrefs())}></span>{/if}
     <Tabs.Root bind:value={tab} class="tabs">
+      {#if !simpleBar}
       <ScrollTabs class="tab-list">
         {#if shows(Tab.Content)}<Tabs.Trigger value={Tab.Content} class="tab" data-testid="content-tab"><FileText size={14} />{TAB_LABEL[Tab.Content]}</Tabs.Trigger>{/if}
         {#if shows(Tab.Data)}<Tabs.Trigger value={Tab.Data} class="tab" data-testid="data-tab"><Database size={14} />{TAB_LABEL[Tab.Data]}</Tabs.Trigger>{/if}
-        <Tabs.Trigger value={Tab.Ai} class="tab" data-testid="ai-tab"><TabAi size={14} />{TAB_LABEL[Tab.Ai]}</Tabs.Trigger>
+        {#if !hides(Part.Agent)}<Tabs.Trigger value={Tab.Ai} class="tab" data-testid="ai-tab"><TabAi size={14} />{TAB_LABEL[Tab.Ai]}</Tabs.Trigger>{/if}
         {#if shows(Tab.Properties)}<Tabs.Trigger value={Tab.Properties} class="tab" data-testid="style-tab"><TabProperties size={14} />{TAB_LABEL[Tab.Properties]}</Tabs.Trigger>{/if}
         {#if shows(Tab.Tokens)}<Tabs.Trigger value={Tab.Tokens} class="tab" data-testid="tokens-tab"><TabDesign size={14} />{TAB_LABEL[Tab.Tokens]}</Tabs.Trigger>{/if}
         <Tabs.Trigger value={Tab.Changes} class="tab" data-testid="changes-tab"><TabChanges size={14} />{TAB_LABEL[Tab.Changes]}{#if tabCount(changes.length)}{@const badge = tabCount(changes.length)}<span class="count" class:pill={badge?.pill} data-testid="changes-badge">{badge?.text}</span>{/if}</Tabs.Trigger>
         {#each plugins.sidePanel as panel (panel.plugin + panel.entry.id)}<Tabs.Trigger value={`plugin:${panel.plugin}/${panel.entry.id}`} class="tab" data-testid="plugin-tab">{panel.entry.title}</Tabs.Trigger>{/each}
       </ScrollTabs>
+      {/if}
       <Tabs.Content value={Tab.Content}>
-        <ContentOutline items={outline} changes={changes.length} content={contentState} onreveal={select} onchanges={() => (tab = Tab.Changes)} onsend={() => toHost({ kind: ToHost.ContentSubmit })} />
+        <ContentSide {entries} {role} finish={look.finish} finishReady={entries.length > 0 && !finished} {finished} onundo={(id) => toHost({ kind: ToHost.Revert, id })} onfinish={finishContent} onagent={() => (tab = Tab.Ai)} />
       </Tabs.Content>
       <Tabs.Content value={Tab.Data}>
         <div class="data-empty" data-testid="data-panel">
@@ -2476,6 +2556,7 @@
         <DesignPanel items={design} {palette} theme={shownScheme ?? themeName} onedit={(edit) => toHost({ kind: ToHost.DesignApply, ...edit })} onopen={(at) => toHost({ kind: ToHost.Open, at })} onpreview={bridge.token} onsettle={bridge.settleToken} />
       </Tabs.Content>
       <Tabs.Content value={Tab.Ai}>
+        {#if simpleBar}<button type="button" class="link back" data-action="back-to-changes" onclick={() => (tab = Tab.Content)}>Back to changes</button>{/if}
         {#if agentPanel}
           <CloudAgentPanel agent={cloudAgentView} {phone} onundo={(id) => toHost({ kind: ToHost.AgentUndo, id })} onpause={(on) => toHost({ kind: ToHost.AgentPause, on })} ondisconnect={() => external.link(ACCOUNT_URL)} onlocal={() => external.link(LOCAL_AGENT_URL)} onreview={() => (tab = Tab.Changes)} onfix={() => external.link(ACCOUNT_URL)} />
         {:else}
@@ -3045,6 +3126,13 @@
     background: var(--ui-float);
     box-shadow: 0 0 0 1px var(--ui-divider);
     font-size: var(--ui-text-sm);
+  }
+
+  .saved-plain {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
   }
 
   .notice :global(.close) {

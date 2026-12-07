@@ -314,6 +314,7 @@ export enum ToHost {
   ContentProbe = 'content-probe',
   ContentInsert = 'content-insert',
   ContentMedia = 'content-media',
+  ContentUpload = 'content-upload',
   LibraryList = 'library-list',
   Routes = 'routes',
   Components = 'components',
@@ -660,6 +661,7 @@ export type HostMessage =
   | { kind: ToHost.ContentProbe; id: number; at: string; instances: number }
   | { kind: ToHost.ContentInsert; at: string; block: BlockKind; placement: Placement }
   | { kind: ToHost.ContentMedia; at: string; attribute: MediaAttribute; value: string }
+  | { kind: ToHost.ContentUpload; at: string; name: string; data: string }
   | { kind: ToHost.LibraryList }
   | { kind: ToHost.Routes }
   | { kind: ToHost.Components }

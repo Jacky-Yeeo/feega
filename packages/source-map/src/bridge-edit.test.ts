@@ -152,6 +152,49 @@ describe('text edited as a block', () => {
   });
 });
 
+describe('enter in a block edit', () => {
+  const start = (caret: number) => {
+    const bridge = bridged();
+    bridge.send({ type: 'feega:mode', mode: 'design' });
+    bridge.send({ type: 'feega:text:edit', selector: 'h1', blocks: true });
+    bridge.win.getSelection()!.collapse(bridge.h1.firstChild, caret);
+    return bridge;
+  };
+
+  it('at the end of the text asks for a new block below', () => {
+    const { win, replies, h1 } = start('Title'.length);
+    key(win as unknown as Window, h1, 'Enter');
+
+    expect(replies).toContainEqual({ type: 'feega:text:done', source: SOURCE, text: 'Title', was: 'Title', next: true });
+  });
+
+  it('in the middle of the text only saves it', () => {
+    const { win, replies, h1 } = start(2);
+    key(win as unknown as Window, h1, 'Enter');
+
+    expect(replies).toContainEqual({ type: 'feega:text:done', source: SOURCE, text: 'Title', was: 'Title', next: false });
+  });
+
+  it('shift enter does nothing because the source has no line breaks', () => {
+    const { win, replies, h1 } = start('Title'.length);
+    const typed = new (win as unknown as typeof globalThis).KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true });
+    h1.dispatchEvent(typed);
+
+    expect(typed.defaultPrevented).toBe(true);
+    expect(replies).toEqual([]);
+    expect(h1.getAttribute('contenteditable')).toBe('plaintext-only');
+  });
+
+  it('outside a block edit the done reply stays as it was', () => {
+    const { win, send, replies, h1 } = bridged();
+    send({ type: 'feega:mode', mode: 'design' });
+    send({ type: 'feega:text:edit', selector: 'h1' });
+    key(win as unknown as Window, h1, 'Enter');
+
+    expect(replies).toContainEqual({ type: 'feega:text:done', source: SOURCE, text: 'Title', was: 'Title' });
+  });
+});
+
 describe('preview settled after hot reload', () => {
   it('reports the styles the written class does not produce', () => {
     const { send, replies } = bridged();

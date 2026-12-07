@@ -1,14 +1,14 @@
 <script lang="ts">
-  import Code from '@lucide/svelte/icons/code';
+  import Lock from '@lucide/svelte/icons/lock';
   import Plus from '@lucide/svelte/icons/plus';
   import { MediaAttribute as Attribute, Placement, type MediaAttribute, type Placement as PlacementKind, type Probe } from '../host/content/agency-types';
   import { BlockKind, blockOptions } from '../host/content/blocks';
   import { Editability, isContentTag } from '../host/content/editability';
   import type { Pick, Source } from '../messages';
   import BlockMenu from './BlockMenu.svelte';
-  import { sourceOf } from './content-view';
-  import MediaPopover from './MediaPopover.svelte';
+    import MediaPopover from './MediaPopover.svelte';
   import { sourceText } from './page-bridge';
+  import { hoverTip, sourceOf as sourceFrom } from './content-view';
 
   type Rect = Pick['rect'];
   type EditTarget = { x: number; y: number } | { source: Source };
@@ -29,10 +29,11 @@
     onedit: (target: EditTarget, source: Source) => void;
     oninsert: (source: string, block: BlockKind, placement: PlacementKind) => void;
     onmedia: (source: string, attribute: MediaAttribute, value: string) => void;
+    onupload: (source: string, file: File) => void;
     ondone: () => void;
   };
 
-  let { scale, base, editing, writing, focusing, slash, at, again, probe, onedit, oninsert, onmedia, ondone }: Props = $props();
+  let { scale, base, editing, writing, focusing, slash, at, again, probe, onedit, oninsert, onmedia, onupload, ondone }: Props = $props();
 
   const HINT_MS = 2600;
   const FIND_TRIES = 14;
@@ -47,6 +48,7 @@
   let hint = $state<{ text: string; rect: Rect } | null>(null);
   let menu = $state<Menu | null>(null);
   let media = $state<Media | null>(null);
+  let dropping = $state<Rect | null>(null);
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
   let measuring = false;
   let strippedAt = 0;
@@ -75,6 +77,41 @@
     const hit = await at(x, y);
     measuring = false;
     hovered = hit && isContentTag(hit.tag) ? { source: sourceText(hit.source), tag: hit.tag, rect: hit.rect } : null;
+  }
+
+  const hasFile = (e: DragEvent) => e.dataTransfer?.types.includes('Files') === true;
+
+  async function dragOver(e: DragEvent) {
+    if (!hasFile(e) || e.target !== root) {
+      return;
+    }
+    e.preventDefault();
+    if (measuring) {
+      return;
+    }
+    measuring = true;
+    const { x, y } = pageAt(e);
+    const hit = await at(x, y);
+    measuring = false;
+    dropping = hit?.tag === 'img' ? hit.rect : null;
+  }
+
+  async function drop(e: DragEvent) {
+    const file = e.dataTransfer?.files[0];
+    dropping = null;
+    if (!file || e.target !== root) {
+      return;
+    }
+    e.preventDefault();
+    const { x, y } = pageAt(e);
+    const hit = await at(x, y);
+    const source = hit && sourceText(hit.source);
+    const found = hit?.tag === 'img' && source ? await probe(source, hit.instances) : null;
+    if (!hit || !source || found?.editability !== Editability.Media) {
+      say('Drop an image onto a picture to replace it', { x, y, width: 0, height: 0 });
+      return;
+    }
+    onupload(source, file);
   }
 
   const strips = (r: Rect) => [
@@ -146,7 +183,7 @@
 
   async function found(source: string): Promise<Pick | null> {
     for (let tries = 0; tries < FIND_TRIES; tries++) {
-      const pick = await again(sourceOf(source));
+      const pick = await again(sourceFrom(source));
       if (pick) {
         return pick;
       }
@@ -187,25 +224,29 @@
 
 </script>
 
-<div bind:this={root} class="editor" class:writing={editing} role="presentation" data-testid="content-editor" onpointermove={over} onpointerleave={() => (hovered = null)} onclick={press}>
+<div bind:this={root} class="editor" class:writing={editing} role="presentation" data-testid="content-editor" onpointermove={over} onpointerleave={() => (hovered = null)} onclick={press} ondragover={dragOver} ondragleave={() => (dropping = null)} ondrop={drop}>
   {#if hovered && !editing}
     <div class="outline" data-testid="hover-outline" style={box(hovered.rect)}></div>
+    <span class="tip" data-testid="hover-tip" style={`left:${hovered.rect.x * scale}px;top:${Math.max(2, hovered.rect.y * scale - 22)}px`}>{hoverTip(hovered.tag)}</span>
     {#if blockOptions(hovered.tag).length}
-      <button type="button" class="handle" data-testid="add-handle" aria-label="Add a block below" style={handleAt(hovered.rect)} onclick={() => hovered && openAdd(hovered)}><Plus size={14} /></button>
+      <button type="button" class="handle" data-testid="add-handle" title="Add below" aria-label="Add below" style={handleAt(hovered.rect)} onclick={() => hovered && openAdd(hovered)}><Plus size={14} /></button>
     {/if}
   {/if}
   {#if writing}
     <div class="outline writing-ring" data-testid="writing-outline" style={box(writing)}></div>
     {#each strips(writing) as strip (strip)}<div class="strip" role="presentation" style={strip} onpointerdown={pressStrip}></div>{/each}
   {/if}
+  {#if dropping}
+    <div class="outline writing-ring" data-testid="drop-outline" style={box(dropping)}><span class="drop-label">Drop to replace</span></div>
+  {/if}
   {#if hint}
-    <div class="hint" role="status" data-testid="content-hint" style={`left:${hint.rect.x * scale}px;top:${Math.max(4, hint.rect.y * scale - 34)}px`}><Code size={13} />{hint.text}</div>
+    <div class="hint" role="status" data-testid="content-hint" style={`left:${hint.rect.x * scale}px;top:${Math.max(4, hint.rect.y * scale - 34)}px`}><Lock size={13} />{hint.text}</div>
   {/if}
   {#if menu}
     <BlockMenu x={menu.x} y={menu.y} kinds={menu.kinds} title={menu.title} onpick={pickKind} onclose={() => (menu = null)} />
   {/if}
   {#if media}
-    <MediaPopover x={Math.max(4, media.rect.x * scale)} y={(media.rect.y + media.rect.height) * scale + MENU_GAP} tag={media.probe.tag} src={media.probe.src ?? ''} alt={media.probe.alt ?? ''} choices={media.probe.choices ?? []} {base} onsrc={(value) => (onmedia(media!.source, Attribute.Src, value), (media = null))} onalt={(value) => (onmedia(media!.source, Attribute.Alt, value), (media = null))} onclose={() => (media = null)} />
+    <MediaPopover x={Math.max(4, media.rect.x * scale)} y={(media.rect.y + media.rect.height) * scale + MENU_GAP} tag={media.probe.tag} src={media.probe.src ?? ''} alt={media.probe.alt ?? ''} choices={media.probe.choices ?? []} {base} onupload={(file) => (onupload(media!.source, file), (media = null))} onsrc={(value) => (onmedia(media!.source, Attribute.Src, value), (media = null))} onalt={(value) => (onmedia(media!.source, Attribute.Alt, value), (media = null))} onclose={() => (media = null)} />
   {/if}
 </div>
 
@@ -248,6 +289,33 @@
     color: var(--ui-accent-ink);
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
     cursor: pointer;
+  }
+
+  .tip {
+    position: absolute;
+    z-index: 3;
+    padding: 2px 7px;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-panel);
+    box-shadow: 0 0 0 1px var(--ui-divider);
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .drop-label {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    padding: 4px 10px;
+    transform: translate(-50%, -50%);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+    font-size: var(--ui-text-sm);
+    font-weight: 600;
+    white-space: nowrap;
   }
 
   .handle:hover {

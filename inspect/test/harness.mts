@@ -34,7 +34,8 @@ import type { AddPlace } from '@feega/live-edit/add-node';
 import type { AcpId } from '../src/host/ai/acp-agents.ts';
 import { randomUUID } from 'node:crypto';
 import { agencyContent } from '../src/host/content/agency-content.ts';
-import type { MediaAttribute, Placement } from '../src/host/content/agency-types.ts';
+import { copyImage } from '../src/host/image-copy.ts';
+import { MediaAttribute, type Placement } from '../src/host/content/agency-types.ts';
 import type { BlockKind } from '../src/host/content/blocks.ts';
 import { contentHost } from '../src/host/content/content-host.ts';
 import { editGate } from '../src/host/share/gate.ts';
@@ -177,6 +178,14 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       await history();
       await reply(out.ok ? { kind: ToView.Edited, ok: true, written: out.written, select: out.selected } : { kind: ToView.Edited, ok: false, reason: out.reason, at: out.at });
     }
+    if (m.kind === ToHost.ContentUpload) {
+      const ask = m as unknown as { at: string; name: string; data: string };
+      const copiedImage = await copyImage(appRoot, ask.name, Buffer.from(ask.data, 'base64'));
+      const out = copiedImage.ok ? await agency.media(ask.at, MediaAttribute.Src, copiedImage.url) : copiedImage;
+      saves.push(out);
+      await history();
+      await reply(out.ok ? { kind: ToView.Edited, ok: true, written: 'written' in out ? out.written : '' } : { kind: ToView.Edited, ok: false, reason: out.reason });
+    }
     if (m.kind === ToHost.AiList) {
       ai?.list();
     }
@@ -309,7 +318,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     if (m.kind === ToHost.CommentResolve) {
       await comments.resolve(m.id as string);
     }
-    if (m.kind === ToHost.Undo) {
+    if (m.kind === ToHost.Undo || m.kind === ToHost.Revert) {
       const out = await edits.undo();
       await history();
       await reply(out.ok ? { kind: ToView.Edited, ok: true, written: '' } : { kind: ToView.Edited, ok: false, reason: out.reason });

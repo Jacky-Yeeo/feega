@@ -1,17 +1,24 @@
 <script lang="ts">
   import Upload from '@lucide/svelte/icons/upload';
 
-  type Props = { x: number; y: number; tag: string; src: string; alt: string; choices: string[]; base: string; onsrc: (value: string) => void; onalt: (value: string) => void; onclose: () => void };
+  type Props = { x: number; y: number; tag: string; src: string; alt: string; choices: string[]; base: string; onsrc: (value: string) => void; onalt: (value: string) => void; onupload: (file: File) => void; onclose: () => void };
 
-  let { x, y, tag, src, alt, choices, base, onsrc, onalt, onclose }: Props = $props();
+  let { x, y, tag, src, alt, choices, base, onsrc, onalt, onupload, onclose }: Props = $props();
 
   const isImage = $derived(tag === 'img');
   let link = $state('');
   let altText = $state('');
+  let picker = $state<HTMLInputElement | null>(null);
 
   $effect(() => {
     altText = alt;
   });
+
+  function chosen(e: Event & { currentTarget: HTMLInputElement }) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    file && onupload(file);
+  }
 
   function submit(e: KeyboardEvent, act: () => void) {
     if (e.key === 'Enter') {
@@ -32,17 +39,20 @@
   {#if choices.length && isImage}
     <div class="grid" data-testid="media-choices">
       {#each choices as choice (choice)}
-        <button type="button" class="choice" class:current={choice === src} data-choice={choice} title={choice.split('/').pop()} onclick={() => onsrc(choice)}>
+        <button type="button" class="choice" class:current={choice === src} data-choice={choice} title="Use this image" onclick={() => onsrc(choice)}>
           <img src={`${base}${choice}`} alt="" />
         </button>
       {/each}
     </div>
   {/if}
   <label class="row">
-    <span>Link</span>
+    <span>Web address</span>
     <input type="text" data-testid="media-url" placeholder={isImage ? 'Paste an image address' : 'Paste a video address'} bind:value={link} onkeydown={(e) => submit(e, () => link.trim() && onsrc(link.trim()))} />
   </label>
-  <button type="button" class="upload" disabled title="Uploading is coming soon"><Upload size={13} />Upload</button>
+  {#if isImage}
+    <input bind:this={picker} class="file" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/svg+xml" data-testid="media-file" onchange={chosen} />
+    <button type="button" class="upload" data-action="upload" onclick={() => picker?.click()}><Upload size={13} />Upload an image</button>
+  {/if}
   {#if isImage}
     <label class="row">
       <span>Alt text</span>
@@ -136,8 +146,17 @@
     border: 1px dashed var(--ui-field-border);
     border-radius: var(--ui-radius-sm);
     background: none;
-    color: var(--ui-text-3);
+    color: var(--ui-text-2);
     font: inherit;
-    cursor: not-allowed;
+    cursor: pointer;
+  }
+
+  .upload:hover {
+    border-color: var(--ui-accent);
+    color: var(--ui-text);
+  }
+
+  .file {
+    display: none;
   }
 </style>

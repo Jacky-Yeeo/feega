@@ -1,3 +1,4 @@
+import { Editability } from '../host/content/editability';
 import type { LayerNode, Source } from '../messages';
 
 export enum OutlineKind {
@@ -33,3 +34,11 @@ export function outlineOf(tree: LayerNode[]): OutlineItem[] {
 
   return items;
 }
+
+export const LOCKED_TIP = 'Set by the developer';
+
+const LOCKED = new Set([Editability.CodeText, Editability.CodeMedia, Editability.Formatted]);
+
+export const lockedOf = (editability: Editability | undefined): boolean => editability !== undefined && LOCKED.has(editability);
+
+export const outlineKey = ({ source }: OutlineItem) => `${source.file}:${source.line}:${source.col}`;

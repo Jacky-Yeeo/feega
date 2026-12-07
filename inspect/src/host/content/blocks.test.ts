@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blockMarkup } from './block-markup';
-import { BlockKind, blockOptions } from './blocks';
+import { BlockKind, blockOptions, nextKindAfter } from './blocks';
 
 const spot = (tag: string, attributes: Record<string, string> = {}, expressions: string[] = []) => ({ tag, attributes, expressions });
 
@@ -49,5 +49,22 @@ describe('blockMarkup', () => {
 
   it('does not copy a class that could break the attribute', () => {
     expect(blockMarkup(spot('p', { class: 'a"b' }), BlockKind.Text, 'index.html')).toBe('<p>Text</p>');
+  });
+});
+
+describe('nextKindAfter', () => {
+  const cases: [string, BlockKind | null][] = [
+    ['p', BlockKind.Text],
+    ['blockquote', BlockKind.Text],
+    ['h1', BlockKind.Heading],
+    ['h4', BlockKind.Heading],
+    ['li', BlockKind.ListItem],
+    ['img', null],
+    ['a', null],
+    ['button', null]
+  ];
+
+  it.each(cases)('after %s comes %s', (tag, kind) => {
+    expect(nextKindAfter(tag)).toBe(kind);
   });
 });

@@ -34,7 +34,7 @@ export type PageEvents = {
   tree: (tree: LayerNode[]) => void;
   palette: (palette: Palette) => void;
   settled: (source: string, unapplied: string[]) => void;
-  text: (source: string, text: string, was: string) => void;
+  text: (source: string, text: string, was: string, next?: boolean) => void;
   textEnded: () => void;
   slash?: (source: string) => void;
   removed?: (source: string) => void;
@@ -122,7 +122,7 @@ export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents
       return;
     }
     if (data?.type === TEXT_DONE) {
-      on.text(data.source, data.text, data.was);
+      on.text(data.source, data.text, data.was, data.next === true);
       return;
     }
     if (data?.type === TEXT_SLASH) {
