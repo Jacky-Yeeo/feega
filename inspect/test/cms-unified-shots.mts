@@ -106,16 +106,20 @@ assert.match(html(), /Light for the work you love at night/, 'inline edit in the
 assert.equal(await title.inputValue(), 'Light for the work you love at night', 'the form follows the preview');
 await shot('2-edit-in-preview');
 
-await page.locator('[data-testid=preview-toggle]').click();
+await page.locator('[data-testid=bar-toggle]').click();
 assert.equal(await page.locator('[data-testid=app-frame]').isVisible(), false, 'preview toggles off');
 await shot('3-preview-off');
-await page.locator('[data-testid=preview-toggle]').click();
+await page.locator('[data-testid=left-toggle]').click();
+await settle(400);
+await shot('3b-both-bars-closed');
+await page.locator('[data-testid=left-toggle]').click();
+await page.locator('[data-testid=bar-toggle]').click();
 
 await page.locator('[data-testid=data-list-item]', { hasText: 'Waitlist signups' }).click();
 await page.locator('[data-testid=data-view] h2', { hasText: 'Waitlist signups' }).waitFor();
 await settle(600);
 assert.equal(await page.locator('[data-testid=app-frame]').isVisible(), false, 'no preview for a data view');
-assert.equal(await page.locator('[data-testid=preview-toggle]').count(), 0, 'no preview toggle for a data view');
+assert.equal(await page.locator('[data-testid=bar-toggle]').isDisabled(), true, 'preview toggle disabled for a data view');
 await shot('4-data-view-waitlist');
 
 await page.locator('[data-testid=data-row]').nth(1).click();

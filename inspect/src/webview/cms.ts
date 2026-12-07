@@ -31,3 +31,13 @@ export function pagesMatching(pages: PageEntry[], query: string): PageEntry[] {
 
   return needle ? pages.filter((p) => `${p.title} ${p.route}`.toLowerCase().includes(needle)) : pages;
 }
+
+export const canTogglePreview = (selection: CmsSelection): boolean => selection.kind === CollectionKind.Pages;
+
+export function togglePreview(selection: CmsSelection, choice: PreviewChoice): PreviewChoice {
+  if (!canTogglePreview(selection)) {
+    return choice;
+  }
+
+  return { ...choice, [selection.kind]: !previewOf(selection, choice) };
+}

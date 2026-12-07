@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CollectionKind, collectionOf, pagesMatching, previewOf, selectionAfterViews, type CmsSelection } from './cms';
+import { CollectionKind, canTogglePreview, collectionOf, pagesMatching, previewOf, selectionAfterViews, togglePreview, type CmsSelection } from './cms';
 
 const page: CmsSelection = { kind: CollectionKind.Pages, route: '/about.html' };
 const view: CmsSelection = { kind: CollectionKind.Data, id: 'waitlist' };
@@ -48,5 +48,32 @@ describe('pagesMatching', () => {
   it('matches the title or the address, ignoring case', () => {
     expect(pagesMatching(pages, 'abo').map((p) => p.title)).toEqual(['About']);
     expect(pagesMatching(pages, 'HOME').map((p) => p.title)).toEqual(['Home']);
+  });
+});
+
+describe('right toggle', () => {
+  const page: CmsSelection = { kind: CollectionKind.Pages, route: '/' };
+  const view: CmsSelection = { kind: CollectionKind.Data, id: 'waitlist' };
+
+  it('flips the preview of a page', () => {
+    const closed = togglePreview(page, {});
+
+    expect(previewOf(page, closed)).toBe(false);
+    expect(previewOf(page, togglePreview(page, closed))).toBe(true);
+  });
+
+  it('keeps the choice of pages apart from data views', () => {
+    expect(previewOf(view, togglePreview(page, {}))).toBe(false);
+  });
+
+  it('is disabled for a data view', () => {
+    expect(canTogglePreview(page)).toBe(true);
+    expect(canTogglePreview(view)).toBe(false);
+  });
+
+  it('leaves the choice alone when disabled', () => {
+    const choice = { [CollectionKind.Pages]: false };
+
+    expect(togglePreview(view, choice)).toBe(choice);
   });
 });
