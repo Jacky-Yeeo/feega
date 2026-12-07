@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ db: null as unknown, signedOut: false, apiKey: null as unknown }));
@@ -11,16 +10,15 @@ vi.mock('$lib/server/cli-auth', () => ({
 }));
 
 import { fakeDb } from '$lib/server/cloud/testing/fake-db';
+import { fakeVaultDb } from './testing/fake-vault-db';
 import { deleteHandler, listHandler, putHandler } from './handlers';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
 const OTHER_ORG = '22222222-2222-4222-8222-222222222222';
 const PROJECT = '33333333-3333-4333-8333-333333333333';
 const OTHER_PROJECT = '44444444-4444-4444-8444-444444444444';
-const ENV = { CLOUD_ENV_KEYS: `k1:${randomBytes(32).toString('base64')}` };
-const UNIQUE = { cloud_project_env: ['project_id', 'key'] };
 
-function world(role: string | null, env: Record<string, string | undefined> = ENV) {
+function world(role: string | null) {
   mocks.db = fakeDb({
     team_projects: [
       { id: PROJECT, org_id: ORG, name: 'shop' },
@@ -28,10 +26,10 @@ function world(role: string | null, env: Record<string, string | undefined> = EN
     ],
     orgs_members: role ? [{ org_id: ORG, user_id: 'ada', role }] : []
   });
-  const service = fakeDb({}, { unique: UNIQUE });
-  const ctx = { env, db: () => service };
+  const service = fakeVaultDb();
+  const ctx = { db: () => service };
 
-  return { env: ctx, table: () => (service as unknown as { tables: Record<string, Record<string, unknown>[]> }).tables.cloud_project_env ?? [] };
+  return { env: ctx, table: () => service.mappings, vault: () => [...service.vault.values()] };
 }
 
 const put = (vars: unknown) => new Request('https://oh.feega.app/x', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ vars }) });
@@ -81,6 +79,7 @@ describe('env vars: who may touch them', () => {
     await putHandler(put([{ key: 'A', value: '1' }]), PROJECT, env);
 
     expect(caller.tables.cloud_project_env).toBeUndefined();
+    expect(caller.tables.vault).toBeUndefined();
     expect(table()).toHaveLength(1);
   });
 
@@ -133,23 +132,18 @@ describe('env vars: who may touch them', () => {
 
     expect((await listHandler(get(), PROJECT, env)).status).toBe(401);
   });
-
-  it('is unavailable without a sealing key', async () => {
-    const { env } = world('owner', {});
-
-    expect((await listHandler(get(), PROJECT, env)).status).toBe(503);
-  });
 });
 
 describe('env vars: what is stored and shown', () => {
-  it('stores ciphertext, never the value', async () => {
-    const { env, table } = world('owner');
+  it('keeps the value in Vault, never in the table', async () => {
+    const { env, table, vault } = world('owner');
 
     await putHandler(put([{ key: 'DATABASE_URL', value: 'postgres://secret-host/db' }]), PROJECT, env);
 
     expect(table()).toHaveLength(1);
     expect(JSON.stringify(table())).not.toContain('secret-host');
-    expect(table()[0]).toMatchObject({ org_id: ORG, project_id: PROJECT, key: 'DATABASE_URL', created_by: 'ada' });
+    expect(vault()).toEqual(['postgres://secret-host/db']);
+    expect(table()[0]).toMatchObject({ project_id: PROJECT, name: 'DATABASE_URL', updated_by: 'ada' });
   });
 
   it('is never cached', async () => {
@@ -191,13 +185,12 @@ describe('env vars: what is stored and shown', () => {
   });
 
   it('replaces a value in place', async () => {
-    const { env, table } = world('owner');
+    const { env, table, vault } = world('owner');
     await putHandler(put([{ key: 'A', value: 'old' }]), PROJECT, env);
-    const before = table()[0].value_ciphertext;
     await putHandler(put([{ key: 'A', value: 'new' }]), PROJECT, env);
 
     expect(table()).toHaveLength(1);
-    expect(table()[0].value_ciphertext).not.toBe(before);
+    expect(vault()).toEqual(['new']);
   });
 
   it('deletes a name', async () => {
@@ -205,7 +198,7 @@ describe('env vars: what is stored and shown', () => {
     await putHandler(put([{ key: 'A', value: '1' }, { key: 'B', value: '2' }]), PROJECT, env);
 
     expect((await deleteHandler(del('A'), PROJECT, env)).status).toBe(200);
-    expect(table().map((row) => row.key)).toEqual(['B']);
+    expect(table().map((row) => row.name)).toEqual(['B']);
   });
 
   it('refuses a bad name with the reason', async () => {

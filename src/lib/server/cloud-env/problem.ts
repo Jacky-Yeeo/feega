@@ -1,5 +1,4 @@
 export enum EnvProblemKind {
-  KeyMissing = 'env_key_missing',
   Unreadable = 'env_unreadable'
 }
 

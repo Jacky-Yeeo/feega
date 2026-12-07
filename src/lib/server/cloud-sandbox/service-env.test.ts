@@ -167,12 +167,12 @@ describe('project env vars never leak into what the page is told', () => {
 describe('project env vars that cannot be used', () => {
   const calls = (provider: ReturnType<typeof setup>['provider']) => provider.calls.filter((call) => ['create', 'wake', 'run', 'write'].includes(call.op));
 
-  it('refuse the boot, with no sandbox made, when rows exist and the key is missing', async () => {
-    const { deps, provider } = setup({}, new EnvProblem(EnvProblemKind.KeyMissing));
+  it('refuse the boot, with no sandbox made, when Vault cannot be read', async () => {
+    const { deps, provider } = setup({}, new EnvProblem(EnvProblemKind.Unreadable));
 
     const opened = await openSandbox(deps, input());
 
-    expect(opened).toEqual({ outcome: Outcome.Refused, why: Refusal.EnvKeyMissing });
+    expect(opened).toEqual({ outcome: Outcome.Refused, why: Refusal.EnvUnreadable });
     expect(calls(provider)).toEqual([]);
   });
 
@@ -192,11 +192,11 @@ describe('project env vars that cannot be used', () => {
     await world.store.move(row.id, [SandboxState.Installing], SandboxState.Stopped, { stoppedAtMs: NOW });
     world.provider.kill(nameOf(ORG, PROJECT));
     world.provider.calls.length = 0;
-    const broken = setup({}, new EnvProblem(EnvProblemKind.KeyMissing));
+    const broken = setup({}, new EnvProblem(EnvProblemKind.Unreadable));
 
     const opened = await openSandbox({ ...world.deps, projectEnv: broken.deps.projectEnv }, input());
 
-    expect(opened).toMatchObject({ outcome: Outcome.Refused, why: Refusal.EnvKeyMissing });
+    expect(opened).toMatchObject({ outcome: Outcome.Refused, why: Refusal.EnvUnreadable });
     expect(calls(world.provider)).toEqual([]);
   });
 
@@ -204,7 +204,7 @@ describe('project env vars that cannot be used', () => {
     const world = setup();
     await openSandbox(world.deps, input());
     world.provider.setStage(nameOf(ORG, PROJECT), 'failed:start:feega: boom');
-    const broken = setup({}, new EnvProblem(EnvProblemKind.KeyMissing));
+    const broken = setup({}, new EnvProblem(EnvProblemKind.Unreadable));
 
     const status = await statusOf({ ...world.deps, projectEnv: broken.deps.projectEnv }, { projectId: PROJECT });
 

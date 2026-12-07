@@ -58,12 +58,10 @@ export enum Refusal {
   CapMonthly = 'cap_monthly',
   NoCommit = 'no_commit',
   UnsavedChanges = 'unsaved_changes',
-  EnvKeyMissing = 'env_key_missing',
   EnvUnreadable = 'env_unreadable'
 }
 
 const ENV_REFUSAL: Record<EnvProblemKind, Refusal> = {
-  [EnvProblemKind.KeyMissing]: Refusal.EnvKeyMissing,
   [EnvProblemKind.Unreadable]: Refusal.EnvUnreadable
 };
 

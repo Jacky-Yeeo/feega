@@ -1,76 +1,57 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { MAX_VARS, type Var } from '$lib/cloud-env/vars';
 import { EnvProblem, EnvProblemKind } from './problem';
-import { openValue, sealValue, type Keyring } from './seal';
 
 const TABLE = 'cloud_project_env';
-const CONFLICT = 'project_id,key';
+
+enum Fn {
+  Set = 'cloud_env_set',
+  Delete = 'cloud_env_delete',
+  Values = 'cloud_env_values'
+}
 
 export type Listed = { key: string; updatedAt: string };
-
-type Row = { key: string; value_ciphertext: string; updated_at: string };
 
 export type Written = { count: number } | { full: true };
 
 export async function listEnv(db: SupabaseClient, projectId: string): Promise<Listed[]> {
-  const { data, error } = await db.from(TABLE).select('key, updated_at').eq('project_id', projectId).order('key', { ascending: true });
+  const { data, error } = await db.from(TABLE).select('name, updated_at').eq('project_id', projectId).order('name', { ascending: true });
   if (error) {
     throw new Error('env: list failed');
   }
 
-  return ((data ?? []) as Pick<Row, 'key' | 'updated_at'>[]).map((row) => ({ key: row.key, updatedAt: row.updated_at }));
+  return ((data ?? []) as { name: string; updated_at: string }[]).map((row) => ({ key: row.name, updatedAt: row.updated_at }));
 }
 
-export async function putEnv(db: SupabaseClient, ring: Keyring, scope: { orgId: string; projectId: string; userId: string }, vars: Var[], nowIso: string): Promise<Written> {
+export async function putEnv(db: SupabaseClient, scope: { projectId: string; userId: string }, vars: Var[]): Promise<Written> {
   const have = await listEnv(db, scope.projectId);
   const names = new Set([...have.map((one) => one.key), ...vars.map((one) => one.key)]);
   if (names.size > MAX_VARS) {
     return { full: true };
   }
 
-  const rows = vars.map(({ key, value }) => ({
-    org_id: scope.orgId,
-    project_id: scope.projectId,
-    key,
-    value_ciphertext: sealValue(ring, { projectId: scope.projectId, name: key }, value),
-    created_by: scope.userId,
-    updated_at: nowIso
-  }));
-  const { error } = await db.from(TABLE).upsert(rows, { onConflict: CONFLICT });
-  if (error) {
-    throw new Error('env: write failed');
+  for (const { key, value } of vars) {
+    const { error } = await db.rpc(Fn.Set, { p_project: scope.projectId, p_name: key, p_value: value, p_user: scope.userId });
+    if (error) {
+      throw new Error('env: write failed');
+    }
   }
 
-  return { count: rows.length };
+  return { count: vars.length };
 }
 
 export async function removeEnv(db: SupabaseClient, projectId: string, name: string): Promise<void> {
-  const { error } = await db.from(TABLE).delete().eq('project_id', projectId).eq('key', name);
+  const { error } = await db.rpc(Fn.Delete, { p_project: projectId, p_name: name });
   if (error) {
     throw new Error('env: delete failed');
   }
 }
 
-export async function envOf(db: SupabaseClient, ring: Keyring | null, projectId: string): Promise<Record<string, string>> {
-  const { data, error } = await db.from(TABLE).select('key, value_ciphertext').eq('project_id', projectId);
+export async function envOf(db: SupabaseClient, projectId: string): Promise<Record<string, string>> {
+  const { data, error } = await db.rpc(Fn.Values, { p_project: projectId });
   if (error) {
-    throw new Error('env: read failed');
+    throw new EnvProblem(EnvProblemKind.Unreadable);
   }
 
-  const rows = (data ?? []) as Pick<Row, 'key' | 'value_ciphertext'>[];
-  if (rows.length && !ring) {
-    throw new EnvProblem(EnvProblemKind.KeyMissing);
-  }
-
-  const opened = rows.map((row) => [row.key, openOne(ring as Keyring, projectId, row)] as const);
-
-  return Object.fromEntries(opened);
-}
-
-function openOne(ring: Keyring, projectId: string, row: Pick<Row, 'key' | 'value_ciphertext'>): string {
-  try {
-    return openValue(ring, { projectId, name: row.key }, row.value_ciphertext);
-  } catch {
-    throw new EnvProblem(EnvProblemKind.Unreadable, row.key);
-  }
+  return Object.fromEntries(((data ?? []) as { name: string; value: string }[]).map((row) => [row.name, row.value]));
 }

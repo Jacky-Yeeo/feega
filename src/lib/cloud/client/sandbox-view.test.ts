@@ -43,12 +43,6 @@ describe('what a failed open shows', () => {
     expect(messages.size).toBe(10);
   });
 
-  it('says environment variables cannot be decrypted, with nothing to press', () => {
-    const view = problemOf(reply(200, { outcome: 'refused', why: 'env_key_missing' }), PROJECT);
-
-    expect(view).toMatchObject({ phase: Phase.Blocked, action: Action.None, message: "Environment variables can't be decrypted right now. We're on it." });
-  });
-
   it('names the unreadable variable and sends the user to replace it', () => {
     const view = problemOf(reply(200, { outcome: 'refused', why: 'env_unreadable', detail: 'DATABASE_URL' }), PROJECT);
 

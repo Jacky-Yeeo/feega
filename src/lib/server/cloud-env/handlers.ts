@@ -5,18 +5,14 @@ import { can, OrgAction } from '$lib/org-roles';
 import { openOrg } from '$lib/server/cli-auth';
 import { bodyOf, Http, orgRoleOf, reject } from '$lib/server/cloud/access';
 import { isProjectId } from '$lib/server/projects/validate';
-import { keyringOf, type Keyring } from './seal';
 import { listEnv, putEnv, removeEnv } from './store';
 
-type Env = Record<string, string | undefined>;
+export type Context = { db: () => SupabaseClient };
 
-export type Context = { env: Env; db: () => SupabaseClient };
-
-type Opened = { db: SupabaseClient; orgId: string; userId: string; ring: Keyring };
+type Opened = { db: SupabaseClient; userId: string };
 
 const KEY = 'key';
 const FULL = 'too_many';
-const NO_KEY = 'env_not_configured';
 const API_KEY = 'api_key_not_allowed';
 const NO_STORE = { 'cache-control': 'no-store' };
 
@@ -45,12 +41,7 @@ async function open(request: Request, projectId: string, ctx: Context, action: O
     return reject('view_only', Http.Forbidden);
   }
 
-  const keyring = keyringOf(ctx.env);
-  if (keyring.problem !== undefined) {
-    return reject(NO_KEY, Http.Unavailable);
-  }
-
-  return { db: ctx.db(), orgId, userId: user.id, ring: keyring.ring };
+  return { db: ctx.db(), userId: user.id };
 }
 
 const answer = (body: unknown, status = Http.Ok): Response => json(body, { status, headers: NO_STORE });
@@ -75,7 +66,7 @@ export async function putHandler(request: Request, projectId: string, ctx: Conte
     return answer({ error: checked.rejection, key: checked.key }, Http.BadRequest);
   }
 
-  const written = await putEnv(found.db, found.ring, { orgId: found.orgId, projectId, userId: found.userId }, checked.vars, new Date().toISOString());
+  const written = await putEnv(found.db, { projectId, userId: found.userId }, checked.vars);
   if ('full' in written) {
     return answer({ error: FULL }, Http.BadRequest);
   }

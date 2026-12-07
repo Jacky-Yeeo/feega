@@ -91,7 +91,6 @@ const BY_REFUSAL: Record<string, Entry> = {
   paused_review: blocked('Sandboxes are paused for your account while we review its use.'),
   limit_concurrent: blocked('You have reached the number of sandboxes that can run at once. Stop one first.'),
   limit_daily: blocked('You used your sandbox hours for today. Try again later.'),
-  env_key_missing: blocked("Environment variables can't be decrypted right now. We're on it."),
   env_unreadable: blocked(`${VARIABLE_TOKEN} is unreadable. Replace it in Environment variables.`, Action.EnvVars)
 };
 

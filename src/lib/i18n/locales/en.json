@@ -301,8 +301,7 @@
         "duplicate": "{key} appears twice.",
         "too_many": "Too many variables for one project.",
         "shape": "Could not read the variables.",
-        "view_only": "You can view this project but not change it.",
-        "env_not_configured": "Environment variables are not available yet."
+        "view_only": "You can view this project but not change it."
       }
     },
     "links": {
