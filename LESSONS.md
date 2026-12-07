@@ -1777,3 +1777,8 @@ Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppu
 
 - **Signal:** e2e fails with `strict mode violation: getByRole('radio', { name: 'Design' }) resolved to 2 elements` after a new mode switch lands.
 - **Move:** scope the locator to its `radiogroup` (`Mode` for Design/Navigate, `Editor mode` for Design/CMS).
+
+## Un ramo di revisione che contiene un cambio già pubblicato lo resuscita all'approvazione
+
+**Segnale:** dopo "Undo publish" di un cambio, "Approve" di un altro cambio dello stesso invio rimette il valore annullato; la lista "in attesa" mostra campi già pubblicati.
+**Mossa:** il commit del ramo di revisione contiene solo i cambi che aspettano, costruito in un worktree temporaneo dopo aver fuso il ramo di deploy; l'elenco in attesa confronta con `merge-base`, non con la punta del deploy. Test: `non riporta indietro un cambio pubblicato e poi annullato`.

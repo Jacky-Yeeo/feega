@@ -1,10 +1,11 @@
 import { FieldType, isFieldType, ruleOf } from './field-types';
+import { parsePublish, type PublishConfig } from './publish-policy';
 
 export const MANIFEST_FILE = 'feega.content.json';
 
 export type Field = { id: string; label: string; group: string; type: FieldType; at: string; tag: string; max?: number };
 
-export type Manifest = { version: 1; base: string; fields: Field[] };
+export type Manifest = { version: 1; base: string; fields: Field[]; publish?: PublishConfig };
 
 export type Parsed = { ok: true; manifest: Manifest } | { ok: false; problems: string[] };
 
@@ -78,8 +79,12 @@ export function parseManifest(text: string): Parsed {
   const fields = entries.map(({ id, label, group, type, at, tag, max }) => ({ id, label, group, type, at, tag, ...(max !== undefined && { max }) }) as Field);
   const repeated = duplicates(fields);
   const base = isText(raw.base) ? raw.base : DEFAULT_BASE;
+  const publish = parsePublish(raw.publish);
+  if (!publish.ok) {
+    return publish;
+  }
 
-  return repeated.length ? { ok: false, problems: repeated } : { ok: true, manifest: { version: VERSION, base, fields } };
+  return repeated.length ? { ok: false, problems: repeated } : { ok: true, manifest: { version: VERSION, base, fields, ...(publish.config && { publish: publish.config }) } };
 }
 
 export const fieldById = (manifest: Manifest, id: string) => manifest.fields.find((f) => f.id === id);
@@ -89,3 +94,5 @@ export const fieldAt = (manifest: Manifest, source: string) => manifest.fields.f
 export const addField = (manifest: Manifest, field: Field): Manifest => ({ ...manifest, fields: [...manifest.fields, field] });
 
 export const serializeManifest = (manifest: Manifest) => `${JSON.stringify(manifest, null, INDENT)}\n`;
+
+export const deployOf = (manifest: Manifest) => manifest.publish?.deploy ?? manifest.base;

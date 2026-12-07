@@ -7,7 +7,7 @@ const USAGE_USE = SERVICE_ROLE_USES.find((use) => use.path.startsWith('src/lib/s
 const MISSING_FUNNEL_CODES = ['PGRST204', '42703', '23514', '23503'];
 const LEGACY_EVENTS = ['session_start', 'edit', 'session_end'];
 const SUPPORT_EVENT = 'support_action';
-const SESSION_EVENT = 'mcp_session';
+const SESSION_EVENTS = ['mcp_session', 'mcp_opened'];
 
 type Insert = (rows: unknown[]) => PromiseLike<{ error: { code?: string } | null }>;
 type Reduce = (rows: UsageRow[]) => UsageRow[];
@@ -43,11 +43,11 @@ const withoutHost: Reduce = (rows) => {
 };
 
 const withoutSession: Reduce = (rows) => {
-  if (!rows.some((row) => row.event === SESSION_EVENT)) {
+  if (!rows.some((row) => SESSION_EVENTS.includes(row.event))) {
     return rows;
   }
 
-  return rows.filter((row) => row.event !== SESSION_EVENT);
+  return rows.filter((row) => !SESSION_EVENTS.includes(row.event));
 };
 
 const withoutSupport: Reduce = (rows) => {

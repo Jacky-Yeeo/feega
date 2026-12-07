@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { ContentState } from '../host/content/content-state';
+  import { Input } from '../host/content/field-types';
   import { Slot, ToHost, ToView, type Pick } from '../messages';
   import ContentOverlay from './ContentOverlay.svelte';
   import ContentPanel from './ContentPanel.svelte';
@@ -66,6 +67,12 @@
     target?.querySelector<HTMLElement>('input,textarea,button')?.focus({ preventScroll: true });
   }
 
+  function typing(id: string, value: string) {
+    drafts[id] = value;
+    const field = fields.find((f) => f.id === id);
+    field && (field.input === Input.Line || field.input === Input.Area) && bridge.previewText(sourceOf(field.at), value);
+  }
+
   const commit = (id: string, value: string) => toHost({ kind: ToHost.ContentSet, id, value });
 
   const send = () => toHost({ kind: ToHost.ContentSubmit, note });
@@ -107,7 +114,7 @@
     </div>
   </div>
 
-  <ContentPanel {content} title="Edit your site" {drafts} {outcomes} {active} site={url ?? ''} {note} onfocus={select} ondraft={(id, value) => (drafts[id] = value)} oncommit={commit} onnote={(value) => (note = value)} onsend={send} />
+  <ContentPanel {content} title="Edit your site" {drafts} {outcomes} {active} site={url ?? ''} {note} onfocus={select} ondraft={typing} oncommit={commit} onnote={(value) => (note = value)} onsend={send} onundo={(commit) => toHost({ kind: ToHost.ContentUndo, commit })} />
 </div>
 
 <style>

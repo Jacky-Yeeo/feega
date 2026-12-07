@@ -59,6 +59,8 @@
   import { imageRefusal } from '../host/image-rules';
   import { readAsBase64 } from './image-file.svelte';
   import { sendState, SendState, sourceOf as sourceFrom } from './content-view';
+  import { historyRows, pageDots, trailOf } from './page-trail';
+  import { Input } from '../host/content/field-types';
   import EditorModes from './EditorModes.svelte';
   import { DEFAULT_EDITOR_MODE, EditorMode, editorModeOf, tabsOfMode } from './editor-mode';
   import { outlineKey, outlineOf } from './content-outline';
@@ -588,6 +590,9 @@
   const showPreview = $derived(cms && cmsPreviewOf(cmsAt, previewChoice));
   const previewPx = $derived(showPreview ? Math.round(Math.min(Math.max(previewWidth || Math.min(viewW * PREVIEW_DEFAULT_SHARE, PREVIEW_DEFAULT_MAX_PX), PREVIEW_MIN_PX), Math.max(PREVIEW_MIN_PX, viewW * PREVIEW_MAX_SHARE))) : 0);
   const allEntries = $derived(inOrder(entries, dataDone));
+  const customDeploy = $derived(contentState && contentState.deploy !== contentState.base ? contentState.deploy : undefined);
+  const draftEntries = $derived(role === Role.Client && contentState !== null && contentState.changed.length === 0 ? [] : allEntries);
+  const changeCount = $derived(draftEntries.length + (contentState?.entries.length ?? 0));
   const formSections = $derived(
     sectionsOf(
       role === Role.Client
@@ -599,6 +604,19 @@
 
   function finishContent() {
     toHost(role === Role.Client ? { kind: ToHost.ContentSubmit } : { kind: ToHost.SourceControl });
+  }
+
+  const pageDotsNow = $derived(contentState ? pageDots(contentState, (file) => pageOfFile(file)?.route ?? null) : {});
+  const historyNow = $derived(contentState && cmsAt.kind === CollectionKind.Pages ? historyRows(contentState, (file) => pageOfFile(file)?.route === cmsAt.route) : []);
+  const fieldIdOf = (item: FormItem) => item.field ?? contentState?.fields.find((f) => f.at === item.at)?.id ?? null;
+  const trailFor = (item: FormItem) => (contentState && fieldIdOf(item) ? trailOf(contentState, fieldIdOf(item)!) : null);
+
+  function restorePreview(id: string) {
+    const field = contentState?.fields.find((f) => f.id === id);
+    if (!field || field.input === Input.Url) {
+      return;
+    }
+    field.input === Input.Image ? bridge.previewSrc(sourceFrom(field.at), field.value) : bridge.previewText(sourceFrom(field.at), field.value);
   }
 
   async function uploadImage(at: string, file: File) {
@@ -1325,7 +1343,7 @@
     [ToView.DataList]: (m) => takeViews(m.views),
     [ToView.DataResult]: (m) => ((dataResults = { ...dataResults, [m.result.id]: m.result }), (dataBusy = false)),
     [ToView.DataWritten]: (m) => (dataOutcomes = { ...dataOutcomes, [changeKey(m.key, m.column)]: { ok: m.ok, reason: m.reason } }, m.ok && noteWritten(m.id, m.column)),
-    [ToView.ContentSaved]: (m) => m.ok || showToast(m.reason ?? ''),
+    [ToView.ContentSaved]: (m) => m.ok || (showToast(m.reason ?? ''), restorePreview(m.id)),
     [ToView.ContentProbed]: (m) => (probes.get(m.id)?.(m.probe), probes.delete(m.id)),
     [ToView.Motion]: (m) => (motion.model = m.model),
     [ToView.Wiring]: (m) => Object.assign(wiringState, { at: m.at, instance: m.instance, wiring: m.wiring }),
@@ -2389,7 +2407,7 @@
   </header>
   <aside class="left" class:closed={cms ? cmsLeftClosed : leftClosed}>
     {#if cms}
-      <CollectionsBar pages={contentPages} views={dataViews} selection={cmsAt} onpage={pickPage} onview={openView} onlink={(link) => external.link(link)} />
+      <CollectionsBar pages={contentPages} views={dataViews} dots={pageDotsNow} selection={cmsAt} onpage={pickPage} onview={openView} onlink={(link) => external.link(link)} />
     {:else}
     <Tabs.Root bind:value={leftTab} onValueChange={(value) => (savePrefs(), listTab(value))}>
     <ScrollTabs class="tab-list left-head">
@@ -2656,8 +2674,8 @@
     <div class="cms-main" data-testid="cms-main">
       <div class="cms-bar">
         <span class="spacer"></span>
-        <button type="button" class="chip" class:on={changesOpen} aria-expanded={changesOpen} data-testid="changes-toggle" onclick={() => (changesOpen = !changesOpen)}>Changes{#if allEntries.length}<span class="chip-count">{allEntries.length}</span>{/if}</button>
-        {#if look.finish}<button type="button" class="publish" data-action="finish" data-testid="cms-finish" disabled={entries.length === 0 || finished} onclick={finishContent}>{finished ? 'Sent for review' : look.finish}</button>{/if}
+        <button type="button" class="chip" class:on={changesOpen} aria-expanded={changesOpen} data-testid="changes-toggle" onclick={() => (changesOpen = !changesOpen)}>Changes{#if changeCount}<span class="chip-count">{changeCount}</span>{/if}</button>
+        {#if look.finish}<button type="button" class="publish" data-action="finish" data-testid="cms-finish" disabled={(role === Role.Client ? (contentState?.changed.length ?? 0) === 0 : entries.length === 0) || finished} onclick={finishContent}>{finished ? 'Sent for review' : look.finish}</button>{/if}
       </div>
       <div class="cms-body">
         {#if cmsAt.kind === CollectionKind.Data}
@@ -2669,12 +2687,12 @@
             <DataEmpty onlink={(link) => external.link(link)} />
           {/if}
         {:else}
-          <div class="cms-scroll"><PageForm title={pageTitle(cmsAt.route)} sections={formSections} base={url ?? ''} ready={bridged || role === Role.Client} uploads={role !== Role.Client} onset={setText} onsrc={setSrc} onalt={(item, value) => toHost({ kind: ToHost.ContentMedia, at: item.at, attribute: MediaAttribute.Alt, value })} onupload={(item, file) => uploadImage(item.at, file)} /></div>
+          <div class="cms-scroll"><PageForm title={pageTitle(cmsAt.route)} sections={formSections} base={url ?? ''} ready={bridged || role === Role.Client} uploads={role !== Role.Client} onset={setText} onsrc={setSrc} onalt={(item, value) => toHost({ kind: ToHost.ContentMedia, at: item.at, attribute: MediaAttribute.Alt, value })} onupload={(item, file) => uploadImage(item.at, file)} trailOf={trailFor} peers={peers} agents={cloudAgent.feed.present} ontyping={(item, value) => bridge.previewText(sourceFrom(item.at), value)} onpicture={(item, src) => bridge.previewSrc(sourceFrom(item.at), src)} /></div>
         {/if}
       </div>
       {#if changesOpen}
         <div class="cms-changes" data-testid="cms-changes">
-          <ContentSide entries={allEntries} {role} finish={null} finishReady={false} {finished} onundo={(id) => toHost({ kind: ToHost.Revert, id })} onfinish={finishContent} onagent={() => (setEditorMode(EditorMode.Design), (tab = Tab.Ai))} />
+          <ContentSide entries={draftEntries} content={contentState} history={historyNow} scope={cmsAt.kind === CollectionKind.Pages ? pageTitle(cmsAt.route) : ''} {peers} agents={cloudAgent.feed.present} {role} finish={null} finishReady={false} {finished} onundo={(id) => toHost({ kind: ToHost.Revert, id })} onfinish={finishContent} onagent={() => (setEditorMode(EditorMode.Design), (tab = Tab.Ai))} onpublishundo={(commit) => toHost({ kind: ToHost.ContentUndo, commit })} onapprove={(branch) => toHost({ kind: ToHost.ContentApprove, branch })} onreject={(branch) => toHost({ kind: ToHost.ContentReject, branch })} onpolicy={(policy) => toHost({ kind: ToHost.ContentPolicy, policy, deploy: customDeploy })} ondeploy={(deploy) => toHost({ kind: ToHost.ContentPolicy, policy: contentState?.policy, deploy: deploy === contentState?.base ? undefined : deploy })} />
         </div>
       {/if}
       {#if showPreview}<span class="preview-edge" role="separator" aria-orientation="vertical" aria-label="Resize preview" title="Drag to resize" onpointerdown={(e) => ((e.currentTarget as HTMLElement).setPointerCapture(e.pointerId), (previewSizing = { x: e.clientX, width: previewPx }))} onpointermove={(e) => previewSizing && (previewWidth = previewSizing.width - (e.clientX - previewSizing.x))} onpointerup={() => (previewSizing = null)}></span>{/if}

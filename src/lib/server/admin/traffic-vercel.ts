@@ -7,7 +7,7 @@ export enum TrafficStatus {
   NoToken = 'no-token'
 }
 
-export type TrafficDim = 'week' | 'requestPath' | 'referrerHostname' | 'country' | 'deviceType';
+export type TrafficDim = 'day' | 'week' | 'requestPath' | 'referrerHostname' | 'country' | 'deviceType';
 
 export type TrafficQuery = { projectId: string; by: TrafficDim; since: string; until: string; limit?: number };
 
@@ -24,10 +24,12 @@ type RawRow = Record<string, string | number | undefined> & { visitors: number; 
 const ENDPOINT = 'https://api.vercel.com/v1/query/web-analytics/visits/aggregate';
 const CACHE_MS = 10 * 60_000;
 const BAD_REQUEST = 400;
-const WEEK_KEY = 'timestamp';
+const TIME_KEY = 'timestamp';
 const DISABLED_CODE = 'web_analytics_not_enabled';
 
-const keyOf = (query: TrafficQuery, row: RawRow) => String(row[query.by === 'week' ? WEEK_KEY : query.by] ?? '');
+const TIME_DIMS: TrafficDim[] = ['day', 'week'];
+
+const keyOf = (query: TrafficQuery, row: RawRow) => String(row[TIME_DIMS.includes(query.by) ? TIME_KEY : query.by] ?? '');
 
 function urlOf(query: TrafficQuery) {
   const params = new URLSearchParams({ projectId: query.projectId, teamId: VERCEL_TEAM_ID, by: query.by, since: query.since, until: query.until });

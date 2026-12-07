@@ -209,3 +209,34 @@ describe('clearing every preview', () => {
     expect(win.document.getElementById('feega-preview')!.textContent).toBe('');
   });
 });
+
+describe('typing preview', () => {
+  const picture = (srcset = true) => new JSDOM(`<body><img data-feega-src="index.html:5:3" src="/hero.svg"${srcset ? ' srcset="/hero.svg 1x, /hero@2x.svg 2x"' : ''}></body>`).window.document;
+
+  it('shows typed text at once, without touching the markup around it', () => {
+    const doc = domOf().document;
+
+    previewEdit(doc, { source: SOURCE, text: 'Ship <b>now</b>' });
+
+    expect(doc.querySelector('h1')!.textContent).toBe('Ship <b>now</b>');
+    expect(doc.querySelector('h1')!.children).toHaveLength(0);
+  });
+
+  it('shows a chosen picture at once and drops the sizes that would override it', () => {
+    const doc = picture();
+
+    previewEdit(doc, { source: 'index.html:5:3', src: 'blob:chosen' });
+
+    const img = doc.querySelector('img')!;
+    expect(img.getAttribute('src')).toBe('blob:chosen');
+    expect(img.hasAttribute('srcset')).toBe(false);
+  });
+
+  it('leaves a picture alone when no picture is given', () => {
+    const doc = picture();
+
+    previewEdit(doc, { source: 'index.html:5:3', text: 'x' });
+
+    expect(doc.querySelector('img')!.getAttribute('src')).toBe('/hero.svg');
+  });
+});

@@ -28,6 +28,12 @@ describe('vercel traffic', () => {
     expect(result).toMatchObject({ rows: [{ key: '2026-11-30T00:00:00.000Z' }] });
   });
 
+  it('keys daily rows by their timestamp', async () => {
+    const { source } = setup(() => json(200, { data: [{ timestamp: '2026-12-01T00:00:00.000Z', visitors: 3, pageviews: 4 }] }));
+
+    expect(await source.visits({ ...QUERY, by: 'day' })).toMatchObject({ rows: [{ key: '2026-12-01T00:00:00.000Z', visitors: 3 }] });
+  });
+
   it('asks the aggregate endpoint with the project, team, dimension and range', async () => {
     const { source, fetcher } = setup(() => json(200, { data: [] }));
 

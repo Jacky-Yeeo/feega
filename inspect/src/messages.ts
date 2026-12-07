@@ -2,6 +2,7 @@ import type { Audience, Cell, DataResult, DataSummary } from './host/data/data-m
 import type { MediaAttribute, Placement, Probe } from './host/content/agency-types';
 import type { BlockKind } from './host/content/blocks';
 import type { ContentState } from './host/content/content-state';
+import type { PublishPolicy } from './host/content/publish-policy';
 import type { ShareVisibility } from './host/share-port';
 import type { GithubMenu } from './host/github-account';
 import type { Team } from './host/teams';
@@ -313,6 +314,10 @@ export enum ToHost {
   ContentSet = 'content-set',
   ContentSubmit = 'content-submit',
   ContentMake = 'content-make',
+  ContentUndo = 'content-undo',
+  ContentApprove = 'content-approve',
+  ContentReject = 'content-reject',
+  ContentPolicy = 'content-policy',
   Data = 'data',
   DataRun = 'data-run',
   DataWrite = 'data-write',
@@ -666,6 +671,10 @@ export type HostMessage =
   | { kind: ToHost.ContentSet; id: string; value: string }
   | { kind: ToHost.ContentSubmit; note?: string }
   | { kind: ToHost.ContentMake; at: string; label?: string; group?: string }
+  | { kind: ToHost.ContentUndo; commit: string }
+  | { kind: ToHost.ContentApprove; branch: string }
+  | { kind: ToHost.ContentReject; branch: string }
+  | { kind: ToHost.ContentPolicy; policy?: Partial<PublishPolicy>; deploy?: string }
   | { kind: ToHost.Data }
   | { kind: ToHost.DataRun; id: string; limit?: number }
   | { kind: ToHost.DataWrite; id: string; key: Cell; column: string; value: Cell; confirmed: boolean }

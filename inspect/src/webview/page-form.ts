@@ -11,7 +11,12 @@ export enum FormKind {
   Video = 'video'
 }
 
-export type FormItem = { field?: string; key: string; at: string; tag: string; section: string; label: string; kind: FormKind; value: string; locked: boolean; alt?: string; choices?: string[] };
+export enum Patch {
+  Text = 'text',
+  None = 'none'
+}
+
+export type FormItem = { field?: string; key: string; at: string; tag: string; section: string; label: string; kind: FormKind; value: string; locked: boolean; patch: Patch; alt?: string; choices?: string[] };
 
 export type FormSection = { title: string; items: FormItem[] };
 
@@ -53,7 +58,7 @@ export function formItems(outline: OutlineItem[], probes: Record<string, Probe>)
     const value = MEDIA.has(look.kind) ? (found.src ?? '') : (found.text ?? '');
     const locked = found.editability !== Editability.Text && found.editability !== Editability.Media;
 
-    items.push({ key: outlineKey(each), at: found.at, tag: each.tag, section, label: look.label, kind: look.kind, value, locked, ...(found.alt !== undefined && { alt: found.alt }), ...(found.choices && { choices: found.choices }) });
+    items.push({ key: outlineKey(each), at: found.at, tag: each.tag, section, label: look.label, kind: look.kind, value, locked, patch: locked ? Patch.None : Patch.Text, ...(found.alt !== undefined && { alt: found.alt }), ...(found.choices && { choices: found.choices }) });
   }
 
   return items;
@@ -77,4 +82,4 @@ const fileOf = (at: string) => at.replace(/:\d+:\d+$/, '');
 export const fieldItems = (fields: FieldView[], onPage: (file: string) => boolean): FormItem[] =>
   fields
     .filter((f) => onPage(fileOf(f.at)))
-    .map((f) => ({ field: f.id, key: f.id, at: f.at, tag: '', section: f.group, label: f.label, kind: INPUT_KIND[f.input], value: f.value, locked: false, ...(f.choices && { choices: f.choices }) }));
+    .map((f) => ({ field: f.id, key: f.id, at: f.at, tag: '', section: f.group, label: f.label, kind: INPUT_KIND[f.input], value: f.value, locked: false, patch: f.input === Input.Url ? Patch.None : Patch.Text, ...(f.choices && { choices: f.choices }) }));

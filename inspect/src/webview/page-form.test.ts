@@ -3,7 +3,7 @@ import { Editability } from '../host/content/editability';
 import type { Probe } from '../host/content/agency-types';
 import { FieldType, Input } from '../host/content/field-types';
 import type { FieldView } from '../host/content/content-state';
-import { FormKind, fieldItems, formItems, sectionsOf, type FormItem } from './page-form';
+import { FormKind, Patch, fieldItems, formItems, sectionsOf, type FormItem } from './page-form';
 import { OutlineKind, type OutlineItem } from './content-outline';
 
 const at = (line: number) => ({ file: 'index.html', line, col: 1 });
@@ -39,6 +39,10 @@ describe('formItems', () => {
     expect(formItems(outline, long)[1].section).toBe('A heading that is far longer than a layer name');
   });
 
+  it('patches the text of an editable item and nothing the developer controls', () => {
+    expect(formItems(outline, probes).map((i) => i.patch)).toEqual([Patch.Text, Patch.Text, Patch.Text, Patch.Text, Patch.None]);
+  });
+
   it('marks what the developer controls as locked and keeps it', () => {
     expect(formItems(outline, probes).map((i) => i.locked)).toEqual([false, false, false, false, true]);
   });
@@ -65,7 +69,7 @@ describe('formItems', () => {
 });
 
 describe('sectionsOf', () => {
-  const field = (at: string, section: string): FormItem => ({ at, section, label: 'x', kind: FormKind.Short, value: '', locked: false, key: at, tag: 'p' });
+  const field = (at: string, section: string): FormItem => ({ at, section, label: 'x', kind: FormKind.Short, value: '', locked: false, key: at, tag: 'p', patch: Patch.Text });
 
   it('groups items under the heading that opens them, in page order', () => {
     const sections = sectionsOf([field('a', 'Plan your launch'), field('b', 'Plan your launch'), field('c', 'Pricing')]);
@@ -91,5 +95,16 @@ describe('fieldItems', () => {
 
   it('never locks a declared field', () => {
     expect(fieldItems(fields, (file) => file === 'about.html').map((i) => i.locked)).toEqual([false]);
+  });
+});
+
+describe('what typing patches in the preview', () => {
+  it('patches text fields and never a link, whose text is not what is typed', () => {
+    const fields: FieldView[] = [
+      { id: 'a', label: 'A', group: 'G', type: FieldType.Text, input: Input.Line, value: '', at: 'index.html:1:1' },
+      { id: 'b', label: 'B', group: 'G', type: FieldType.Link, input: Input.Url, value: '', at: 'index.html:2:1' }
+    ];
+
+    expect(fieldItems(fields, () => true).map((i) => i.patch)).toEqual([Patch.Text, Patch.None]);
   });
 });

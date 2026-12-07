@@ -15,12 +15,13 @@
   import { groupViews } from './data-edit';
   import { DATA_VIEWS_DOCS_URL, copyPrompt } from './data-views';
   import { CopyState } from './share-view';
+  import { PageStatus } from '../host/content/page-status';
 
   const ICON = { [Shape.Table]: Table2, [Shape.Cards]: LayoutGrid, [Shape.List]: List, [Shape.Number]: Hash, [Shape.Chart]: ChartColumn };
 
-  type Props = { pages: PageEntry[]; views: DataSummary[]; selection: CmsSelection; onpage: (route: string) => void; onview: (id: string) => void; onlink: (url: string) => void };
+  type Props = { pages: PageEntry[]; views: DataSummary[]; dots?: Record<string, PageStatus>; selection: CmsSelection; onpage: (route: string) => void; onview: (id: string) => void; onlink: (url: string) => void };
 
-  let { pages, views, selection, onpage, onview, onlink }: Props = $props();
+  let { pages, views, dots = {}, selection, onpage, onview, onlink }: Props = $props();
 
   let query = $state('');
   let copied = $state(CopyState.Idle);
@@ -29,6 +30,7 @@
   const shownPages = $derived(pagesMatching(pages, query));
   const openView = $derived(selection.kind === CollectionKind.Data ? selection.id : null);
   const openPage = $derived(selection.kind === CollectionKind.Pages ? selection.route : null);
+  const DOT_TITLE: Record<PageStatus, string> = { [PageStatus.Draft]: 'Has changes that are not live', [PageStatus.Published]: 'Every change is live' };
   const copy = () => copyPrompt((text) => (navigator.clipboard?.writeText(text) ?? Promise.resolve()), (state) => (copied = state));
 </script>
 
@@ -44,6 +46,7 @@
             <button type="button" class:on={openPage === page.route} disabled={!page.open} data-page={page.route} data-testid="collection-page" onclick={() => page.open && onpage(page.route)}>
               <FileText size={14} />
               <span class="title">{page.title}</span>
+              {#if dots[page.route]}<span class="dot" data-status={dots[page.route]} data-testid="page-dot" title={DOT_TITLE[dots[page.route]]}></span>{/if}
             </button>
           </li>
         {:else}
@@ -177,6 +180,22 @@
 
   li button :global(.warn) {
     color: var(--ui-orange);
+  }
+
+  .dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-left: auto;
+    border-radius: var(--ui-radius-full);
+  }
+
+  .dot[data-status='draft'] {
+    background: var(--ui-warning, #d9a400);
+  }
+
+  .dot[data-status='published'] {
+    background: var(--ui-success, #2a9d4a);
   }
 
   .title {

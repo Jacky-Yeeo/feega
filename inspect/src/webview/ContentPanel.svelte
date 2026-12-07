@@ -4,7 +4,8 @@
   import ChangedList from './ChangedList.svelte';
   import ContentField from './ContentField.svelte';
   import CopyButton from './CopyButton.svelte';
-  import { SendState, groupsOf, sendState, type Outcome } from './content-view';
+  import PublishList from './PublishList.svelte';
+  import { SendState, afterSend, groupsOf, liveNotice, sendState, type Outcome } from './content-view';
 
   type Props = {
     content: ContentState | null;
@@ -20,9 +21,10 @@
     oncommit: (id: string, value: string) => void;
     onnote: (value: string) => void;
     onsend: () => void;
+    onundo?: (commit: string) => void;
   };
 
-  let { content, title, drafts, outcomes, active, site, note, merge = '', onfocus, ondraft, oncommit, onnote, onsend }: Props = $props();
+  let { content, title, drafts, outcomes, active, site, note, merge = '', onfocus, ondraft, oncommit, onnote, onsend, onundo = () => undefined }: Props = $props();
 
   const fields = $derived(content?.fields ?? []);
   const groups = $derived(groupsOf(fields));
@@ -55,6 +57,9 @@
 
   {#if content}
     <footer>
+      {#if content.entries.length}
+        <PublishList entries={content.entries} notice={liveNotice(content)} approving={false} {onundo} onapprove={() => undefined} onreject={() => undefined} />
+      {/if}
       {#if content.changed.length}
         <details open={sending === SendState.Sent}>
           <summary>{content.changed.length} change{content.changed.length === 1 ? '' : 's'}</summary>
@@ -65,7 +70,7 @@
         <p class="merge"><code>{merge}</code><CopyButton text={merge} label="Copy merge command" testid="copy-merge" /></p>
       {/if}
       {#if sending === SendState.Sent}
-        <p class="sent" data-testid="content-sent">Your agency will check it before it goes live.</p>
+        <p class="sent" data-testid="content-sent">{afterSend(content)}</p>
       {:else}
         <input class="note" type="text" placeholder="Add a note for your agency" value={note} oninput={(e) => onnote(e.currentTarget.value)} disabled={sending === SendState.Nothing} />
         <button type="button" class="send" data-action="send-for-review" disabled={sending !== SendState.Ready} onclick={onsend}><Send size={14} />Send for review</button>
