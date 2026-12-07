@@ -585,7 +585,7 @@
     min-height: 100%;
   }
 
-  :global([role='tabpanel']:has(> [data-testid='ai-panel'])) {
+  :global([role='tabpanel']:not([hidden]):has(> [data-testid='ai-panel'])) {
     display: flex;
     flex: 1;
     flex-direction: column;
