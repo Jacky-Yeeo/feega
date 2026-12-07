@@ -42,3 +42,5 @@ export function sourceOf(text: string): Source {
 
   return { file, line: Number(line), col: Number(col) };
 }
+
+export const AREA_SLOT = 'area:';

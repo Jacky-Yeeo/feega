@@ -40,7 +40,13 @@
   import { badgeOf } from './states';
   import Interactions from './Interactions.svelte';
   import Attributes from './Attributes.svelte';
-  import ContentSection from './ContentSection.svelte';
+  import ContentOverlay from './ContentOverlay.svelte';
+  import ContentPanel from './ContentPanel.svelte';
+  import EditorModes from './EditorModes.svelte';
+  import { DEFAULT_EDITOR_MODE, EditorMode, editorModeOf, tabsOfMode } from './editor-mode';
+  import FileText from '@lucide/svelte/icons/file-text';
+  import Database from '@lucide/svelte/icons/database';
+  import { AREA_SLOT, sourceOf, type Outcome } from './content-view';
   import type { ContentState } from '../host/content/content-state';
   import { wiringState } from './wiring-state.svelte';
   import ClassesSection from './ClassesSection.svelte';
@@ -231,13 +237,13 @@
 
   function setSingle(pick: Pick | null) {
     picked = pick;
-    tab = tabOnSelection(tab as Tab, Boolean(pick));
+    tab = editorMode === EditorMode.Design ? tabOnSelection(tab as Tab, Boolean(pick)) : tab;
     selection = pick ? only(refOf(pick.source, pick.instanceIndex)) : NONE;
   }
 
   async function applySelection(next: Selection) {
     selection = next;
-    tab = tabOnSelection(tab as Tab, next.refs.length > 0);
+    tab = editorMode === EditorMode.Design ? tabOnSelection(tab as Tab, next.refs.length > 0) : tab;
     const head = primary(next);
     picked = head ? ((await bridge.again(head.source, head.instance)) ?? null) : null;
   }
@@ -396,6 +402,15 @@
   let skillHint = $state<string | null>(null);
   let notices = $state<{ notices: Notices; updateHow: string | null } | null>(null);
   let contentState = $state<ContentState | null>(null);
+  let editorMode = $state(DEFAULT_EDITOR_MODE);
+  let contentDrafts = $state<Record<string, string>>({});
+  let contentOutcomes = $state<Record<string, Outcome>>({});
+  let contentActive = $state<string | null>(null);
+  let contentNote = $state('');
+  let contentAreas = $state<Record<string, Pick['rect'] | null>>({});
+  let contentWanted: string | null = null;
+  const shows = (t: Tab) => tabsOfMode(editorMode).includes(t);
+  const NOT_SHARED = 'Add this element to Content first';
   let devStop = $state<DevStop | null>(null);
   let thanking = $state(false);
   let savedEdits = $state(0);
@@ -653,6 +668,10 @@
       const pin = pinIdOf(slot);
       if (pin) {
         pinRects[pin] = rect;
+        return;
+      }
+      if (slot.startsWith(AREA_SLOT)) {
+        contentAreas[slot] = rect;
         return;
       }
       lostSlots[slot] = rect === null;
@@ -1028,7 +1047,7 @@
   const componentProps = new ExampleProps(() => (savePrefs(), showChosenProps()));
 
   function savePrefs() {
-    toHost({ kind: ToHost.Prefs, prefs: { size, custom, barClosed, route, barWidth, leftWidth, leftClosed, examples: $state.snapshot(manual), components: componentProps.saved(), sectionsClosed, layers: layerFlags.saved(), componentFolders, pageFolders, commentsSeenAt: commentsSeenAt ?? undefined, session: lastSession() } });
+    toHost({ kind: ToHost.Prefs, prefs: { size, custom, barClosed, route, barWidth, leftWidth, leftClosed, examples: $state.snapshot(manual), components: componentProps.saved(), sectionsClosed, editorMode, layers: layerFlags.saved(), componentFolders, pageFolders, commentsSeenAt: commentsSeenAt ?? undefined, session: lastSession() } });
   }
 
   function restore(prefs: Prefs | null) {
@@ -1045,6 +1064,9 @@
     leftClosed = prefs.leftClosed ?? leftClosed;
     manual = prefs.examples ?? manual;
     sectionsClosed = prefs.sectionsClosed ?? sectionsClosed;
+    editorMode = editorModeOf(prefs.editorMode);
+    tab = tabsOfMode(editorMode)[0];
+    editorMode === EditorMode.Content && toHost({ kind: ToHost.Content });
     componentProps.load(prefs.components);
     componentFolders = prefs.componentFolders ?? componentFolders;
     reopen(lastSessionOf(prefs.session));
@@ -1181,8 +1203,8 @@
     [ToView.IconPreview]: (m) => iconDrawn(m.name, m.svg),
     [ToView.ImageSaved]: (m) => (imageSaved.url = m.url),
     [ToView.Classes]: (m) => (classesState.view = m.view),
-    [ToView.ContentState]: (m) => (contentState = m.state),
-    [ToView.ContentSaved]: (m) => m.ok || showToast(m.reason ?? ''),
+    [ToView.ContentState]: (m) => (contentState = m.state, takeContent(m.state)),
+    [ToView.ContentSaved]: (m) => (m.id && (contentOutcomes[m.id] = m.ok ? { ok: true } : { ok: false, reason: m.reason ?? '' }), m.ok || showToast(m.reason ?? '')),
     [ToView.Motion]: (m) => (motion.model = m.model),
     [ToView.Wiring]: (m) => Object.assign(wiringState, { at: m.at, instance: m.instance, wiring: m.wiring }),
     [ToView.Pick]: (m) => bridge.at(m.x, m.y).then((pick) => (setSingle(pick), toHost({ kind: ToHost.Picked, id: m.id, pick }))),
@@ -1198,6 +1220,48 @@
   toHost({ kind: ToHost.Ready });
   toHost({ kind: ToHost.Content });
   toHost({ kind: ToHost.Routes });
+
+  function setEditorMode(next: EditorMode) {
+    editorMode = next;
+    tab = tabsOfMode(next)[0];
+    next === EditorMode.Content && toHost({ kind: ToHost.Content });
+    savePrefs();
+  }
+
+  function takeContent(state: ContentState) {
+    state.fields.forEach((f) => (f.id !== contentActive || contentDrafts[f.id] === undefined) && (contentDrafts[f.id] = f.value));
+    const wanted = state.fields.find((f) => f.at === contentWanted);
+    if (!wanted) {
+      return;
+    }
+    contentWanted = null;
+    revealField(wanted.id);
+  }
+
+  function revealField(id: string) {
+    contentActive = id;
+    setTimeout(() => {
+      const target = document.querySelector<HTMLElement>(`[data-field="${id}"]`);
+      target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      target?.querySelector<HTMLElement>('input,textarea,button')?.focus({ preventScroll: true });
+    });
+  }
+
+  function addToContent() {
+    if (!picked) {
+      return;
+    }
+    contentWanted = sourceText(picked.source);
+    toHost({ kind: ToHost.ContentMake, at: contentWanted });
+    setEditorMode(EditorMode.Content);
+  }
+
+  $effect(() => {
+    if (!bridged || editorMode !== EditorMode.Content) {
+      return;
+    }
+    [...new Set((contentState?.fields ?? []).map((f) => f.at))].forEach((at) => bridge.track(AREA_SLOT + at, sourceOf(at)));
+  });
 
   function setMode(next: Mode) {
     mode = next;
@@ -1862,7 +1926,8 @@
       [Command.Add]: () => chosen.command === Command.Add && addElement(chosen.kind, chosen.place),
       [Command.Wrap]: () => chosen.command === Command.Wrap && wrapWith(chosen.tag),
       [Command.Detach]: detach,
-      [Command.Focus]: () => picked && viewing === View.Page && enterFocus(focusOf(picked))
+      [Command.Focus]: () => picked && viewing === View.Page && enterFocus(focusOf(picked)),
+      [Command.Content]: addToContent
     };
     run[chosen.command]();
   }
@@ -2112,6 +2177,7 @@
     <div class="tb-left">
     <FeegaMenu onconnect={() => (reopened = true)} {github} ongithub={openGithub} cloud={inCloud ? cloudState : null} oncloud={(action) => toHost({ kind: ToHost.CloudAction, action })} onsettings={settingsRouteOf(hostKind) === SettingsRoute.DesktopPage ? () => desktopShell?.openSettings() : undefined} commands={plugins.commands} oncommand={(plugin, command) => plugins.host.command(plugin, command)} onplugins={() => (pluginsOpen = true)} values={settings} {facts} {account} {support} {teams} onteam={(id) => toHost({ kind: ToHost.ChooseTeam, id })} onmanage={manageTeam} onaccount={accountAction} onsupport={external.support} onsetting={(key, value) => toHost({ kind: ToHost.Setting, key, value })} onlink={(link) => external.link(link)} />
     <button type="button" class="icon" class:on={!leftClosed} title="Layers (⇧⌘\)" aria-label="Toggle Layers" data-testid="left-toggle" onclick={() => ((leftClosed = !leftClosed), savePrefs())}><PanelLeft size={15} /></button>
+    <EditorModes mode={editorMode} onmode={setEditorMode} />
     </div>
     <div class="tb-center">
     <div class="nav">
@@ -2180,7 +2246,9 @@
         {#if url}<iframe bind:this={frame} src={start} title="App" data-testid="app-frame" onload={() => ((pageLoaded = !loaderShown), (loaderShown = false), loadTick++)} style={`width:${pageBox.width}px;height:${pageBox.height}px;transform:scale(${fit.scale})`}></iframe>{/if}
         {#if agentFlash}{#key agentFlash.id}<div class="outline agent-flash" data-testid="agent-flash" style={`left:${agentFlash.rect.x * fit.scale}px;top:${agentFlash.rect.y * fit.scale}px;width:${agentFlash.rect.width * fit.scale}px;height:${agentFlash.rect.height * fit.scale}px`}></div>{/key}{/if}
         {#if url && !everBridged && previewState === Preview.Loading}<div class="loading" data-testid="preview-loading" role="status"><span class="spinner"></span><span class="loading-text">{phase ?? 'Loading the page…'}</span></div>{/if}
-        {#if mode === Mode.Design && bridged && !editing}
+        {#if editorMode === EditorMode.Content && bridged}
+          <ContentOverlay fields={contentState?.fields ?? []} rects={contentAreas} active={contentActive} scale={fit.scale} at={bridge.at} onreveal={revealField} onmiss={() => showToast(NOT_SHARED)} />
+        {:else if mode === Mode.Design && bridged && !editing}
           <div class="overlay" role="presentation" onpointerdown={pressOverlay} onpointermove={(e) => (pointed(e), dragOverlay(e))} onpointerleave={() => ((hover = null), toHost({ kind: ToHost.Cursor, at: null }))} onclick={onPick} oncontextmenu={onMenu} ondragover={overAdd} ondragleave={() => (addSpot = null)} ondrop={dropAdd} ondblclick={onDouble} onwheel={wheelOnFocus}>
             {#if hover && !lostSlots[Slot.Hovered]}<div class="outline hover" style={box(hover)}></div>{/if}
             {#if addSpot}
@@ -2317,12 +2385,24 @@
     {#if !barClosed}<span class="edge" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize, double-click to reset" onpointerdown={grabEdge} onpointermove={dragEdge} onpointerup={dropEdge} ondblclick={() => ((barWidth = BAR_DEFAULT_PX), savePrefs())}></span>{/if}
     <Tabs.Root bind:value={tab} class="tabs">
       <ScrollTabs class="tab-list">
+        {#if shows(Tab.Content)}<Tabs.Trigger value={Tab.Content} class="tab" data-testid="content-tab"><FileText size={14} />{TAB_LABEL[Tab.Content]}</Tabs.Trigger>{/if}
+        {#if shows(Tab.Data)}<Tabs.Trigger value={Tab.Data} class="tab" data-testid="data-tab"><Database size={14} />{TAB_LABEL[Tab.Data]}</Tabs.Trigger>{/if}
         <Tabs.Trigger value={Tab.Ai} class="tab" data-testid="ai-tab"><TabAi size={14} />{TAB_LABEL[Tab.Ai]}</Tabs.Trigger>
-        <Tabs.Trigger value={Tab.Properties} class="tab" data-testid="style-tab"><TabProperties size={14} />{TAB_LABEL[Tab.Properties]}</Tabs.Trigger>
-        <Tabs.Trigger value={Tab.Tokens} class="tab" data-testid="tokens-tab"><TabDesign size={14} />{TAB_LABEL[Tab.Tokens]}</Tabs.Trigger>
+        {#if shows(Tab.Properties)}<Tabs.Trigger value={Tab.Properties} class="tab" data-testid="style-tab"><TabProperties size={14} />{TAB_LABEL[Tab.Properties]}</Tabs.Trigger>{/if}
+        {#if shows(Tab.Tokens)}<Tabs.Trigger value={Tab.Tokens} class="tab" data-testid="tokens-tab"><TabDesign size={14} />{TAB_LABEL[Tab.Tokens]}</Tabs.Trigger>{/if}
         <Tabs.Trigger value={Tab.Changes} class="tab" data-testid="changes-tab"><TabChanges size={14} />{TAB_LABEL[Tab.Changes]}{#if tabCount(changes.length)}{@const badge = tabCount(changes.length)}<span class="count" class:pill={badge?.pill} data-testid="changes-badge">{badge?.text}</span>{/if}</Tabs.Trigger>
         {#each plugins.sidePanel as panel (panel.plugin + panel.entry.id)}<Tabs.Trigger value={`plugin:${panel.plugin}/${panel.entry.id}`} class="tab" data-testid="plugin-tab">{panel.entry.title}</Tabs.Trigger>{/each}
       </ScrollTabs>
+      <Tabs.Content value={Tab.Content}>
+        <ContentPanel content={contentState} title="Content" drafts={contentDrafts} outcomes={contentOutcomes} active={contentActive} site={url ?? ''} note={contentNote} merge={contentState?.branch ? `git merge ${contentState.branch}` : ''} onfocus={(id) => (contentActive = id)} ondraft={(id, value) => (contentDrafts[id] = value)} oncommit={(id, value) => toHost({ kind: ToHost.ContentSet, id, value })} onnote={(value) => (contentNote = value)} onsend={() => toHost({ kind: ToHost.ContentSubmit, note: contentNote })} />
+      </Tabs.Content>
+      <Tabs.Content value={Tab.Data}>
+        <div class="data-empty" data-testid="data-panel">
+          <strong>Data views</strong>
+          <p>Ask your agent to create a view of your data, such as orders or signups. It will appear here and in the Data menu.</p>
+          <button type="button" class="link" onclick={() => (tab = Tab.Ai)}>Ask your agent</button>
+        </div>
+      </Tabs.Content>
       <Tabs.Content value={Tab.Properties}>
         {#if mount && viewing === View.Focus && mount.controls.length}
           <ComponentProps controls={mount.controls} values={mount.values} grid={showGrid} {variants} dynamic={mount.dynamic} apply={{ ready: Boolean(applyPlan), usage: Boolean(focus?.usage), skipped: applyPlan?.skipped ?? [] }} onchange={setProp} ongrid={setGrid} onapply={applyToPage} closed={sectionsClosed} ontoggle={toggleSection} />
@@ -2346,7 +2426,7 @@
           <div class="what" data-testid="selection">
             <Breadcrumb pick={picked} onselect={select} state={elementState} />
             <ImpactLabel {impact} instances={picked.instances} detachable={!classInfo && detachState(picked).show} detachReason={detachState(picked).reason} ondetach={detach} onopen={(at) => toHost({ kind: ToHost.Open, at })} />
-            <span class="where">{#if picked.component}in {picked.component.file.split('/').pop()} · {/if}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: picked!.source })}>{picked.source.file.split('/').pop()}:{picked.source.line}</button> · <button type="button" class="link" data-testid="copy-for-agent" title="Copy file, selector and view for your coding agent" onclick={copyForAgent}>Copy for agent</button>{#if mayComment} · <button type="button" class="link" data-testid="comment-start" title="Comment on this element (C)" onclick={startComment}>Comment</button>{/if}</span>
+            <span class="where">{#if picked.component}in {picked.component.file.split('/').pop()} · {/if}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: picked!.source })}>{picked.source.file.split('/').pop()}:{picked.source.line}</button> · <button type="button" class="link" data-testid="copy-for-agent" title="Copy file, selector and view for your coding agent" onclick={copyForAgent}>Copy for agent</button> · <button type="button" class="link" data-testid="add-to-content" title="Let the client edit this" onclick={addToContent}>Add to Content</button>{#if mayComment} · <button type="button" class="link" data-testid="comment-start" title="Comment on this element (C)" onclick={startComment}>Comment</button>{/if}</span>
             {#if authored(picked.classes)}<code class="classes">{authored(picked.classes)}</code>{/if}
           </div>
           <BreakpointBar badge={reachBadge} theme={themeBadge(themeName)} items={reachItems(breakpoints)} choice={reach} onchoose={(id) => (reach = id)} />
@@ -2365,13 +2445,11 @@
           <Properties pick={picked} {breakpoints} {scales} {palette} {elementState} {baseline} onstate={chooseState} onpreview={preview} onchange={change} onsavevar={saveVar} onhint={(h) => (hint = h)} onfont={pickFont} onfontreplace={replaceFont} onfontload={loadFont} onnotice={showToast} />
           <ClassesSection pick={picked} {changes} onselect={select} closed={sectionsClosed} ontoggle={toggleSection} />
           <Attributes pick={picked} {palette} closed={sectionsClosed} ontoggle={toggleSection} />
-          <ContentSection pick={picked} content={contentState} closed={sectionsClosed} ontoggle={toggleSection} />
           <PluginSections {plugins} {palette} closed={sectionsClosed} ontoggle={toggleSection} />
           <Interactions pick={picked} {changes} closed={sectionsClosed} ontoggle={toggleSection} />
           <AnimationsSection pick={picked} enabled={motionOn} closed={sectionsClosed} ontoggle={toggleSection} />
         {:else}
           <p class="empty">{emptyText(previewState)}</p>
-          <ContentSection pick={null} content={contentState} closed={sectionsClosed} ontoggle={toggleSection} />
         {/if}
       </Tabs.Content>
       <Tabs.Content value={Tab.Changes}>
@@ -2451,7 +2529,8 @@
   }
 
   .toolbar {
-    --toolbar-center-max: 960px;
+    --toolbar-center-max: 480px;
+    container: toolbar / inline-size;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -3183,6 +3262,20 @@
 
   .right.closed {
     border: 0;
+  }
+
+  .data-empty {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    padding: 20px 16px;
+    font-size: var(--ui-text-sm);
+  }
+
+  .data-empty p {
+    margin: 0;
+    color: var(--ui-text-2);
+    line-height: 1.5;
   }
 
   .what {
