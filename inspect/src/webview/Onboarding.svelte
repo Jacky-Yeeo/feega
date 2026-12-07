@@ -38,6 +38,12 @@
   const listing = $derived(slide.step === OnboardingStep.LocalAgents);
   const connecting = $derived(slide.step === OnboardingStep.Agents);
   const signing = $derived(slide.step === OnboardingStep.SignIn);
+  const together = $derived(slide.step === OnboardingStep.LiveShare);
+
+  const PEERS = [
+    { name: 'Sara', side: 'left' },
+    { name: 'Luca', side: 'right' }
+  ];
 
   function focusables() {
     return [...(dialog?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])];
@@ -82,7 +88,17 @@
     <button type="button" class="close" aria-label="Close" title="Close" data-testid="onboarding-close" onclick={() => ondone(OnboardingOutcome.Skipped)}><X size={14} /></button>
 
     <div class="body">
-      <div class="hero" data-testid="onboarding-icon"><Pixel icon={slide.icon} size={6} /></div>
+      <div class="hero" data-testid="onboarding-icon">
+        <Pixel icon={slide.icon} size={6} />
+        {#if together}
+          {#each PEERS as peer (peer.name)}
+            <span class="peer {peer.side}" data-testid="onboarding-peer" aria-hidden="true">
+              <svg viewBox="0 0 16 16"><path d="M2 1.5 13.5 7 8 8.3 5.8 14z" /></svg>
+              <span class="tag">{peer.name}</span>
+            </span>
+          {/each}
+        {/if}
+      </div>
       <h2 id="onb-title">{slide.title}</h2>
       <p id="onb-body">{slide.body}</p>
       {#if slide.more}<p class="more">{slide.more}</p>{/if}
@@ -257,9 +273,66 @@
   }
 
   .hero {
+    position: relative;
     display: flex;
     justify-content: center;
     margin-bottom: 8px;
+  }
+
+  .peer {
+    position: absolute;
+    top: 50%;
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+    pointer-events: none;
+  }
+
+  .peer svg {
+    width: 16px;
+    height: 16px;
+    fill: var(--peer);
+    stroke: #fff;
+    stroke-width: 1;
+  }
+
+  .tag {
+    margin-top: 12px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--peer);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .peer.left {
+    --peer: var(--ui-orange, #ff5a00);
+    right: calc(50% + 48px);
+    animation: drift-left 3.2s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+  }
+
+  .peer.right {
+    --peer: var(--ui-accent, #0a5cff);
+    left: calc(50% + 40px);
+    animation: drift-right 2.7s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+  }
+
+  @keyframes drift-left {
+    0% { transform: translate(-18px, -30px); }
+    45% { transform: translate(6px, -6px); }
+    100% { transform: translate(-4px, 14px); }
+  }
+
+  @keyframes drift-right {
+    0% { transform: translate(14px, 8px); }
+    55% { transform: translate(-6px, -24px); }
+    100% { transform: translate(20px, -10px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .peer { animation: none; }
   }
 
   h2 {
