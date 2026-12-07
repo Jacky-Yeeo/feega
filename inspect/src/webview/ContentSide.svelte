@@ -25,7 +25,11 @@
           <p>{entry.text}</p>
           <time>{timeOf(entry.time)}</time>
         </div>
-        <button type="button" class="undo" aria-label={`Undo: ${entry.text}`} onclick={() => onundo(entry.id)}><Undo2 size={13} />Undo</button>
+        {#if entry.done}
+          <span class="written" data-testid="change-written">Written</span>
+        {:else}
+          <button type="button" class="undo" aria-label={`Undo: ${entry.text}`} onclick={() => onundo(entry.id)}><Undo2 size={13} />Undo</button>
+        {/if}
       </li>
     {:else}
       <li class="none">Nothing changed yet.</li>
@@ -38,7 +42,7 @@
     {/if}
     <div class="help" data-testid="content-help">
       <strong>How it works</strong>
-      <p>Click any text to edit it. Hover a section and press + to add something new.</p>
+      <p>Edit in the form or click any text in the preview. Data changes are written once you confirm them.</p>
     </div>
     {#if role === Role.Agency}
       <button type="button" class="agent" data-action="ask-agent" onclick={onagent}><Sparkles size={13} />Ask the agent</button>
@@ -47,6 +51,15 @@
 </aside>
 
 <style>
+  .written {
+    align-self: center;
+    padding: 1px 8px;
+    border-radius: var(--ui-radius-full);
+    background: color-mix(in srgb, var(--ui-accent) 16%, transparent);
+    color: var(--ui-accent);
+    font-size: var(--ui-text-xs);
+  }
+
   .side {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;

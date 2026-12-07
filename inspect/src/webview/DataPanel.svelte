@@ -4,9 +4,14 @@
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import Lock from '@lucide/svelte/icons/lock';
   import MonitorUp from '@lucide/svelte/icons/monitor-up';
+  import Calendar from '@lucide/svelte/icons/calendar';
+  import Check from '@lucide/svelte/icons/check';
+  import Hash from '@lucide/svelte/icons/hash';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Search from '@lucide/svelte/icons/search';
-  import X from '@lucide/svelte/icons/x';
+  import Type from '@lucide/svelte/icons/type';
+  import RowSheet from './RowSheet.svelte';
+  import { rowFields } from './row-fields';
   import { columnTypeOf, inputOf, problemWith } from '../host/data/column-types';
   import { ChartType, ColumnType, Shape, ViewMode, type Cell, type DataResult, type Row } from '../host/data/data-model';
   import { changeKey, countOf, settle, stage, type Change, type Outcomes, type Pending } from './data-edit';
@@ -26,7 +31,9 @@
 
   const TICK_MS = 1000;
   const MINUTE_S = 60;
-  const LONG_TEXT = 60;
+  const SHOW_COLUMN_PX = 44;
+  const WIDTH_PX = { [ColumnType.Text]: 240, [ColumnType.Number]: 110, [ColumnType.Boolean]: 100, [ColumnType.Date]: 150 };
+  const TYPE_ICON = { [ColumnType.Text]: Type, [ColumnType.Number]: Hash, [ColumnType.Boolean]: Check, [ColumnType.Date]: Calendar };
 
   let query = $state('');
   let sort = $state<Sort>(null);
@@ -73,9 +80,9 @@
   });
 
   const writable = $derived(result.mode === ViewMode.Write && result.write ? result.write : null);
-  const editable = (row: Row, column: string) => Boolean(writable?.columns.includes(column) && row[writable.key] !== undefined);
   const typeOf = (column: string) => columnTypeOf(writable?.types, result.rows, column);
   const columns = $derived(columnsOf(result.show, result.rows));
+  const widthOf = (column: string) => WIDTH_PX[typeOf(column)];
   const shown = $derived(sorted(filtered(result.rows, query), sort));
   const big = $derived(bigNumber(result));
   const plot = $derived(chartPoints(result));
@@ -102,27 +109,51 @@
     pending = stage(pending, keyOf(row), column, value, row[column] ?? null);
   }
 
-  const typed = (row: Row, column: string, event: Event) => edit(row, column, inputOf(typeOf(column), (event.currentTarget as HTMLInputElement).value));
-
   function save() {
     confirming = false;
     onsave(Object.values(pending));
   }
 
-  const shownText = (row: Row, column: string) => (typeOf(column) === ColumnType.Date && !changeOf(row, column) ? text(row[column]) : rawText(valueOf(row, column)));
-  const rawText = (value: Cell | undefined) => (value === null || value === undefined ? '' : String(value));
+  function pickSort(value: string): Sort {
+    const [column, dir] = value.split('|');
+
+    return column ? { column, dir: dir as SortDir } : null;
+  }
+
+  const sheetIndex = $derived(sheet ? shown.indexOf(sheet) : -1);
+  const fields = $derived(sheet ? rowFields(sheet, Object.keys(sheet), result.rows, writable) : []);
+  const issueOf = (row: Row, column: string) => failure(row, column) ?? invalid(row, column);
+  const sheetTitle = $derived(sheet ? text(sheet[result.show.title ?? columns[0]]) || 'Row' : '');
+
+  function closeSheet() {
+    pending = {};
+    confirming = false;
+    sheet = null;
+  }
+
+  function step(delta: number) {
+    const next = shown[sheetIndex + delta];
+    if (next) {
+      sheet = next;
+      confirming = false;
+    }
+  }
+
+  function keys(event: KeyboardEvent) {
+    const typing = (event.target as HTMLElement | null)?.closest('input, textarea, select');
+    if (!sheet || event.defaultPrevented) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      closeSheet();
+    } else if (!typing && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      step(event.key === 'ArrowDown' ? 1 : -1);
+    }
+  }
 </script>
 
-{#snippet editor(row: Row, column: string)}
-  {@const error = failure(row, column)}
-  {@const problem = invalid(row, column)}
-  {#if typeOf(column) === ColumnType.Boolean}
-    <button type="button" class="switch" role="switch" aria-checked={Boolean(valueOf(row, column))} aria-label={label(column)} data-testid="data-toggle" onclick={(e) => (e.stopPropagation(), edit(row, column, !valueOf(row, column)))}><span class="knob"></span></button>
-  {:else}
-    <input class="cell-input" class:changed={Boolean(changeOf(row, column))} class:bad={Boolean(problem || error)} class:num={typeOf(column) === ColumnType.Number} type="text" value={shownText(row, column)} placeholder={typeOf(column) === ColumnType.Date ? 'YYYY-MM-DD' : ''} aria-label={label(column)} data-testid="data-cell-input" onclick={(e) => e.stopPropagation()} onchange={(e) => typed(row, column, e)} />
-  {/if}
-  {#if problem}<span class="cell-error" data-testid="data-cell-error">{label(column)} {problem}</span>{:else if error}<span class="cell-error" data-testid="data-cell-error">{error}</span>{/if}
-{/snippet}
+<svelte:window onkeydown={keys} />
 
 <section class="panel" data-testid="data-view" data-shape={result.shape} aria-label={result.title}>
   <header>
@@ -135,12 +166,25 @@
     {:else}
       <span class="tag" data-testid="data-source"><Lock size={10} />Read only</span>
     {/if}
+  </header>
+
+  <div class="toolbar" data-testid="data-toolbar">
     {#if searchable && !result.error}
       <label class="search"><Search size={13} /><input type="search" placeholder="Search" bind:value={query} data-testid="data-search" /></label>
     {/if}
+    {#if result.shape === Shape.Table && !result.error && columns.length}
+      <label class="sorter" title="Sort"><span>Sort</span>
+        <select data-testid="data-sort-select" value={sort ? `${sort.column}|${sort.dir}` : ''} onchange={(e) => (sort = pickSort(e.currentTarget.value))}>
+          <option value="">Default</option>
+          {#each columns as column (column)}<option value={`${column}|${SortDir.Asc}`}>{label(column)} ↑</option><option value={`${column}|${SortDir.Desc}`}>{label(column)} ↓</option>{/each}
+        </select>
+      </label>
+    {/if}
+    <span class="spacer"></span>
+    {#if !result.error && result.rows.length}<span class="meta" data-testid="data-count">{shown.length === result.rows.length ? result.total.toLocaleString('en-US') : `${shown.length.toLocaleString('en-US')} of ${result.total.toLocaleString('en-US')}`} {result.total === 1 ? 'row' : 'rows'}</span>{/if}
     <span class="meta" data-testid="data-updated">Updated {ago}</span>
     <button type="button" class="icon" class:spin={busy} title="Refresh" aria-label="Refresh" data-testid="data-refresh" onclick={onrefresh}><RefreshCw size={14} /></button>
-  </header>
+  </div>
 
   <div class="main">
     <div class="body">
@@ -181,9 +225,7 @@
             <article class="card" class:on={sheet === row} data-testid="data-card" onclick={() => (sheet = row)} role="presentation">
               <div class="card-head">
                 <strong>{text(row[result.show.title ?? ''])}</strong>
-                {#if badge && editable(row, badge) && typeOf(badge) === ColumnType.Boolean}
-                  <span class="badge-edit">{@render editor(row, badge)}<span class="switch-text">{label(badge)}</span></span>
-                {:else if badge}
+                {#if badge}
                   <span class="pill" class:yes={row[badge] === true}>{typeof row[badge] === 'boolean' ? `${label(badge)}: ${row[badge] ? 'yes' : 'no'}` : text(row[badge])}</span>
                 {/if}
               </div>
@@ -203,12 +245,17 @@
           {/each}
         </ul>
       {:else}
-        <table data-testid="data-table">
+        <table data-testid="data-table" style={`min-width: ${columns.reduce((sum, c) => sum + widthOf(c), onshow ? SHOW_COLUMN_PX : 0)}px`}>
+          <colgroup>
+            {#each columns as column (column)}<col style={`width: ${widthOf(column)}px`} />{/each}
+            {#if onshow}<col style={`width: ${SHOW_COLUMN_PX}px`} />{/if}
+          </colgroup>
           <thead>
             <tr>
               {#each columns as column (column)}
+                {@const Icon = TYPE_ICON[typeOf(column)]}
                 <th aria-sort={sort?.column === column ? (sort.dir === SortDir.Asc ? 'ascending' : 'descending') : 'none'}>
-                  <button type="button" data-testid="data-sort" onclick={() => (sort = nextSort(sort, column))}>{label(column)}{#if sort?.column === column}{#if sort.dir === SortDir.Asc}<ArrowUp size={11} />{:else}<ArrowDown size={11} />{/if}{/if}</button>
+                  <button type="button" data-testid="data-sort" onclick={() => (sort = nextSort(sort, column))}><Icon size={12} /><span class="th-name">{label(column)}</span>{#if sort?.column === column}{#if sort.dir === SortDir.Asc}<ArrowUp size={11} />{:else}<ArrowDown size={11} />{/if}{/if}</button>
                 </th>
               {/each}
               {#if onshow}<th class="action"></th>{/if}
@@ -216,13 +263,13 @@
           </thead>
           <tbody>
             {#each shown as row, i (i)}
-              <tr data-testid="data-row">
+              <tr data-testid="data-row" class:on={sheet === row} onclick={() => (sheet = row)}>
                 {#each columns as column (column)}
-                  <td class:num={typeof row[column] === 'number'} class:edit={editable(row, column)}>
-                    {#if editable(row, column)}{@render editor(row, column)}{:else}{text(row[column])}{/if}
+                  <td class:num={typeof row[column] === 'number'} title={text(row[column])}>
+                    {#if typeof row[column] === 'boolean'}<span class="flag" class:yes={row[column] === true}>{row[column] ? 'Yes' : 'No'}</span>{:else}{text(row[column])}{/if}
                   </td>
                 {/each}
-                {#if onshow}<td class="action"><button type="button" class="icon" title="Show on page" aria-label="Show on page" data-testid="data-show" onclick={() => onshow(row)}><MonitorUp size={14} /></button></td>{/if}
+                {#if onshow}<td class="action"><button type="button" class="icon" title="Show on page" aria-label="Show on page" data-testid="data-show" onclick={(e) => (e.stopPropagation(), onshow(row))}><MonitorUp size={14} /></button></td>{/if}
               </tr>
             {:else}
               <tr><td colspan={columns.length} class="empty">Nothing matches "{query}".</td></tr>
@@ -236,47 +283,9 @@
     </div>
 
     {#if sheet}
-      <aside class="sheet" data-testid="data-sheet" aria-label="Row details">
-        <header>
-          <h3>{text(sheet[result.show.title ?? columns[0]])}</h3>
-          <button type="button" class="icon" title="Close" aria-label="Close" data-testid="data-sheet-close" onclick={() => (sheet = null)}><X size={14} /></button>
-        </header>
-        <div class="fields">
-          {#each Object.keys(sheet) as column (column)}
-            <div class="sheet-field">
-              <span class="sheet-label">{label(column)}</span>
-              {#if editable(sheet, column)}
-                {#if typeOf(column) === ColumnType.Text && (column === result.show.body || String(sheet[column] ?? '').length > LONG_TEXT)}
-                  {@const error = failure(sheet, column)}
-                  <textarea class="cell-input long" class:changed={Boolean(changeOf(sheet, column))} rows="5" aria-label={label(column)} data-testid="data-cell-input" onchange={(e) => edit(sheet!, column, e.currentTarget.value)}>{rawText(valueOf(sheet, column))}</textarea>
-                  {#if error}<span class="cell-error" data-testid="data-cell-error">{error}</span>{/if}
-                {:else}
-                  <div class="editor">{@render editor(sheet, column)}</div>
-                {/if}
-              {:else}
-                <span class="plain">{text(sheet[column]) || '—'}</span>
-              {/if}
-            </div>
-          {/each}
-        </div>
-        {#if onshow}<footer><button type="button" class="ghost" data-testid="data-show" onclick={() => onshow(sheet!)}><MonitorUp size={13} />Show on page</button></footer>{/if}
-      </aside>
+      <RowSheet title={sheetTitle} position={`${sheetIndex + 1} / ${shown.length}`} {fields} valueOf={(column) => valueOf(sheet!, column)} changed={(column) => Boolean(changeOf(sheet!, column))} problem={(column) => issueOf(sheet!, column)} {count} {confirming} table={writable?.table ?? null} blocked={anyInvalid} first={sheetIndex <= 0} last={sheetIndex >= shown.length - 1} onedit={(column, value) => edit(sheet!, column, value)} onprev={() => step(-1)} onnext={() => step(1)} onclose={closeSheet} onsave={() => (confirming = true)} onconfirm={save} onback={() => (confirming = false)} onshow={onshow && result.highlight ? () => onshow(sheet!) : null} />
     {/if}
   </div>
-
-  {#if confirming && writable}
-    <div class="bar confirm" data-testid="data-confirm" role="alertdialog" aria-label="Confirm changes">
-      <span>Write <strong>{count} {count === 1 ? 'change' : 'changes'}</strong> to <strong>{writable.table}</strong>. This writes to your database.</span>
-      <button type="button" class="ghost" data-testid="data-cancel" onclick={() => (confirming = false)}>Cancel</button>
-      <button type="button" class="solid" data-testid="data-confirm-yes" onclick={save}>Confirm</button>
-    </div>
-  {:else if count}
-    <footer class="bar" data-testid="data-pending" role="status">
-      <span><strong>{count} {count === 1 ? 'change' : 'changes'}</strong>{#if anyInvalid} · fix the highlighted cells to save{/if}</span>
-      <button type="button" class="ghost" data-testid="data-discard" onclick={() => ((pending = {}), (confirming = false))}>Discard</button>
-      <button type="button" class="solid" data-testid="data-save" disabled={anyInvalid} onclick={() => (confirming = true)}>Save</button>
-    </footer>
-  {/if}
 </section>
 
 <style>
@@ -296,9 +305,8 @@
     align-items: center;
     gap: 10px;
     flex: none;
-    min-height: 48px;
+    min-height: 46px;
     padding: 0 14px 0 20px;
-    border-bottom: 1px solid var(--ui-divider);
   }
 
   .titles {
@@ -407,8 +415,42 @@
     overflow: auto;
   }
 
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+    min-height: 40px;
+    padding: 0 12px 0 20px;
+    border-bottom: 1px solid var(--ui-divider);
+  }
+
+  .spacer {
+    flex: 1;
+  }
+
+  .sorter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ui-text-3);
+    font-size: 11px;
+  }
+
+  .sorter select {
+    height: 26px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input);
+    color: var(--ui-text);
+    font: inherit;
+    text-transform: capitalize;
+  }
+
   table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
   }
@@ -417,7 +459,6 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    min-width: 120px;
     padding: 0;
     background: var(--ui-panel);
     border-bottom: 1px solid var(--ui-divider);
@@ -426,23 +467,36 @@
 
   th.action,
   td.action {
-    width: 44px;
-    min-width: 0;
+    padding: 0 6px;
   }
 
   th button {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     width: 100%;
-    padding: 10px 20px 10px 12px;
+    height: 34px;
+    padding: 0 16px;
     border: 0;
     background: none;
     color: var(--ui-text-3);
     font: inherit;
+    font-size: 11.5px;
     font-weight: 500;
     text-transform: capitalize;
     cursor: pointer;
+  }
+
+  th button :global(svg) {
+    flex: none;
+    opacity: 0.7;
+  }
+
+  .th-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   th:first-child button,
@@ -455,24 +509,14 @@
   }
 
   td {
-    padding: 8px 12px;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 0 16px;
     border-bottom: 1px solid var(--ui-divider);
-    max-width: 360px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  td {
     vertical-align: middle;
-  }
-
-  td.edit {
-    padding: 5px 4px;
-  }
-
-  td.edit:first-child {
-    padding-left: 12px;
   }
 
   td.num {
@@ -480,62 +524,29 @@
     font-variant-numeric: tabular-nums;
   }
 
+  tbody tr {
+    cursor: pointer;
+  }
+
   tbody tr:hover {
-    background: color-mix(in srgb, var(--ui-input) 60%, transparent);
+    background: color-mix(in srgb, var(--ui-input) 70%, transparent);
   }
 
-  .cell-input {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 90px;
-    height: 26px;
-    padding: 0 8px;
-    border: 1px solid transparent;
-    border-radius: var(--ui-radius-md, 8px);
-    background: none;
-    color: var(--ui-text);
-    font: inherit;
-    outline: 0;
+  tbody tr.on {
+    background: color-mix(in srgb, var(--ui-accent) 12%, transparent);
   }
 
-  .cell-input.num {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .cell-input:hover {
-    border-color: var(--ui-divider);
-  }
-
-  .cell-input:focus {
-    border-color: var(--ui-accent);
-    background: var(--ui-input);
-  }
-
-  .cell-input.changed {
-    border-color: color-mix(in srgb, var(--ui-accent) 55%, transparent);
-    background: color-mix(in srgb, var(--ui-accent) 10%, transparent);
-  }
-
-  .cell-input.bad {
-    border-color: #e5484d;
-  }
-
-  .cell-input.long {
-    height: auto;
-    padding: 6px 8px;
-    border-color: var(--ui-divider);
-    resize: vertical;
-    line-height: 1.45;
-  }
-
-  .cell-error {
-    display: block;
-    margin-top: 2px;
-    padding: 0 8px;
-    color: #e5484d;
+  .flag {
+    padding: 1px 8px;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-divider);
+    color: var(--ui-text-2);
     font-size: 11px;
-    white-space: normal;
+  }
+
+  .flag.yes {
+    background: color-mix(in srgb, var(--ui-accent) 18%, transparent);
+    color: var(--ui-accent);
   }
 
   .cards {
@@ -571,13 +582,6 @@
     gap: 8px;
   }
 
-  .badge-edit {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--ui-text-2);
-    font-size: 11px;
-  }
 
   .sub {
     color: var(--ui-text-3);
@@ -608,43 +612,10 @@
     color: var(--ui-accent);
   }
 
-  .switch {
-    display: inline-flex;
-    align-items: center;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
 
-  .knob {
-    position: relative;
-    width: 28px;
-    height: 16px;
-    border-radius: var(--ui-radius-full);
-    background: var(--ui-divider);
-    transition: background 0.15s;
-  }
 
-  .knob::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: #fff;
-    transition: transform 0.15s;
-  }
 
-  .switch[aria-checked='true'] .knob {
-    background: var(--ui-accent);
-  }
 
-  .switch[aria-checked='true'] .knob::after {
-    transform: translateX(12px);
-  }
 
   .list {
     margin: 0;
@@ -723,10 +694,6 @@
     fill: var(--ui-accent);
   }
 
-  .bar {
-    fill: var(--ui-accent);
-    opacity: 0.85;
-  }
 
   .bar.hot {
     opacity: 1;
@@ -753,9 +720,9 @@
     gap: 4px;
     margin: 20px;
     padding: 12px 14px;
-    border: 1px solid color-mix(in srgb, #e5484d 40%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ui-orange) 40%, transparent);
     border-radius: var(--ui-radius-lg, 10px);
-    background: color-mix(in srgb, #e5484d 8%, transparent);
+    background: color-mix(in srgb, var(--ui-orange) 8%, transparent);
     user-select: text;
   }
 
@@ -775,81 +742,15 @@
     color: var(--ui-text-3);
   }
 
-  .sheet {
-    display: flex;
-    flex-direction: column;
-    flex: none;
-    width: 360px;
-    border-left: 1px solid var(--ui-divider);
-    background: var(--ui-panel);
-  }
 
-  .sheet h3 {
-    margin: 0;
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 13px;
-    font-weight: 600;
-  }
 
-  .fields {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 14px 20px;
-  }
 
-  .sheet-field {
-    display: grid;
-    gap: 4px;
-    margin-bottom: 14px;
-  }
 
-  .sheet-label {
-    color: var(--ui-text-3);
-    font-size: 11px;
-    text-transform: capitalize;
-  }
 
-  .plain {
-    color: var(--ui-text-2);
-    line-height: 1.45;
-    white-space: pre-wrap;
-    word-break: break-word;
-    user-select: text;
-  }
 
-  .editor :global(.cell-input) {
-    border-color: var(--ui-divider);
-  }
 
-  .sheet > footer {
-    flex: none;
-    min-height: 0;
-    padding: 12px 20px;
-    border-top: 1px solid var(--ui-divider);
-    border-bottom: 0;
-  }
 
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex: none;
-    min-height: 0;
-    padding: 10px 20px;
-    border-top: 1px solid var(--ui-divider);
-    border-bottom: 0;
-    background: var(--ui-input);
-  }
 
-  .bar span {
-    flex: 1;
-    color: var(--ui-text-2);
-  }
 
   .ghost,
   .solid {

@@ -7,7 +7,7 @@ import { fieldById, type Manifest } from './manifest';
 
 export const CLIENT_ROLE = 'client' satisfies VisitorRole;
 
-export const audienceOf = (message: { by?: Author }): Audience => (message.by?.role === CLIENT_ROLE ? Audience.Client : Audience.Agency);
+export const audienceOf = (message: unknown): Audience => ((message as { by?: Author }).by?.role === CLIENT_ROLE ? Audience.Client : Audience.Agency);
 
 export const authorOf = (visitor: { userId: string; name: string; role: string }): Author => ({ userId: visitor.userId, name: visitor.name, ...(visitor.role === CLIENT_ROLE && { role: CLIENT_ROLE }) });
 

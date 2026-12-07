@@ -14,7 +14,8 @@ export enum Part {
   Layers = 'layers',
   Agent = 'agent',
   ModeSwitch = 'mode-switch',
-  Share = 'share'
+  Share = 'share',
+  TopBar = 'top-bar'
 }
 
 export enum SavedNote {
@@ -27,13 +28,12 @@ type Look = { hidden: Part[]; saved: SavedNote; finish: string | null };
 const DEVELOPER_CONTROLS = [Part.Address, Part.Navigation, Part.DeviceSize, Part.Theme, Part.DesignSwitch, Part.Layers];
 
 const FULL: Look = { hidden: [], saved: SavedNote.File, finish: null };
-const AGENCY_CONTENT: Look = { hidden: DEVELOPER_CONTROLS, saved: SavedNote.Plain, finish: 'Publish' };
-const CLIENT_CONTENT: Look = { hidden: [...DEVELOPER_CONTROLS, Part.Agent, Part.ModeSwitch], saved: SavedNote.Plain, finish: 'Send for review' };
+const AGENCY_CMS: Look = { hidden: [...DEVELOPER_CONTROLS, Part.TopBar], saved: SavedNote.Plain, finish: 'Publish' };
+const CLIENT_CMS: Look = { hidden: [...DEVELOPER_CONTROLS, Part.TopBar, Part.Agent, Part.ModeSwitch], saved: SavedNote.Plain, finish: 'Send for review' };
 
 const TABLE: Record<EditorMode, Record<Role, Look>> = {
-  [EditorMode.Design]: { [Role.Agency]: FULL, [Role.Client]: CLIENT_CONTENT },
-  [EditorMode.Content]: { [Role.Agency]: AGENCY_CONTENT, [Role.Client]: CLIENT_CONTENT },
-  [EditorMode.Data]: { [Role.Agency]: FULL, [Role.Client]: CLIENT_CONTENT }
+  [EditorMode.Design]: { [Role.Agency]: FULL, [Role.Client]: CLIENT_CMS },
+  [EditorMode.Cms]: { [Role.Agency]: AGENCY_CMS, [Role.Client]: CLIENT_CMS }
 };
 
 export const looksOf = (mode: EditorMode, role: Role): Look => TABLE[mode][role];

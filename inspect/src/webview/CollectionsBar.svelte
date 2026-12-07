@@ -5,41 +5,61 @@
   import Hash from '@lucide/svelte/icons/hash';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import List from '@lucide/svelte/icons/list';
+  import FileText from '@lucide/svelte/icons/file-text';
   import Search from '@lucide/svelte/icons/search';
   import Table2 from '@lucide/svelte/icons/table-2';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { Shape, type DataSummary } from '../host/data/data-model';
+  import { CollectionKind, pagesMatching, type CmsSelection } from './cms';
+  import type { PageEntry } from './content-pages';
   import { groupViews } from './data-edit';
   import { DATA_VIEWS_DOCS_URL, copyPrompt } from './data-views';
   import { CopyState } from './share-view';
 
   const ICON = { [Shape.Table]: Table2, [Shape.Cards]: LayoutGrid, [Shape.List]: List, [Shape.Number]: Hash, [Shape.Chart]: ChartColumn };
 
-  type Props = { views: DataSummary[]; open: string | null; onopen: (id: string) => void; onlink: (url: string) => void };
+  type Props = { pages: PageEntry[]; views: DataSummary[]; selection: CmsSelection; onpage: (route: string) => void; onview: (id: string) => void; onlink: (url: string) => void };
 
-  let { views, open, onopen, onlink }: Props = $props();
+  let { pages, views, selection, onpage, onview, onlink }: Props = $props();
 
   let query = $state('');
   let copied = $state(CopyState.Idle);
 
   const groups = $derived(groupViews(views, query));
+  const shownPages = $derived(pagesMatching(pages, query));
+  const openView = $derived(selection.kind === CollectionKind.Data ? selection.id : null);
+  const openPage = $derived(selection.kind === CollectionKind.Pages ? selection.route : null);
   const copy = () => copyPrompt((text) => (navigator.clipboard?.writeText(text) ?? Promise.resolve()), (state) => (copied = state));
 </script>
 
-<nav class="views" aria-label="Data views" data-testid="data-panel">
-  {#if views.length}
-    <label class="search"><Search size={13} /><input type="search" placeholder="Search views" bind:value={query} data-testid="data-views-search" /></label>
-  {/if}
+<nav class="views" aria-label="Collections" data-testid="collections-bar">
+  <label class="search"><Search size={13} /><input type="search" placeholder="Search" bind:value={query} data-testid="data-views-search" /></label>
 
   <div class="scroll">
+    <section data-collection="pages">
+      <h3>Pages</h3>
+      <ul>
+        {#each shownPages as page (page.route)}
+          <li>
+            <button type="button" class:on={openPage === page.route} disabled={!page.open} data-page={page.route} data-testid="collection-page" onclick={() => page.open && onpage(page.route)}>
+              <FileText size={14} />
+              <span class="title">{page.title}</span>
+            </button>
+          </li>
+        {:else}
+          <li class="none">{pages.length ? `Nothing matches "${query}"` : 'No pages yet'}</li>
+        {/each}
+      </ul>
+    </section>
+
     {#each groups as group (group.kind)}
-      <section>
+      <section data-collection={group.kind}>
         <h3>{group.label}</h3>
         <ul>
           {#each group.views as view (view.id)}
             {@const Icon = ICON[view.shape]}
             <li>
-              <button type="button" class:on={open === view.id} data-testid="data-list-item" onclick={() => onopen(view.id)}>
+              <button type="button" class:on={openView === view.id} data-testid="data-list-item" onclick={() => onview(view.id)}>
                 {#if view.problem}<TriangleAlert size={14} class="warn" />{:else}<Icon size={14} />{/if}
                 <span class="title">{view.title}</span>
               </button>
@@ -47,9 +67,14 @@
           {/each}
         </ul>
       </section>
-    {:else}
-      <p class="none" data-testid="data-none">{views.length ? `Nothing matches "${query}"` : 'No views yet'}</p>
     {/each}
+
+    {#if !views.length}
+      <section data-collection="empty">
+        <h3>Data</h3>
+        <p class="none" data-testid="data-none">No data yet. Copy the prompt below and ask your agent to connect your database, an API or files.</p>
+      </section>
+    {/if}
   </div>
 
   <footer>
@@ -151,7 +176,7 @@
   }
 
   li button :global(.warn) {
-    color: #e5484d;
+    color: var(--ui-orange);
   }
 
   .title {
@@ -163,8 +188,14 @@
 
   .none {
     margin: 0;
-    padding: 12px 8px;
+    padding: 6px 8px;
     color: var(--ui-text-3);
+    list-style: none;
+  }
+
+  li button:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
 
   footer {

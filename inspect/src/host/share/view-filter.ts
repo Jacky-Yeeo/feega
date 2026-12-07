@@ -41,10 +41,10 @@ const forClient = (open: (message: View) => View | null): Filter => (message, _o
   return shown ? { text: JSON.stringify(shown) } : hidden();
 };
 
-const isClientView = (view: { audience?: unknown }) => view.audience === Audience.Client;
+const isClientView = (view: unknown) => (view as { audience?: unknown }).audience === Audience.Client;
 
-const toClientList = forClient((message) => ({ ...message, views: (message.views as { audience?: unknown }[]).filter(isClientView) }));
-const toClientResult = forClient((message) => (isClientView(message.result as { audience?: unknown }) ? message : null));
+const toClientList = forClient((message) => ({ ...message, views: (message.views as unknown[]).filter(isClientView) }));
+const toClientResult = forClient((message) => (isClientView(message.result) ? message : null));
 const toClientWritten = forClient((message) => (isClientView(message) ? message : null));
 
 const MEMBER = (visitor: VisitorInfo, webUrl: string, host?: string) => ({ state: AccountState.SignedIn, email: visitor.name, visitor: { role: visitor.role, kind: VisitorKind.Member, url: `${webUrl}${PROFILE_PATH}`, host } });

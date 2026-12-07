@@ -25,4 +25,10 @@ export function humanChange(row: ChangeRow, { pageOf, tagAt, here }: Known): str
   return phrase ? phrase(word, page) : `Changed ${page}`;
 }
 
-export type Entry = { id: number; text: string; time: number };
+export type Entry = { id: number; text: string; time: number; done?: true };
+
+type Written = { title: string; column: string; n: number; time: number };
+
+export const dataEntry = ({ title, column, n, time }: Written): Entry => ({ id: -n, time, text: `Changed ${column.replaceAll('_', ' ')} in ${title}`, done: true });
+
+export const inOrder = (pages: Entry[], writes: Entry[]): Entry[] => [...pages, ...writes].sort((a, b) => a.time - b.time);
