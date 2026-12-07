@@ -49,7 +49,7 @@ const prefixed = (prefix: string, items: MenuItem[]): MenuItem[] => items.map((i
 export const MENU_ITEMS: MenuItem[] = [
   { id: COPY_FOR_AGENT, label: 'Copy for agent' },
   { id: StructureOp.Duplicate, label: 'Duplicate', shortcut: '⌘D' },
-  { id: ADD_TO_CONTENT, label: 'Add to Content', single: true },
+  { id: ADD_TO_CONTENT, label: 'Add to CMS', single: true },
   { id: 'add-child', label: 'Add as child', items: prefixed(ADD_CHILD_PREFIX, ADD_ITEMS), single: true },
   { id: 'wrap-with', label: 'Wrap with', items: prefixed(WRAP_PREFIX, WRAP_ITEMS) },
   { id: StructureOp.Unwrap, label: 'Unwrap', shortcut: '⇧⌘G' },

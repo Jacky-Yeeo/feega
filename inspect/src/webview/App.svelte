@@ -533,7 +533,8 @@
 
   const LEFT_DEFAULT_PX = 300;
   const CMS_LEFT_PX = 232;
-  const PREVIEW_DEFAULT_PX = 460;
+  const PREVIEW_DEFAULT_SHARE = 0.36;
+  const PREVIEW_DEFAULT_MAX_PX = 520;
   const PREVIEW_MIN_PX = 320;
   const PREVIEW_MAX_SHARE = 0.6;
   let leftWidth = $state(LEFT_DEFAULT_PX);
@@ -579,12 +580,12 @@
   const entries = $derived(changes.map((row) => ({ id: row.id, time: row.time, text: humanChange(row, { pageOf: (file) => { const found = pageOfFile(file); return found ? pageTitle(found.route) : null; }, tagAt: (at) => tagAt.get(at) ?? null, here: pageTitle(route) }) })));
   let cmsAt = $state<CmsSelection>({ kind: CollectionKind.Pages, route: '/' });
   let previewChoice = $state<PreviewChoice>({});
-  let previewWidth = $state(PREVIEW_DEFAULT_PX);
+  let previewWidth = $state(0);
   let previewSizing = $state<{ x: number; width: number } | null>(null);
   let changesOpen = $state(false);
   let dataDone = $state<Entry[]>([]);
   const showPreview = $derived(cms && cmsPreviewOf(cmsAt, previewChoice));
-  const previewPx = $derived(showPreview ? Math.round(Math.min(Math.max(previewWidth, PREVIEW_MIN_PX), Math.max(PREVIEW_MIN_PX, viewW * PREVIEW_MAX_SHARE))) : 0);
+  const previewPx = $derived(showPreview ? Math.round(Math.min(Math.max(previewWidth || Math.min(viewW * PREVIEW_DEFAULT_SHARE, PREVIEW_DEFAULT_MAX_PX), PREVIEW_MIN_PX), Math.max(PREVIEW_MIN_PX, viewW * PREVIEW_MAX_SHARE))) : 0);
   const allEntries = $derived(inOrder(entries, dataDone));
   const formSections = $derived(
     sectionsOf(
@@ -2602,7 +2603,7 @@
           <div class="what" data-testid="selection">
             <Breadcrumb pick={picked} onselect={select} state={elementState} />
             <ImpactLabel {impact} instances={picked.instances} detachable={!classInfo && detachState(picked).show} detachReason={detachState(picked).reason} ondetach={detach} onopen={(at) => toHost({ kind: ToHost.Open, at })} />
-            <span class="where">{#if picked.component}in {picked.component.file.split('/').pop()} · {/if}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: picked!.source })}>{picked.source.file.split('/').pop()}:{picked.source.line}</button> · <button type="button" class="link" data-testid="copy-for-agent" title="Copy file, selector and view for your coding agent" onclick={copyForAgent}>Copy for agent</button> · <button type="button" class="link" data-testid="add-to-content" title="Let the client edit this" onclick={addToContent}>Add to Content</button>{#if mayComment} · <button type="button" class="link" data-testid="comment-start" title="Comment on this element (C)" onclick={startComment}>Comment</button>{/if}</span>
+            <span class="where">{#if picked.component}in {picked.component.file.split('/').pop()} · {/if}<button type="button" class="link" onclick={() => toHost({ kind: ToHost.Open, at: picked!.source })}>{picked.source.file.split('/').pop()}:{picked.source.line}</button> · <button type="button" class="link" data-testid="copy-for-agent" title="Copy file, selector and view for your coding agent" onclick={copyForAgent}>Copy for agent</button> · <button type="button" class="link" data-testid="add-to-content" title="Let the client edit this" onclick={addToContent}>Add to CMS</button>{#if mayComment} · <button type="button" class="link" data-testid="comment-start" title="Comment on this element (C)" onclick={startComment}>Comment</button>{/if}</span>
             {#if authored(picked.classes)}<code class="classes">{authored(picked.classes)}</code>{/if}
           </div>
           <BreakpointBar badge={reachBadge} theme={themeBadge(themeName)} items={reachItems(breakpoints)} choice={reach} onchoose={(id) => (reach = id)} />
@@ -2655,7 +2656,7 @@
         {#if cmsAt.kind === CollectionKind.Pages}
           <button type="button" class="chip" class:on={showPreview} role="switch" aria-checked={showPreview} data-testid="preview-toggle" onclick={() => (previewChoice = { ...previewChoice, [CollectionKind.Pages]: !showPreview })}>Preview</button>
         {/if}
-        <button type="button" class="chip" class:on={changesOpen} aria-expanded={changesOpen} data-testid="changes-toggle" onclick={() => (changesOpen = !changesOpen)}>Changes{#if allEntries.length}<span class="count">{allEntries.length}</span>{/if}</button>
+        <button type="button" class="chip" class:on={changesOpen} aria-expanded={changesOpen} data-testid="changes-toggle" onclick={() => (changesOpen = !changesOpen)}>Changes{#if allEntries.length}<span class="chip-count">{allEntries.length}</span>{/if}</button>
         {#if look.finish}<button type="button" class="publish" data-action="finish" data-testid="cms-finish" disabled={entries.length === 0 || finished} onclick={finishContent}>{finished ? 'Sent for review' : look.finish}</button>{/if}
       </div>
       <div class="cms-body">
@@ -2780,7 +2781,7 @@
     color: var(--ui-accent);
   }
 
-  .chip .count {
+  .chip .chip-count {
     min-width: 16px;
     padding: 0 5px;
     border-radius: var(--ui-radius-full);

@@ -1,10 +1,9 @@
 <script lang="ts">
   import Database from '@lucide/svelte/icons/database';
-  import FileText from '@lucide/svelte/icons/file-text';
   import PenTool from '@lucide/svelte/icons/pen-tool';
   import { EDITOR_MODE_LABEL, EditorMode } from './editor-mode';
 
-  const ICON = { [EditorMode.Design]: PenTool, [EditorMode.Content]: FileText, [EditorMode.Data]: Database };
+  const ICON = { [EditorMode.Design]: PenTool, [EditorMode.Cms]: Database };
   const MODES = Object.values(EditorMode);
 
   type Props = { mode: EditorMode; onmode: (mode: EditorMode) => void };

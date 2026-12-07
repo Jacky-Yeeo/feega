@@ -58,7 +58,7 @@
     <section data-section={section.title}>
       <h3>{section.title}</h3>
       {#each section.items as item (item.key)}
-        <div class="field" class:locked={item.locked} data-field-at={item.at}>
+        <div class="pf-field" class:locked={item.locked} data-field-at={item.at}>
           <div class="head">
             <label for={`pf-${item.key}`}>{item.label}</label>
             {#if item.locked}<span class="lock" title="Set by the developer"><Lock size={10} />Set by the developer</span>{/if}
@@ -142,13 +142,13 @@
   h3 {
     margin: 0;
     color: var(--ui-text-3);
-    font-size: 11px;
+    overflow: visible;
+    font-size: var(--ui-text-sm);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    white-space: normal;
   }
 
-  .field {
+  .pf-field {
     display: grid;
     gap: 6px;
   }

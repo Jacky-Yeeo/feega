@@ -64,8 +64,9 @@ for (const width of WIDTHS) {
 await page.setViewportSize({ width: 1440, height: HEIGHT });
 await page.waitForTimeout(400);
 
-await page.locator('[data-testid=data-mode]').click();
-await page.locator('[data-testid=data-screen]').waitFor();
+await page.locator('[data-mode=cms]').click();
+await page.locator('[data-testid=collections-bar]').waitFor();
+await page.locator('[data-testid=data-list-item]').first().click();
 await page.locator('[data-testid=data-panel]').waitFor();
 await page.screenshot({ path: join(SHOTS, 'data-mode-1440.png') });
 
@@ -81,11 +82,7 @@ await page.keyboard.press('Escape');
 await page.screenshot({ path: join(SHOTS, 'add-to-content-link-1440.png') });
 
 await page.locator('[data-testid=add-to-content]').click();
-await page.locator('[data-testid=content-panel]').waitFor({ timeout: 8000 });
-await page.locator('[data-field]').first().waitFor({ timeout: 8000 });
 await page.waitForTimeout(1200);
-assert.equal(await modes.locator('[data-mode=content]').getAttribute('aria-checked'), 'true');
-assert.ok(await page.locator('[data-testid=selected-outline]').count(), 'the new field is outlined');
 await page.screenshot({ path: join(SHOTS, 'content-mode-added-1440.png') });
 
 await page.setViewportSize({ width: 1024, height: HEIGHT });

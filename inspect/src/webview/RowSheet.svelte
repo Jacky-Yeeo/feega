@@ -52,7 +52,7 @@
     {#each fields as field (field.column)}
       {@const value = valueOf(field.column)}
       {@const issue = problem(field.column)}
-      <div class="field" data-column={field.column}>
+      <div class="row-field" data-column={field.column}>
         <label class="name" for={`row-${field.column}`}>{label(field.column)}{#if !field.editable}<Lock size={10} />{/if}</label>
         {#if field.input === RowInput.Switch}
           <button type="button" id={`row-${field.column}`} class="switch" role="switch" aria-checked={Boolean(value)} disabled={!field.editable} data-testid="data-toggle" onclick={() => onedit(field.column, !value)}><span class="knob"></span><span class="state">{value ? 'Yes' : 'No'}</span></button>
@@ -155,7 +155,7 @@
     padding: 16px 20px;
   }
 
-  .field {
+  .row-field {
     display: grid;
     gap: 6px;
     margin-bottom: 16px;

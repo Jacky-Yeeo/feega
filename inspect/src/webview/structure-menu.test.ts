@@ -98,7 +98,7 @@ describe('focus in the menu', () => {
   });
 });
 
-describe('Add to Content', () => {
+describe('Add to CMS', () => {
   it('is offered for one element', () => {
     expect(menuFor(1).map((item) => item.id)).toContain(ADD_TO_CONTENT);
     expect(pickedOf(ADD_TO_CONTENT)).toEqual({ command: Command.Content });

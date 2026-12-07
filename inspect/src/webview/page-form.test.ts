@@ -33,6 +33,12 @@ describe('formItems', () => {
     ]);
   });
 
+  it('names a section with the full text of its heading', () => {
+    const long = { ...probes, [key(1)]: probe(1, 'h1', { text: 'A heading that is far longer than a layer name' }) };
+
+    expect(formItems(outline, long)[1].section).toBe('A heading that is far longer than a layer name');
+  });
+
   it('marks what the developer controls as locked and keeps it', () => {
     expect(formItems(outline, probes).map((i) => i.locked)).toEqual([false, false, false, false, true]);
   });
@@ -42,6 +48,12 @@ describe('formItems', () => {
     delete (none as Record<string, Probe>)[key(4)];
 
     expect(formItems(outline, none).map((i) => i.at)).toEqual([key(1), key(3), key(5)]);
+  });
+
+  it('skips text that is only a space or an entity', () => {
+    const blank = { ...probes, [key(2)]: probe(2, 'p', { text: '&nbsp;' }) };
+
+    expect(formItems(outline, blank).map((i) => i.at)).not.toContain(key(2));
   });
 
   it('keeps the alternative text and the project pictures of an image', () => {

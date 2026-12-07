@@ -14,7 +14,7 @@ const { page } = panel;
 await page.setViewportSize({ width: Number(process.env.WIDTH ?? 1440), height: 900 });
 await page.waitForTimeout(2500);
 
-await page.locator('[data-testid=data-mode]').click();
+await page.locator('[data-mode=cms]').click();
 
 const pick = async (title: string) => {
   await page.locator('[data-testid=data-list-item]', { hasText: title }).click();

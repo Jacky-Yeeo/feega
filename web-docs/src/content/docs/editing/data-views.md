@@ -1,13 +1,13 @@
 ---
 title: Data views
-description: Ask your agent to write views of your data, then open them full screen in Data mode and edit them where the view allows it.
+description: Ask your agent to write views of your data, then open them full screen in CMS mode and edit them in a row sheet where the view allows it.
 sidebar:
   order: 17
 ---
 
 A data view shows your data inside Feega, full screen: signups from your database, the visits your own API reports, the entries of a changelog folder. It is a table, cards, a list, a number or a chart.
 
-Your agent writes the view. Click Data in the top bar: the views are listed on the left, grouped by source (Database, API, Files), and the one you pick fills the rest of the screen. Search narrows the list. The live page is not shown in Data mode. Switch back to Design to see it.
+Your agent writes the view. Click CMS in the top bar: the views are listed on the left as collections, grouped by source (Database, API, Files), under your Pages. The one you pick fills the main area and the page preview is hidden. Search narrows the list.
 
 ## Where a view lives
 
@@ -23,7 +23,7 @@ Views are JSON files in `.feega/views/` in your project. One file is one view, n
 }
 ```
 
-A view has a `title`, a `source` that says where the rows come from and a `show` that says how to draw them. `description` and `mode` are optional.
+A view has a `title`, a `source` that says where the rows come from and a `show` that says how to draw them. `description`, `mode` and `audience` are optional. `"audience": "client"` also shows the view to clients of a shared session, read and write as the view allows. Without it only your team sees it.
 
 ## Sources
 
@@ -70,9 +70,9 @@ A view is read-only and says Read only in its header. To edit, the agent sets `"
 }
 ```
 
-This works for `postgres` only. The key column must be in the rows. Editing is inline in a table: click a cell of a listed column and type. Text, numbers and dates are typed in the cell. A true or false column is a switch. In cards and lists, click a row to open a side sheet with its fields.
+This works for `postgres` only. The key column must be in the rows. Click a row, in a table, cards or a list, to open a full-height sheet on the right with every field as an input: text, long text, number, switch, date, image, or JSON. Columns that cannot be edited are disabled. Escape closes the sheet, and the arrows move to the previous or next row.
 
-Edits are not written yet. A bar at the bottom counts them: "3 changes", Discard and Save. A value of the wrong type, such as text in a number column, is marked and blocks Save. Save asks you to confirm, then writes each change. A change that fails stays in the cell with its reason, and the others are saved.
+Edits are not written yet. The sheet counts them: Save 3 and Cancel. A value of the wrong type, such as text in a number column, is marked and blocks Save. Save asks you to confirm, then writes each change. A change that fails stays in the cell with its reason, and the others are saved.
 
 Column types come from the rows. To fix one, add `"types": { "seen": "date" }` to `write`. A type is `text`, `number`, `boolean` or `date` (`2026-12-07` or a full timestamp). Clearing a number or date cell writes null. Feega checks every value against its type before it reaches your database.
 
@@ -84,7 +84,7 @@ Feega says what went wrong: a variable missing from `.env`, a refused connection
 
 ## Ask your agent
 
-Open Data and choose Copy prompt for your agent, at the bottom of the list or on the empty screen. Paste it into Claude Code, Cursor or Codex. The agent looks at your project, proposes two or three views and waits for your pick. Then it writes the files.
+Open CMS and choose Copy prompt for your agent, at the bottom of the collections or on the empty screen. Paste it into Claude Code, Cursor or Codex. The agent looks at your project, proposes two or three views and waits for your pick. Then it writes the files.
 
 You can also ask in your own words, for example: "Add a Feega view of orders per day".
 
@@ -95,23 +95,24 @@ You can also ask in your own words, for example: "Add a Feega view of orders per
 - A postgres view runs in a read-only transaction. A hidden write inside a query is refused by the database.
 - Only a view with `"mode": "write"` can change data, only the columns it lists, only with a value that fits the column type, and only after you confirm.
 - A file view cannot leave the repository.
-- Views are not shown to people you share the editor with.
+- Views are not shown to people you share the editor with, except a view with `"audience": "client"`, shown to clients only.
 
 ## The prompt
 
-Copy this text, or use the button in Data mode.
+Copy this text, or use the button in CMS mode.
 
 ```text
-Feega is an editor for this project. Its Data mode shows views of the project's data full screen, with a list of views on the left. A view is one JSON file at .feega/views/<name>.json. Feega runs it on this machine. Never write code or a secret into it.
+Feega is an editor for this project. Its CMS mode shows the project's pages and views of its data full screen, as collections on the left. A view is one JSON file at .feega/views/<name>.json. Feega runs it on this machine. Never write code or a secret into it.
 { "title": "Waitlist signups", "description": "optional", "source": { ... }, "show": { ... }, "mode": "read" }
 - source.kind "postgres": { "urlEnv": "DATABASE_URL", "query": "select ..." }. urlEnv is the NAME of the variable in .env that holds the connection string. Feega runs the query in a READ ONLY transaction and rejects anything but one SELECT.
 - source.kind "http": { "url": "/api/stats" or "https://...", "headers": {}, "path": "data.items" }. A url starting with / is a route of the running dev server. Write secrets as placeholders, for example "apikey": "${SUPABASE_ANON_KEY}", read from .env on this machine. Supabase works as Postgres through its connection string, or as http through its REST URL.
 - source.kind "files": { "path": "content/posts", "format": "json" | "csv" | "markdown" | "ts", "at": "optional" }. A path is a file or a folder inside the repository. A ts file must hold plain data: a default export, or the export named in "at".
 - show.shape "table" { columns?, sort?: "created_at desc" }, "cards" { title, subtitle?, body?, badge? }, "list" { title, subtitle? }, "number" { value?, label? }, "chart" { x, y, chart?: "line" | "bar" }. The names are column names of the rows.
 - mode is "read" unless I ask for editing. Editing is only for postgres: "mode": "write" with "write": { "table": "...", "key": "id", "columns": ["published"], "types": { "seen": "date" } }. Only the listed columns can be edited. types is optional: "text", "number", "boolean" or "date", else Feega reads the type from the rows. Feega asks me to confirm every change.
+- Optional "audience": "client" shows the view to clients of a shared session in CMS. Without it only the team sees the view.
 - Optional "highlight": { "selector": "[data-id=\"{value}\"]", "column": "id" } lets me jump from a row to that element on the page with Show on page.
 
 First, inspect this project: database and ORM, API routes, auth, content files. Then propose 2 or 3 useful views. Give one line of why for each. Stop and wait for my pick.
 
-After I pick, write the view files. Follow the format above. Never write a connection string, key or password into a file: name the .env variable. If the variable is missing from .env, tell me which one to add. When you are done, tell me to open Data in the Feega top bar and pick the view in the left list.
+After I pick, write the view files. Follow the format above. Never write a connection string, key or password into a file: name the .env variable. If the variable is missing from .env, tell me which one to add. When you are done, tell me to switch to CMS in the Feega top bar and pick the view in the collections on the left.
 ```

@@ -11,7 +11,7 @@ await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.waitForTimeout(400);
 
-await page.locator('[data-testid=data-mode]').click();
+await page.locator('[data-mode=cms]').click();
 await page.locator('[data-testid=data-copy-prompt]').waitFor();
 await page.screenshot({ path: join(SHOTS, 'data-list.png') });
 

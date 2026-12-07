@@ -1,21 +1,25 @@
 ---
-title: Content
-description: Edit the text, images and video of a page in place, add blocks, and send changes for review.
+title: CMS
+description: Edit the pages of your project as a form with a live preview, edit in place, and send changes for review.
 sidebar:
   order: 16
 ---
 
-Content mode is for the words and media of your page. Switch to Content in the top bar. The page stays live. Fields you can edit are outlined, and an outline of the page sits on the right.
+CMS mode is for the words and media of your pages. Switch to CMS in the top bar. Collections are on the left: Pages first, then the views of your data. Pick a page to edit it as a form in the middle. A live preview of that page sits on the right. Turn it off with the Preview button.
+
+## Edit as a form
+
+Each text, image, video and link of the page is an input, grouped by the sections of the page. Edit one and press Enter or click away: it is written to your source, like an edit in the preview. Text that comes from code is shown as Set by the developer and cannot be edited.
 
 ## Edit text
 
-Click a text and type. The change is written to the markup in your source when you press Enter or click away. A field shows Saved, or the reason it was refused.
+In the preview, click a text and type. The change is written to the markup in your source when you press Enter or click away. A field shows Saved, or the reason it was refused.
 
 Each kind of text has limits. A headline is one line. A paragraph can have line breaks. A price needs a digit. A link must be https, mailto, tel, a path or an anchor.
 
 ## Edit images and video
 
-Click an image and choose Replace media. Pick a file from your project. The source is updated and the old size hints are dropped.
+In the form, pick Replace on an image and choose a file from your project, or use Upload, or drop a file on it. The source is updated and the old size hints are dropped.
 
 ## Add blocks
 
@@ -33,7 +37,7 @@ Change those where they are defined, in design mode or in your code.
 
 ## Client role
 
-Content mode can be given to a client. The client opens a link and sees the live site and a plain panel. Nothing else.
+CMS can be given to a client. The client opens a link and sees only CMS: Pages and the views the agency allows with `"audience": "client"`. There is no mode switch and no developer controls.
 
 The agency chooses what the client can edit in `feega.content.json` at the root of the project. Each field has an id, a label, a group, a type, a place in the source and an optional length limit.
 
@@ -55,7 +59,7 @@ The agency chooses what the client can edit in `feega.content.json` at the root 
 }
 ```
 
-Types are `text`, `paragraph`, `price`, `link` and `image`. To add a field, right-click an element and choose Add to content. Feega writes the entry for you.
+Types are `text`, `paragraph`, `price`, `link` and `image`. To add a field, right-click an element and choose Add to CMS. Feega writes the entry for you.
 
 The client role is enforced by the editor, not by the panel. A client cannot send any other edit, even by hand. If the code at a field moved, the edit is refused and the client is told to ask the agency.
 

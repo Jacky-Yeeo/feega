@@ -36,6 +36,7 @@ const FALLBACK: Look = { label: 'Text', kind: FormKind.Short };
 const UNTITLED = 'Top of the page';
 const FIELD = new Set([Editability.Text, Editability.Media, Editability.CodeText, Editability.CodeMedia, Editability.Formatted]);
 
+const ENTITY = /&(#\d+|\w+);/g;
 const MEDIA = new Set([FormKind.Image, FormKind.Video]);
 
 export function formItems(outline: OutlineItem[], probes: Record<string, Probe>): FormItem[] {
@@ -43,9 +44,9 @@ export function formItems(outline: OutlineItem[], probes: Record<string, Probe>)
   let section = UNTITLED;
 
   for (const each of outline) {
-    section = each.kind === OutlineKind.Heading ? each.label : section;
     const found = probes[outlineKey(each)];
-    if (!found || !FIELD.has(found.editability)) {
+    section = each.kind === OutlineKind.Heading ? (found?.text ?? each.label) : section;
+    if (!found || !FIELD.has(found.editability) || (found.text !== undefined && found.text.replace(ENTITY, '').trim() === '')) {
       continue;
     }
     const look = LOOK[each.tag] ?? FALLBACK;

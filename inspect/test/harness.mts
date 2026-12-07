@@ -21,6 +21,7 @@ import { SETTINGS, SettingKey } from '../src/settings.ts';
 import type { MotionEdit } from '@feega/live-edit/motion-edit';
 import { searchIcons } from '../src/host/icon-search.ts';
 import { dataHost } from '../src/host/data/data-host.ts';
+import { Audience } from '../src/host/data/data-model.ts';
 import { realPg } from '../src/host/data/pg-port.ts';
 import { realHttp } from '../src/host/data/source-http.ts';
 import { previewQueue } from '../src/host/icon-previews.ts';
@@ -153,6 +154,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     : null;
   const previewIcons = previewQueue(fetch, (name, svg) => reply({ kind: ToView.IconPreview, name, svg }));
 
+  let audience = Audience.Agency;
   const data = dataHost({ root: () => appRoot, fence: () => process.env.DATA_FENCE ?? appRoot, appUrl: () => running.url, post: reply, pg: realPg, http: realHttp });
   const agency = agencyContent({ root: appRoot, edits });
   const content = contentHost({ root: appRoot, edits, git: nodeGit(appRoot), post: reply, today: () => '2026-12-07', author: () => ({ name: CLIENT.name, email: 'cleo@client.example' }) });
@@ -163,7 +165,7 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
       return;
     }
     if (m.kind === ToHost.Data || m.kind === ToHost.DataRun || m.kind === ToHost.DataWrite) {
-      await data.handle(m as unknown as Parameters<typeof data.handle>[0]);
+      await data.handle(m as unknown as Parameters<typeof data.handle>[0], audience);
       return;
     }
     if (await content.handle(m as unknown as Parameters<typeof content.handle>[0])) {
@@ -357,7 +359,11 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     running.stop();
   };
 
-  return { page, frame, reply, edits, pickAt, saves, copied, close, styling, url: running.url, refusals };
+  const asClient = () => {
+    audience = Audience.Client;
+  };
+
+  return { page, frame, reply, edits, pickAt, saves, copied, close, styling, url: running.url, refusals, asClient };
 }
 
 export type Panel = Awaited<ReturnType<typeof openPanel>>;
