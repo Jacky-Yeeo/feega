@@ -26,7 +26,7 @@ export enum TokenFault {
 export type Verified = { ok: true; claims: Claims } | { ok: false; fault: TokenFault };
 
 const HEADER = { alg: 'HS256', typ: 'JWT' };
-const ROLES: readonly string[] = ['host', 'editor', 'viewer', 'agent'] satisfies TokenRole[];
+const ROLES: readonly string[] = ['host', 'editor', 'viewer', 'client', 'agent'] satisfies TokenRole[];
 const AUDIENCES: readonly string[] = Object.values(Audience);
 const PARTS = 3;
 const encoder = new TextEncoder();

@@ -5,7 +5,8 @@ import { FrameType, bytesFrame, decodeFrame, emptyFrame, encodeFrame, jsonFrame,
 import { NO_ANSWER, UNKNOWN_QUESTION, isAskKind, type AskArgs } from '../../../../packages/share-protocol/src/ask';
 import { CLOUD_BASE } from '../cloud-api';
 import { VISITOR_HEADER, decodeVisitor } from '../../../../packages/share-protocol/src/visitor';
-import { ToHost, ToView, type Author } from '../../messages';
+import { ToHost, ToView } from '../../messages';
+import { authorOf } from '../content/content-role';
 import { editGate } from './gate';
 import type { HostAnswers } from './host-answers';
 import { localHeaders, localRequest } from './local';
@@ -164,7 +165,7 @@ export function shareClient(options: ShareClientOptions): ShareClient {
       return;
     }
     if (verdict.ok) {
-      const by: Author = { userId: visitor.userId, name: visitor.name };
+      const by = authorOf(visitor);
       forward(JSON.stringify({ ...message, by }));
       return;
     }

@@ -5,6 +5,13 @@ import { tmpdir } from 'node:os';
 import { basename, join, posix, relative, resolve } from 'node:path';
 import { appsIn } from '@feega/dev-run/run-plan';
 import { GIT_MISSING, gitPanel } from './git-panel';
+import { agencyContent } from './content/agency-content';
+import { MediaAttribute } from './content/agency-types';
+import { contentHost } from './content/content-host';
+import { dataHost } from './data/data-host';
+import { audienceOf } from './content/content-role';
+import { realPg } from './data/pg-port';
+import { realHttp } from './data/source-http';
 import { AddKind, type AddPlace } from '@feega/live-edit/add-node';
 import { inside, liveAtOf, reader } from '@feega/live-edit/live-ask';
 import { UNTRACKED_ELEMENT } from '@feega/live-edit/refusal';
@@ -102,6 +109,9 @@ const CHAT_IMAGES_DIR = 'feega-chat-images';
 const CHAT_IMAGES_MAX_BYTES = 200 * 1024 * 1024;
 const START_WITH_FEEGA = 'Start with Feega';
 const PICK_TIMEOUT_MS = 3000;
+const DATE_CHARS = 10;
+const CONTENT_AUTHOR = 'Feega client';
+const CONTENT_EMAIL = 'content@feega.app';
 const SHARE_ATTEMPTS = 4;
 const SHARE_RETRY_MS = 5000;
 const SYNC_SELECTION_DELAY_MS = 200;
@@ -407,6 +417,15 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await post(out.ok ? { kind: ToView.ImageSaved, url: out.url } : { kind: ToView.Edited, ok: false, reason: out.reason });
   }
 
+  async function contentUploaded(at: string, name: string, bytes: Uint8Array) {
+    const copied = await copyImage(join(root, running?.plan.appDir ?? ''), name, bytes);
+    if (!copied.ok) {
+      await post({ kind: ToView.Edited, ok: false, reason: copied.reason });
+      return;
+    }
+    await agencyNow().media(at, MediaAttribute.Src, copied.url).then((out) => edited(out, null));
+  }
+
   async function imageChosen() {
     const image = await platform.pickImage?.();
     if (image) {
@@ -578,6 +597,17 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   }
 
   const comments = commentsHost(platform.cloud, post, () => edits.history());
+  const contentNow = () =>
+    contentHost({
+      root,
+      edits: { edit: (ask) => edits.edit(ask), attribute: (at, name, value) => edits.attribute(at, name, value), link: (at, edit) => edits.link(at, edit), agentWrite: (path, text, agent) => edits.agentWrite(path, text, agent) },
+      git: async (args) => (platform.git ? platform.git(root)(args) : { code: GIT_MISSING, out: '', err: '' }),
+      post,
+      today: () => new Date().toISOString().slice(0, DATE_CHARS),
+      author: (by) => ({ name: by?.name ?? author?.name ?? CONTENT_AUTHOR, email: CONTENT_EMAIL })
+    });
+  const dataNow = dataHost({ root: appRootNow, fence: () => workspace, appUrl: () => running?.url ?? null, post, pg: realPg, http: realHttp });
+  const agencyNow = () => agencyContent({ root, edits: { structure: (ask) => edits.structure(ask), attribute: (at, name, value) => edits.attribute(at, name, value) } });
   const agentSteps = agentLog({ post, now: Date.now });
   const agentFiles = contained(root, { read: (path) => reader(root)(path), write: (path, content) => agentWrote(path, content, REMOTE_AGENT) });
   const listed = async (folder: string) => ((await realInside(root, folder)) ? (await filesIn(root, folder)).filter((path) => !protectedPath(path, Access.Read)) : []);
@@ -1212,6 +1242,17 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.ShareStop]: sharing.stop,
     [ToHost.ShareKick]: (m) => sharing.kick(m.userId),
     [ToHost.ShareRole]: (m) => sharing.setRole(m.userId, m.role),
+    [ToHost.Content]: (m) => contentNow().handle(m),
+    [ToHost.ContentSet]: (m) => contentNow().handle(m),
+    [ToHost.ContentSubmit]: (m) => contentNow().handle(m),
+    [ToHost.ContentMake]: (m) => contentNow().handle(m),
+    [ToHost.Data]: (m) => dataNow.handle(m, audienceOf(m)),
+    [ToHost.DataRun]: (m) => dataNow.handle(m, audienceOf(m)),
+    [ToHost.DataWrite]: (m) => dataNow.handle(m, audienceOf(m)),
+    [ToHost.ContentProbe]: async (m) => post({ kind: ToView.ContentProbed, id: m.id, probe: await agencyNow().probe(m.at, m.instances) }),
+    [ToHost.ContentInsert]: (m) => agencyNow().insert(m.at, m.block, m.placement).then((out) => edited(out, null)),
+    [ToHost.ContentUpload]: (m) => contentUploaded(m.at, m.name, Buffer.from(m.data, 'base64')),
+    [ToHost.ContentMedia]: (m) => agencyNow().media(m.at, m.attribute, m.value).then((out) => edited(out, null)),
     [ToHost.LibraryList]: libraryShown,
     [ToHost.Routes]: routesShown,
     [ToHost.Components]: componentsShown,

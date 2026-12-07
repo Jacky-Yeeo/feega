@@ -7,7 +7,7 @@ export const MAX_AVATARS = 2;
 
 const MAX_INITIALS = 2;
 
-const ROLE_LABEL: Record<VisitorRole, string> = { editor: 'Editor', viewer: 'Viewer' };
+const ROLE_LABEL: Record<VisitorRole, string> = { editor: 'Editor', viewer: 'Viewer', client: 'Client' };
 
 export type Avatar = { userId: string; initials: string; colour: string; title: string; image?: string; selection?: string; view?: ViewState };
 

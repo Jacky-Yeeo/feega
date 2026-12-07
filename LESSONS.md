@@ -1764,3 +1764,16 @@ Segnale: lo storage snapshot Vercel arriva a 30 GB con 3 snapshot necessari; tes
 vecchie basi restano vivi 30 giorni. Mossa: i sandbox di progetto sono non persistenti (nessuno
 snapshot allo stop), il reaper cancella ogni snapshot tranne la base oltre un'ora, e ogni sandbox di
 prova si elimina con `deleteOrphanSnapshots`. Lo stato sta in `/app/admin/stats/sandboxes`.
+
+## A Svelte effect that reads a prop object re-runs on every new object
+
+**Signal:** a panel resets its draft, sort or open sheet each time the host re-posts the same view; or the page freezes (an `$effect` that reads and writes the same `$state` through a function that returns a fresh object each time). **Cause:** `result.id` inside `$effect` tracks `result`, and so does anything else the body reads from it, so a refresh with the same id still re-runs the effect. **Move:** read the id through a `$derived` (it only changes when the value does), wrap the body in `untrack`, and make a settling function return its input when nothing changed.
+## Inspect harness
+
+### Gli shots dell'harness girano con vite-node e un toast copre l'hover
+Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppure `add-handle` non compare mai dopo una modifica. Cause: gli enum richiedono `npx vite-node test/x.mts` (con `PANEL_PORT` libero e `FEEGA_TELEMETRY=0`); il toast "Saved" sta in basso a sinistra sulla pagina e intercetta il puntatore su quell'elemento. Mossa: passa sopra un elemento in alto, o chiudi il toast; e in Content `Enter` a fine testo apre un nuovo blocco, per salvare e basta usa `Escape`. Le pagine HTML piatte non compaiono tra le route: il sidebar le prende dai link della pagina.
+
+## Two radio groups share a label, so a role-only locator breaks
+
+- **Signal:** e2e fails with `strict mode violation: getByRole('radio', { name: 'Design' }) resolved to 2 elements` after a new mode switch lands.
+- **Move:** scope the locator to its `radiogroup` (`Mode` for Design/Navigate, `Editor mode` for Design/CMS).

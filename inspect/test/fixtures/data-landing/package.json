@@ -1,0 +1,7 @@
+{
+  "name": "inspect-data-landing",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite" },
+  "devDependencies": { "pg": "^8.13.1", "vite": "^6.3.0" }
+}

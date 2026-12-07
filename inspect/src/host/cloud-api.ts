@@ -15,7 +15,8 @@ const BILLING_PATH = '/app/settings/billing';
 
 export enum VisitorRole {
   Viewer = 'viewer',
-  Editor = 'editor'
+  Editor = 'editor',
+  Client = 'client'
 }
 
 export enum CloudFailure {
