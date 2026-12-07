@@ -98,6 +98,48 @@ export function popoverOf(share: ShareView | null, account: AccountState): Popov
   return { state: PopoverState.SignedOut, action: SIGN_IN_LABEL[account] };
 }
 
+export enum Head {
+  Plain = 'plain',
+  Pitch = 'pitch',
+  Link = 'link'
+}
+
+export const PITCH = { title: 'Design together, live', line: 'Send a link. Your team edits your running app with you, from any device, no deploy.' };
+
+const HEAD: Record<PopoverState, Head> = {
+  [PopoverState.Unavailable]: Head.Plain,
+  [PopoverState.SignedOut]: Head.Pitch,
+  [PopoverState.Offline]: Head.Pitch,
+  [PopoverState.Starting]: Head.Pitch,
+  [PopoverState.Upgrade]: Head.Pitch,
+  [PopoverState.Live]: Head.Link
+};
+
+const PITCH_BY_STATE: Partial<Record<PopoverState, { title: string; line: string }>> = {
+  [PopoverState.Upgrade]: { title: UPGRADE_TITLE, line: UPGRADE_BODY }
+};
+
+const CTA: Record<PopoverState, string | null> = {
+  [PopoverState.Unavailable]: null,
+  [PopoverState.SignedOut]: 'Sign in to share →',
+  [PopoverState.Offline]: 'Share live link',
+  [PopoverState.Starting]: 'Starting…',
+  [PopoverState.Upgrade]: `${UPGRADE_LABEL} →`,
+  [PopoverState.Live]: null
+};
+
+export const headOf = (state: PopoverState): Head => HEAD[state];
+
+export const pitchOf = (state: PopoverState) => PITCH_BY_STATE[state] ?? PITCH;
+
+export function ctaOf(view: PopoverView): string | null {
+  if (view.state === PopoverState.SignedOut && view.action === SignInLabel.Waiting) {
+    return SignInLabel.Waiting;
+  }
+
+  return CTA[view.state];
+}
+
 export const statusOf = (share: ShareView | null): 'Live' | 'Offline' => (share?.state === ShareState.Live ? 'Live' : 'Offline');
 
 export enum CopyState {
