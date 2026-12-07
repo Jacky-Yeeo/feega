@@ -531,6 +531,8 @@ export enum OnboardingStep {
   LocalAgents = 'local_agents',
   Agents = 'agents',
   SignIn = 'sign_in',
+  LiveShare = 'live_share',
+  Relay = 'relay',
   Support = 'support'
 }
 

@@ -48,6 +48,20 @@ export const SLIDES: Slide[] = [
     body: 'Everything works without an account. Signing in connects Feega to your account.'
   },
   {
+    step: OnboardingStep.LiveShare,
+    icon: PixelIcon.Share,
+    title: 'design together, live',
+    body: 'Click Share for a Live link. Teammates sign in, edit with you or just watch, and you see who is here as avatars next to Share.',
+    more: 'Click an avatar to jump to that person\u2019s page and selection. Comment on any element. Live share is part of Feega Cloud.'
+  },
+  {
+    step: OnboardingStep.Relay,
+    icon: PixelIcon.Screens,
+    title: 'open it on any device',
+    body: 'Your Live link runs through the Feega relay, so it opens on a phone or any browser without deploying anything.',
+    more: 'Guests can watch with Not now, no account needed.'
+  },
+  {
     step: OnboardingStep.Support,
     icon: PixelIcon.Support,
     title: 'help a free, open-source project',

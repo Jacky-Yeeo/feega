@@ -33,6 +33,32 @@ describe('SLIDES', () => {
   });
 });
 
+describe('SLIDES order', () => {
+  it('presents live share and the relay after sign-in and before support', async () => {
+    const { SLIDES } = await import('./onboarding-slides');
+    const { OnboardingStep } = await import('../messages');
+
+    expect(SLIDES.map((slide) => slide.step)).toEqual([
+      OnboardingStep.Welcome,
+      OnboardingStep.LocalAgents,
+      OnboardingStep.Agents,
+      OnboardingStep.SignIn,
+      OnboardingStep.LiveShare,
+      OnboardingStep.Relay,
+      OnboardingStep.Support
+    ]);
+  });
+
+  it('names the real Share button and the Not now guest path', async () => {
+    const { SLIDES, slideIndexOf } = await import('./onboarding-slides');
+    const { OnboardingStep } = await import('../messages');
+    const text = (step: OnboardingStep) => `${SLIDES[slideIndexOf(step)].body} ${SLIDES[slideIndexOf(step)].more ?? ''}`;
+
+    expect(text(OnboardingStep.LiveShare)).toContain('Share');
+    expect(text(OnboardingStep.Relay)).toContain('Not now');
+  });
+});
+
 describe('CLAUDE_ROWS', () => {
   it('copies the Claude Code command, the two plugin lines and the any-agent prompt', async () => {
     const { CLAUDE_ROWS } = await import('./onboarding-slides');
