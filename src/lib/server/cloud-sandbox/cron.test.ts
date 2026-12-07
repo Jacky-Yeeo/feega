@@ -17,7 +17,7 @@ const NOW = Date.UTC(2026, 11, 5, 12, 0, 0);
 const request = (headers: Record<string, string> = {}) => new Request('https://oh.feega.app/api/v1/cloud/sandbox/reap', { headers });
 
 function depsWith(provider = fakeProvider(NOW)): Deps {
-  return { provider, store: sandboxStore(fakeDb({}, { unique: { cloud_sandboxes: ['project_id'] } })), env: {}, nowMs: () => NOW, host: { spec: 'feega@1' }, region: 'fra1', shares: {} as never };
+  return { provider, store: sandboxStore(fakeDb({}, { unique: { cloud_sandboxes: ['project_id'] } })), env: {}, projectEnv: async () => ({}), nowMs: () => NOW, host: { spec: 'feega@1' }, region: 'fra1', shares: {} as never };
 }
 
 beforeEach(() => {

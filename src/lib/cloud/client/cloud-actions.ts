@@ -2,7 +2,7 @@ import { AccountState, CloudAction, CloudSignIn, ToHost, ToView, type CloudState
 
 export type CloudHandlers = Record<CloudAction, () => unknown>;
 
-type Facts = { account: { signIn: string; login?: string; clientPreview?: boolean }; ready: boolean; refused?: string; pullRequest?: string; draft?: boolean };
+type Facts = { account: { signIn: string; login?: string; clientPreview?: boolean }; ready: boolean; refused?: string; pullRequest?: string; draft?: boolean; envProject?: string };
 
 const isAction = (value: unknown): value is CloudAction => Object.values(CloudAction).includes(value as CloudAction);
 
@@ -15,7 +15,7 @@ export const onCloudAction = (editor: () => Window | null, handlers: CloudHandle
   handlers[action]();
 };
 
-export const cloudStateOf = ({ account, ready, refused, pullRequest, draft }: Facts): CloudState => ({ signIn: account.signIn as unknown as CloudSignIn, login: account.login, ready, refused, pullRequest, draft, clientPreview: account.clientPreview });
+export const cloudStateOf = ({ account, ready, refused, pullRequest, draft, envProject }: Facts): CloudState => ({ signIn: account.signIn as unknown as CloudSignIn, login: account.login, ready, refused, pullRequest, draft, clientPreview: account.clientPreview, envProject });
 
 export const accountMessageOf = (email: string) => ({ kind: ToView.Account, state: AccountState.SignedIn, email });
 

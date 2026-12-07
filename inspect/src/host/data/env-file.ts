@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CLOUD_SANDBOX_HOST, HOST_ENV } from '../../sources';
+import { NAMES_ENV } from '../redact';
 
 const ENV_FILES = ['.env', '.env.development', '.env.local', '.env.development.local'];
 const PLACEHOLDER = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
@@ -31,9 +33,20 @@ function valueOf(raw: string): string {
   return raw.replace(/\s+#.*$/, '');
 }
 
-export async function envOf(root: string): Promise<Env> {
+type HostEnv = Record<string, string | undefined>;
+
+function cloudVarsOf(host: HostEnv): Record<string, string> {
+  if (host[HOST_ENV] !== CLOUD_SANDBOX_HOST) {
+    return {};
+  }
+  const names = (host[NAMES_ENV] ?? '').split(',').filter(Boolean);
+
+  return Object.fromEntries(names.flatMap((name) => (host[name] ? [[name, host[name] as string]] : [])));
+}
+
+export async function envOf(root: string, host: HostEnv = process.env): Promise<Env> {
   const files = await Promise.all(ENV_FILES.map((name) => readFile(join(root, name), 'utf8').catch(() => '')));
-  const vars = Object.assign({}, ...files.map(parseEnv)) as Record<string, string>;
+  const vars = { ...Object.assign({}, ...files.map(parseEnv)), ...cloudVarsOf(host) } as Record<string, string>;
 
   function value(name: string): string {
     const found = vars[name];

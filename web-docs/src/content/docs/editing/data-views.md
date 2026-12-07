@@ -43,6 +43,16 @@ Feega runs every source on your machine. The page never sees a connection string
 
 Values are read from `.env`, `.env.development`, `.env.local` and `.env.development.local` in the app folder. Feega never reads the variables of your shell.
 
+In a Feega Cloud sandbox, the names resolve from the Environment variables of the project, the same values your app gets. They win over `.env` files. Nothing else of the sandbox is readable by a view.
+
+## Keys and least privilege
+
+- A view file holds the name of a variable, never its value. Do not put a connection string, key or password in a view or anywhere in the repository.
+- Give a view the least access that works. A Postgres view should use a read-only database role. A Supabase view should use the anon key with row level security, never the service role key.
+- Prefer a public endpoint or a file in the repository over a direct database connection.
+- On your machine, set the variable in `.env`. In Feega Cloud, add it in the project's Environment variables: they are encrypted and write-only, so nobody can read a value back after it is saved.
+- For a client on a remote setup, use those Environment variables, or an endpoint of your own such as `/api/cms`.
+
 ## How a view is drawn
 
 | `shape` | Settings |
@@ -91,7 +101,7 @@ You can also ask in your own words, for example: "Add a Feega view of orders per
 ## Safety
 
 - A view runs on your machine. Nothing is sent to Feega.
-- The connection string, keys and passwords stay in `.env`. They are not sent to the editor page, and they are removed from error messages.
+- The connection string, keys and passwords stay in `.env`, or in the encrypted Environment variables of a Cloud project. They are not sent to the editor page, and they are removed from error messages.
 - A postgres view runs in a read-only transaction. A hidden write inside a query is refused by the database.
 - Only a view with `"mode": "write"` can change data, only the columns it lists, only with a value that fits the column type, and only after you confirm.
 - A file view cannot leave the repository.
@@ -104,8 +114,8 @@ Copy this text, or use the button in CMS mode.
 ```text
 Feega is an editor for this project. Its CMS mode shows the project's pages and views of its data full screen, as collections on the left. A view is one JSON file at .feega/views/<name>.json. Feega runs it on this machine. Never write code or a secret into it.
 { "title": "Waitlist signups", "description": "optional", "source": { ... }, "show": { ... }, "mode": "read" }
-- source.kind "postgres": { "urlEnv": "DATABASE_URL", "query": "select ..." }. urlEnv is the NAME of the variable in .env that holds the connection string. Feega runs the query in a READ ONLY transaction and rejects anything but one SELECT.
-- source.kind "http": { "url": "/api/stats" or "https://...", "headers": {}, "path": "data.items" }. A url starting with / is a route of the running dev server. Write secrets as placeholders, for example "apikey": "${SUPABASE_ANON_KEY}", read from .env on this machine. Supabase works as Postgres through its connection string, or as http through its REST URL.
+- source.kind "postgres": { "urlEnv": "DATABASE_URL", "query": "select ..." }. urlEnv is the NAME of the variable that holds the connection string. Feega runs the query in a READ ONLY transaction and rejects anything but one SELECT.
+- source.kind "http": { "url": "/api/stats" or "https://...", "headers": {}, "path": "data.items" }. A url starting with / is a route of the running dev server. Write secrets as placeholders, for example "apikey": "${SUPABASE_ANON_KEY}", read from the variables of the project. Supabase works as Postgres through its connection string, or as http through its REST URL.
 - source.kind "files": { "path": "content/posts", "format": "json" | "csv" | "markdown" | "ts", "at": "optional" }. A path is a file or a folder inside the repository. A ts file must hold plain data: a default export, or the export named in "at".
 - show.shape "table" { columns?, sort?: "created_at desc" }, "cards" { title, subtitle?, body?, badge? }, "list" { title, subtitle? }, "number" { value?, label? }, "chart" { x, y, chart?: "line" | "bar" }. The names are column names of the rows.
 - mode is "read" unless I ask for editing. Editing is only for postgres: "mode": "write" with "write": { "table": "...", "key": "id", "columns": ["published"], "types": { "seen": "date" } }. Only the listed columns can be edited. types is optional: "text", "number", "boolean" or "date", else Feega reads the type from the rows. Feega asks me to confirm every change.
@@ -114,5 +124,11 @@ Feega is an editor for this project. Its CMS mode shows the project's pages and 
 
 First, inspect this project: database and ORM, API routes, auth, content files. Then propose 2 or 3 useful views. Give one line of why for each. Stop and wait for my pick.
 
-After I pick, write the view files. Follow the format above. Never write a connection string, key or password into a file: name the .env variable. If the variable is missing from .env, tell me which one to add. When you are done, tell me to switch to CMS in the Feega top bar and pick the view in the collections on the left.
+Rules for secrets:
+- Never write a connection string, key or password into a view file or anywhere in the repository. Name the variable only.
+- Use the least privilege that works. A Postgres view gets a read-only database role, never the owner. A Supabase view gets the anon key with RLS policies, never the service role key.
+- Prefer a public endpoint or a file in the repository over a direct database connection.
+- On this machine the variable lives in .env. In a Feega Cloud sandbox it comes from the project's Environment variables, which are encrypted and write-only: I add them on the Environment page of the project. For a client's remote setup, use those, or an endpoint of the agency's own such as /api/cms.
+
+After I pick, write the view files. Follow the format above. If a variable is missing, tell me which one to add and where. When you are done, tell me to switch to CMS in the Feega top bar and pick the view in the collections on the left.
 ```

@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { EnvProblem, EnvProblemKind } from '../cloud-env/problem';
+import { hide } from '../cloud-env/redact';
 import type { AppStatus } from './bootstrap';
 import { HOST_TARBALL, STAGE_FILE, Stage, appOf, appProbe, bootstrapScript, changesProbe, failureOf, hostEnv, hostRestart, hostScript, hostUpgradeScript, parseFailure, stageOf, storeFailure, wakeProbe } from './bootstrap';
 import { Denial, Takeover, gateOf, swapOf, type Account, type Allowance, type Facts, type Rival } from './abuse';
@@ -30,6 +32,7 @@ export type Deps = {
   store: SandboxStore;
   shares: SharePort;
   env: Env;
+  projectEnv: (projectId: string) => Promise<Record<string, string>>;
   nowMs: () => number;
   host: { spec: string; bytes?: Uint8Array };
   region: string;
@@ -54,8 +57,15 @@ export enum Refusal {
   CapDaily = 'cap_daily',
   CapMonthly = 'cap_monthly',
   NoCommit = 'no_commit',
-  UnsavedChanges = 'unsaved_changes'
+  UnsavedChanges = 'unsaved_changes',
+  EnvUnreadable = 'env_unreadable'
 }
+
+const ENV_REFUSAL: Record<EnvProblemKind, Refusal> = {
+  [EnvProblemKind.Unreadable]: Refusal.EnvUnreadable
+};
+
+const APP_ENV_NAMES = 'FEEGA_APP_ENV_NAMES';
 
 export type Opened = { outcome: Outcome.Refused; why: Refusal | Denial; retryAtMs?: number | null; rival?: string } | { outcome: Exclude<Outcome, Outcome.Refused>; sid: string | null; state: SandboxState | null; paused?: string };
 
@@ -131,17 +141,22 @@ async function sharedFor(deps: Deps, input: OpenInput): Promise<SharedSession> {
   return deps.shares.start({ orgId: input.orgId, hostId: input.userId, projectName: input.project.name, projectId: input.project.id }, deps.nowMs());
 }
 
-type Hosted = Pick<OpenInput, 'userId' | 'orgId'>;
+type Hosted = Pick<OpenInput, 'userId' | 'orgId'> & { projectId: string };
+
+const hostedOf = ({ userId, orgId, project }: OpenInput): Hosted => ({ userId, orgId, projectId: project.id });
 
 async function envOf(deps: Deps, share: SharedSession, input: Hosted): Promise<Record<string, string>> {
   const expMs = Math.min(share.expiresAtMs, deps.nowMs() + MAX_SESSION_MS);
   const hostToken = await deps.shares.hostToken({ sid: share.sid, orgId: input.orgId, hostId: input.userId, expMs });
 
-  return hostEnv({ sid: share.sid, hostToken, url: share.url, expiresAt: new Date(expMs).toISOString() });
+  const vars = await deps.projectEnv(input.projectId);
+  const names = Object.keys(vars);
+
+  return { ...vars, ...(names.length && { [APP_ENV_NAMES]: names.join(',') }), ...hostEnv({ sid: share.sid, hostToken, url: share.url, expiresAt: new Date(expMs).toISOString(), project: input.projectId }) };
 }
 
 async function startHost(deps: Deps, name: string, share: SharedSession, input: OpenInput): Promise<void> {
-  await deps.provider.run(name, { cmd: 'bash', args: ['-c', hostScript(input.appDir ?? null)], env: await envOf(deps, share, input), detached: true });
+  await deps.provider.run(name, { cmd: 'bash', args: ['-c', hostScript(input.appDir ?? null)], env: await envOf(deps, share, hostedOf(input)), detached: true });
 }
 
 async function upgradeHost(deps: Deps, name: string): Promise<void> {
@@ -155,7 +170,7 @@ async function upgradeHost(deps: Deps, name: string): Promise<void> {
 const brokeringOf = ({ githubToken, sha, project }: OpenInput): Brokering | null => (githubToken && sha ? { token: githubToken, repo: project.repo, sha } : null);
 
 async function bootstrap(deps: Deps, name: string, share: SharedSession, input: OpenInput): Promise<void> {
-  const env = await envOf(deps, share, input);
+  const env = await envOf(deps, share, hostedOf(input));
   const hostPackage = deps.host.bytes ? HOST_TARBALL : deps.host.spec;
 
   if (deps.host.bytes) {
@@ -183,7 +198,7 @@ export async function switchApp(deps: Deps, { projectId, orgId, userId, appDir }
     return Switched.NotRunning;
   }
 
-  await deps.provider.run(row.providerName, { cmd: 'bash', args: ['-c', hostRestart(appDir)], env: await envOf(deps, share, { userId, orgId }), detached: true });
+  await deps.provider.run(row.providerName, { cmd: 'bash', args: ['-c', hostRestart(appDir)], env: await envOf(deps, share, { userId, orgId, projectId }), detached: true });
 
   return Switched.Restarted;
 }
@@ -299,6 +314,11 @@ async function open(deps: Deps, input: OpenInput): Promise<Opened> {
   }
   if (!input.sha) {
     return refused(Refusal.NoCommit);
+  }
+
+  const unusable = await envRefusal(deps, input.project.id);
+  if (unusable) {
+    return unusable;
   }
 
   const swap = pass.rival ? await pause(deps, pass.rival) : null;
@@ -451,13 +471,45 @@ async function readApp(deps: Deps, row: SandboxRow): Promise<AppStatus | null> {
   try {
     const { stdout } = await deps.provider.run(row.providerName, { cmd: 'bash', args: ['-c', appProbe()] });
 
-    return appOf(stdout);
+    return await shown(deps, row.projectId, appOf(stdout));
   } catch (error) {
     if (error instanceof NotRunning) {
       return null;
     }
     throw error;
   }
+}
+
+async function secretsOf(deps: Deps, projectId: string): Promise<string[]> {
+  try {
+    return Object.values(await deps.projectEnv(projectId));
+  } catch (error) {
+    if (error instanceof EnvProblem) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+async function envRefusal(deps: Deps, projectId: string): Promise<Opened | null> {
+  try {
+    await deps.projectEnv(projectId);
+
+    return null;
+  } catch (error) {
+    if (error instanceof EnvProblem) {
+      return { outcome: Outcome.Refused, why: ENV_REFUSAL[error.kind], ...(error.key && { detail: error.key }) };
+    }
+    throw error;
+  }
+}
+
+async function shown(deps: Deps, projectId: string, app: AppStatus | null): Promise<AppStatus | null> {
+  if (!app?.reason) {
+    return app;
+  }
+
+  return { ...app, reason: hide(app.reason, await secretsOf(deps, projectId)) };
 }
 
 const readinessOf = (app: AppStatus | null): Readiness => (app?.state === 'down' ? Readiness.NoApp : Readiness.Live);
@@ -469,7 +521,8 @@ async function advance(deps: Deps, row: SandboxRow): Promise<SandboxRow> {
   const stage = output === null ? null : stageOf(output);
   const failure = output === null ? null : failureOf(output);
   if (stage === Stage.Failed && failure) {
-    await fail(deps, row, storeFailure(failure));
+    const reason = failure.reason ? hide(failure.reason, await secretsOf(deps, row.projectId)) : failure.reason;
+    await fail(deps, row, storeFailure({ ...failure, reason }));
 
     return (await deps.store.byProject(row.projectId)) ?? row;
   }

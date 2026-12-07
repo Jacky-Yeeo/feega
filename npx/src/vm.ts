@@ -9,6 +9,7 @@ const SHARE_SID_ENV = 'FEEGA_SHARE_SID';
 const SHARE_TOKEN_ENV = 'FEEGA_SHARE_HOST_TOKEN';
 const SHARE_URL_ENV = 'FEEGA_SHARE_URL';
 const SHARE_EXPIRES_ENV = 'FEEGA_SHARE_EXPIRES_AT';
+const CLOUD_PROJECT_ENV = 'FEEGA_CLOUD_PROJECT';
 const PORT_SLOT = '{port}';
 
 export enum HostMode {
@@ -29,7 +30,7 @@ export function hostModeOf(env: NodeJS.ProcessEnv): Host {
   const hostToken = env[SHARE_TOKEN_ENV];
   const url = env[SHARE_URL_ENV];
   if (sid && hostToken && url) {
-    return { mode: HostMode.Sandbox, share: { sid, hostToken, url, expiresAt: env[SHARE_EXPIRES_ENV] ?? '' } };
+    return { mode: HostMode.Sandbox, share: { sid, hostToken, url, expiresAt: env[SHARE_EXPIRES_ENV] ?? '', ...(env[CLOUD_PROJECT_ENV] && { project: env[CLOUD_PROJECT_ENV] }) } };
   }
 
   return { mode: HostMode.Local };
@@ -51,6 +52,9 @@ export const previewedTransport = (transport: Transport, preview: string): Trans
   send: (message) => transport.send(previewed(message, preview))
 });
 
+export const projectedTransport = (transport: Transport, project: string | undefined): Transport =>
+  project ? { ...transport, send: (message) => transport.send(message.kind === ToView.Share ? { ...message, cloudProject: project } : message) } : transport;
+
 export type EditorWiring = { origin: SocketOrigin; transport: (transport: Transport) => Transport; platform: (platform: Platform) => Platform };
 
 const onboarded = { read: async () => Onboarding.Seen, markSeen: async () => undefined };
@@ -62,7 +66,7 @@ const gitOff = (platform: Platform): Platform => ({ ...platform, git: () => asyn
 const WIRING: { [Mode in HostMode]: (host: Extract<Host, { mode: Mode }>) => EditorWiring } = {
   [HostMode.Local]: () => ({ origin: SocketOrigin.Own, transport: (transport) => transport, platform: (platform) => platform }),
   [HostMode.BrowserVm]: (host) => ({ origin: SocketOrigin.Tunneled, transport: (transport) => previewedTransport(transport, host.preview), platform: cloudHosted }),
-  [HostMode.Sandbox]: () => ({ origin: SocketOrigin.Tunneled, transport: (transport) => transport, platform: (platform) => gitOff(cloudHosted(platform)) })
+  [HostMode.Sandbox]: (host) => ({ origin: SocketOrigin.Tunneled, transport: (transport) => projectedTransport(transport, host.share.project), platform: (platform) => gitOff(cloudHosted(platform)) })
 };
 
 export const editorWiring = (host: Host): EditorWiring => (WIRING[host.mode] as (host: Host) => EditorWiring)(host);

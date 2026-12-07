@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { env } from '$env/dynamic/private';
+import { envOf } from '../cloud-env/store';
 import { closeOnRelay } from '$lib/server/cloud/relay-close';
 import { sandboxStore } from './ledger-db';
 import { sandboxProvider } from './runtime';
@@ -24,6 +25,7 @@ export function sandboxDeps(): Deps | null {
     store: sandboxStore(db),
     shares: sharesDb(db, secret, closeOnRelay),
     env,
+    projectEnv: async (projectId) => envOf(db, projectId),
     nowMs: Date.now,
     host: { spec: env.SANDBOX_HOST_PACKAGE || DEFAULT_HOST_PACKAGE, ...(env.SANDBOX_HOST_TARBALL && { bytes: readFileSync(env.SANDBOX_HOST_TARBALL) }) },
     region: env.SANDBOX_REGION || DEFAULT_REGION,

@@ -227,10 +227,10 @@ describe('the app folder', () => {
 });
 
 describe('the host environment', () => {
-  it('carries the share session, the host token and the cloud-sandbox host', () => {
-    const env = hostEnv({ sid: 'abc123', hostToken: 'tok', url: 'https://oh.feega.app/s/abc123', expiresAt: '2026-12-05T10:00:00Z' });
+  it('carries the share session, the host token, the project id and the cloud-sandbox host', () => {
+    const env = hostEnv({ sid: 'abc123', hostToken: 'tok', url: 'https://oh.feega.app/s/abc123', expiresAt: '2026-12-05T10:00:00Z', project: 'p1' });
 
-    expect(env).toEqual({ FEEGA_SHARE_SID: 'abc123', FEEGA_SHARE_HOST_TOKEN: 'tok', FEEGA_SHARE_URL: 'https://oh.feega.app/s/abc123', FEEGA_SHARE_EXPIRES_AT: '2026-12-05T10:00:00Z', FEEGA_HOST: 'cloud-sandbox' });
+    expect(env).toEqual({ FEEGA_SHARE_SID: 'abc123', FEEGA_SHARE_HOST_TOKEN: 'tok', FEEGA_SHARE_URL: 'https://oh.feega.app/s/abc123', FEEGA_SHARE_EXPIRES_AT: '2026-12-05T10:00:00Z', FEEGA_CLOUD_PROJECT: 'p1', FEEGA_HOST: 'cloud-sandbox' });
   });
 });
 

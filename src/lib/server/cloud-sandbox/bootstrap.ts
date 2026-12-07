@@ -70,7 +70,7 @@ export type Failure = { stage: string; reason: string };
 
 export type AppStatus = { state: 'up' | 'down' | 'starting'; reason: string | null; apps: AppChoice[]; env: string[] };
 
-export type HostShare = { sid: string; hostToken: string; url: string; expiresAt: string };
+export type HostShare = { sid: string; hostToken: string; url: string; expiresAt: string; project: string };
 
 function plain(pattern: RegExp, value: string, what: string): string {
   if (!pattern.test(value)) {
@@ -286,8 +286,8 @@ export function hostUpgradeScript(hostPackage: string): string {
   return ['set -e', `mkdir -p ${HOST_DIR}`, hostInstall(pack)].join('\n');
 }
 
-export function hostEnv({ sid, hostToken, url, expiresAt }: HostShare): Record<string, string> {
-  return { FEEGA_SHARE_SID: sid, FEEGA_SHARE_HOST_TOKEN: hostToken, FEEGA_SHARE_URL: url, FEEGA_SHARE_EXPIRES_AT: expiresAt, [HOST_ENV]: CLOUD_SANDBOX_HOST };
+export function hostEnv({ sid, hostToken, url, expiresAt, project }: HostShare): Record<string, string> {
+  return { FEEGA_SHARE_SID: sid, FEEGA_SHARE_HOST_TOKEN: hostToken, FEEGA_SHARE_URL: url, FEEGA_SHARE_EXPIRES_AT: expiresAt, FEEGA_CLOUD_PROJECT: project, [HOST_ENV]: CLOUD_SANDBOX_HOST };
 }
 
 export function failureOf(output: string): Failure | null {

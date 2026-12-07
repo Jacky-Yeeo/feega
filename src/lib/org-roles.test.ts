@@ -5,6 +5,7 @@ const MATRIX: Record<OrgAction, OrgRoleName[]> = {
   [OrgAction.View]: [OrgRoleName.Owner, OrgRoleName.Admin, OrgRoleName.Member, OrgRoleName.Viewer],
   [OrgAction.Edit]: [OrgRoleName.Owner, OrgRoleName.Admin, OrgRoleName.Member],
   [OrgAction.ManageApiKeys]: [OrgRoleName.Owner, OrgRoleName.Admin, OrgRoleName.Member],
+  [OrgAction.ManageSecrets]: [OrgRoleName.Owner, OrgRoleName.Admin],
   [OrgAction.Invite]: [OrgRoleName.Owner, OrgRoleName.Admin],
   [OrgAction.ManageMembers]: [OrgRoleName.Owner, OrgRoleName.Admin],
   [OrgAction.Rename]: [OrgRoleName.Owner],
