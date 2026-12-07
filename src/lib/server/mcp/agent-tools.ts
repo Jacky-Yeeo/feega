@@ -24,6 +24,7 @@ const MS_PER_S = 1000;
 const SAID_PREVIEW_CHARS = 200;
 const notOpen = (name: string) => `${name} is not open. Call feega_open with project ${name}, then try again. Use the same project name in every call.`;
 const notRunning = (name: string) => `${name} is not running; call \`feega_open\` first`;
+const HEADLESS_NOTE = "This is a headless render of the home page with the light theme, not the user's view: no editor is open. Pass route and viewport to choose a page; ask the user to open the project in Feega for their own view.";
 const NO_SHOT = 'No screenshot came back. The app may not be running: call feega_open, then try again.';
 const NEEDS_SNIPPET = 'Pass either content (the whole new file) or old_text and new_text (one exact snippet to replace).';
 
@@ -251,13 +252,16 @@ const SCREENSHOT: ProjectTool = {
       throw new ToolRefusal(notRunning(context.project.name));
     }
 
-    const seen = route === undefined && viewport === undefined ? await editorShot(context) : null;
+    const wantsView = route === undefined && viewport === undefined;
+    const seen = wantsView ? await editorShot(context) : null;
     const png = seen ?? (await ask(context, AskKind.Render, { path: ROOT_PATH, route: route ?? HOME_ROUTE, viewport: viewport ?? Viewport.Desktop })).png;
     if (!png) {
       throw new ToolRefusal(NO_SHOT);
     }
 
-    return [{ type: 'image', data: png, mimeType: 'image/png' }];
+    const image: Outcome = [{ type: 'image', data: png, mimeType: 'image/png' }];
+
+    return wantsView && !seen ? [...image, ...text(HEADLESS_NOTE)] : image;
   }
 };
 

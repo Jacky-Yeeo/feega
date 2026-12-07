@@ -14,7 +14,7 @@ const PROJECT = '33333333-3333-4333-8333-333333333333';
 const OTHER_PROJECT = '44444444-4444-4444-8444-444444444444';
 const UNIQUE = { cloud_sandboxes: ['project_id'], cloud_sandbox_sessions: ['provider_session_id'], cloud_sandbox_flags: ['subject_kind', 'subject_id', 'resolved_at'] };
 const READY_ENV = { SANDBOX_ORG_IDS: ORG, VERCEL_SANDBOX_TOKEN: 't', VERCEL_SANDBOX_TEAM_ID: 'team', VERCEL_SANDBOX_PROJECT_ID: 'prj' };
-const FREE = { concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false };
+const FREE = { concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false, onCloudPlan: true };
 
 const input = (over: Partial<OpenInput> = {}): OpenInput => ({
   userId: 'ada',
@@ -71,7 +71,7 @@ describe('opening a sandbox past the abuse gate', () => {
 
   it('opens a new account that is on a paid plan', async () => {
     const { deps } = setup();
-    const paid = { ...FREE, skipsAccountAge: true };
+    const paid = { ...FREE, skipsAccountAge: true, onCloudPlan: true };
 
     expect(await openSandbox(deps, input({ allowance: paid, account: { emailConfirmed: true, createdAtMs: NOW - HOUR_MS } }))).toMatchObject({ outcome: Outcome.Started });
   });

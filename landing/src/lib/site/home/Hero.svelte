@@ -49,7 +49,7 @@
     {/if}
   </p>
 
-  <InstallCta id="hero-install" />
+  <InstallCta id="hero-install" place="hero" />
 
   <p class="hint" data-agent-id="hero-hint">{lower(HERO_HINT.before)} <code>{HERO_HINT.command}</code> {lower(HERO_HINT.after)}</p>
 

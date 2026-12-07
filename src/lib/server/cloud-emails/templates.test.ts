@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DOWNLOADS } from '$lib/desktop-downloads';
 import { EmailKind, renderEmail, type EmailData } from './templates';
 
 const XSS = '<img src=x onerror=alert(1)>"';
@@ -77,6 +78,25 @@ describe('links', () => {
   it('a quote in a link cannot break out of an attribute', () => {
     const mail = renderEmail(EmailKind.PromotedToEditor, { session: 'x', url: 'https://a.b/"onmouseover="x' });
     expect(mail.html).not.toContain('"onmouseover="x');
+  });
+});
+
+describe('welcome', () => {
+  const mail = renderEmail(EmailKind.Welcome, { name: 'Ada' });
+
+  it.each(DOWNLOADS)('links the $label download in html and text', ({ href, label }) => {
+    expect(mail.html).toContain(`href="${href}"`);
+    expect(mail.html).toContain(`>${label}<`);
+    expect(mail.text).toContain(`${label}: ${href}`);
+  });
+
+  it('shows the npx command and says what Feega does', () => {
+    expect(mail.text).toContain('Or run npx feega in any project folder.');
+    expect(mail.text).toContain('the change lands in your code');
+  });
+
+  it('can be unsubscribed from', () => {
+    expect(mail.headers['List-Unsubscribe']).toBe('<mailto:support@feega.app?subject=unsubscribe>, <https://oh.feega.app/app/settings/profile>');
   });
 });
 

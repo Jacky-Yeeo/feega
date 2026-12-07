@@ -2,6 +2,7 @@ import { DISCORD_ICON, GITHUB_ICON, INSTAGRAM_ICON, X_ICON } from './social-icon
 
 export const SITE_URL = 'https://www.feega.app';
 export const APP_URL = 'https://oh.feega.app';
+export const SIGN_IN_URL = `${APP_URL}/login`;
 export const TEAM_URL = `${APP_URL}/app/team`;
 export const GITHUB_URL = 'https://github.com/andreabuttarelli/feega';
 export const DOCS_URL = 'https://docs.feega.app';

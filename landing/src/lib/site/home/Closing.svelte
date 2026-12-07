@@ -4,7 +4,7 @@
 
 <section class="closing site-wide">
   <h2>start designing in your code</h2>
-  <InstallCta id="closing-install" />
+  <InstallCta id="closing-install" place="closing" />
 </section>
 
 <style>

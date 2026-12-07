@@ -22,6 +22,16 @@ describe('agentContext', () => {
   });
 });
 
+describe('color scheme', () => {
+  it('tells Claude the user previews the dark scheme', () => {
+    expect(agentContexts([], { route: '/', width: 1280, scheme: 'dark' })).toContain('color scheme: dark');
+  });
+
+  it('says nothing when the scheme follows the device', () => {
+    expect(agentContexts([], { route: '/', width: 1280 })).not.toContain('color scheme');
+  });
+});
+
 describe('agentContexts', () => {
   const other = { ...pick, source: { file: 'src/Hero.tsx', line: 20, col: 5 }, tag: 'a', classes: 'link' } as Pick;
 

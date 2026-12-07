@@ -38,6 +38,7 @@ const cannotRead = (repo: string) => `Feega cannot read ${repo} on GitHub with y
 const NO_REPO = 'This project has no GitHub repo, so it cannot run in Feega Cloud. Push it to GitHub from Feega first.';
 
 const REFUSAL_TEXT: Record<Refusal | Denial, string> = {
+  [Denial.NeedsPlan]: 'This project needs Feega Cloud to run in a sandbox. The user can upgrade at oh.feega.app/app/settings/billing, or open the project on their computer with the Feega desktop app or npx feega.',
   [Refusal.NotAllowed]: 'Feega Cloud sandboxes are not open to this team yet.',
   [Refusal.Killed]: 'Feega Cloud sandboxes are paused for everyone right now. Try again later.',
   [Refusal.Unconfigured]: NOT_AVAILABLE,

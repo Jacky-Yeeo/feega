@@ -10,9 +10,10 @@ describe('the sandbox allowance of each plan', () => {
     expect(Object.keys(SANDBOX_ALLOWANCE).sort()).toEqual(Object.values(PlanState).sort());
   });
 
-  it('gives a free org 1 sandbox per user, 2 per org and 4 hours a day, after the account is a day old', () => {
-    expect(SANDBOX_ALLOWANCE[PlanState.SoloFree]).toEqual({ concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false });
-    expect(SANDBOX_ALLOWANCE[PlanState.TeamUnpaid]).toEqual(SANDBOX_ALLOWANCE[PlanState.SoloFree]);
+  it('keeps sandboxes for paid Cloud plans only', () => {
+    const onPlan = Object.values(PlanState).filter((state) => SANDBOX_ALLOWANCE[state].onCloudPlan);
+
+    expect(onPlan.sort()).toEqual([PlanState.Bypass, PlanState.TeamPaid]);
   });
 
   it('gives a paid Cloud plan more, and no wait for a new account', () => {

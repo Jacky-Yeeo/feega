@@ -1,5 +1,6 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n';
+  import CloudOffer from './CloudOffer.svelte';
   import FeegaMark from '$lib/components/FeegaMark.svelte';
   import AppHead from '$lib/components/app/AppHead.svelte';
   import { DASHBOARD_PATH } from '$lib/settings/paths';
@@ -37,7 +38,9 @@
   const here = typeof location === 'undefined' ? '' : `${location.pathname}${location.search}`;
 </script>
 
-{#if problem}
+{#if problem?.offer}
+  <CloudOffer title={problem.title} body={problem.cause} offer={problem.offer} />
+{:else if problem}
   <AppHead title={problem.title} lead={repo} />
   <section class="fd-card" data-testid="boot-problem">
     <p class="cause">{problem.cause}</p>

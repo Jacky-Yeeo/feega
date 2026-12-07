@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const CREATED_LONG_AGO = '2026-01-01T00:00:00Z';
 
-const mocks = vi.hoisted(() => ({ db: null as unknown, deps: null as unknown, user: null as unknown, plan: 'solo_free' }));
+const mocks = vi.hoisted(() => ({ db: null as unknown, deps: null as unknown, user: null as unknown, plan: 'team_paid' }));
 
 vi.mock('$lib/server/cli-auth', () => ({
   openOrg: async () => ({ call: { supabase: mocks.db, user: mocks.user, orgId: 'org-1' } })
@@ -25,6 +25,7 @@ const NOW = Date.UTC(2026, 11, 5, 12, 0, 0);
 const ORG = '11111111-1111-4111-8111-111111111111';
 const PROJECT = '33333333-3333-4333-8333-333333333333';
 const OTHER = '44444444-4444-4444-8444-444444444444';
+const THIRD = '55555555-5555-4555-8555-555555555555';
 const UNIQUE = { cloud_sandboxes: ['project_id'], cloud_sandbox_sessions: ['provider_session_id'] };
 const READY_ENV = { SANDBOX_ORG_IDS: ORG, VERCEL_SANDBOX_TOKEN: 't', VERCEL_SANDBOX_TEAM_ID: 'team', VERCEL_SANDBOX_PROJECT_ID: 'prj' };
 
@@ -36,7 +37,8 @@ function world(role = 'member', env: Record<string, string | undefined> = READY_
   const supabase = fakeDb(
     { team_projects: [
       { id: PROJECT, org_id: ORG, name: 'shop', repo: 'acme/shop' },
-      { id: OTHER, org_id: ORG, name: 'blog', repo: 'acme/blog' }
+      { id: OTHER, org_id: ORG, name: 'blog', repo: 'acme/blog' },
+      { id: THIRD, org_id: ORG, name: 'docs', repo: 'acme/docs' }
     ], orgs_members: [{ org_id: ORG, user_id: 'ada', role }] },
     { unique: UNIQUE }
   );
@@ -59,23 +61,25 @@ function world(role = 'member', env: Record<string, string | undefined> = READY_
 beforeEach(() => {
   mocks.deps = null;
   mocks.user = { id: 'ada', email_confirmed_at: CREATED_LONG_AGO, created_at: CREATED_LONG_AGO };
-  mocks.plan = 'solo_free';
+  mocks.plan = 'team_paid';
 });
 
 describe('opening past the per-user limit', () => {
   it('names the project it paused to open this one', async () => {
     world();
     await openHandler(call, { project: PROJECT });
+    await openHandler(call, { project: OTHER });
 
-    expect(await (await openHandler(call, { project: OTHER })).json()).toEqual({ outcome: 'started', sid: 'sid1', state: 'installing', paused: { id: PROJECT, name: 'shop' } });
+    expect(await (await openHandler(call, { project: THIRD })).json()).toEqual({ outcome: 'started', sid: 'sid1', state: 'installing', paused: { id: PROJECT, name: 'shop' } });
   });
 
   it('names the project that blocks it when someone is inside', async () => {
     const { deps } = world();
     await openHandler(call, { project: PROJECT });
+    await openHandler(call, { project: OTHER });
     deps.shares.visitors = async () => 1;
 
-    expect(await (await openHandler(call, { project: OTHER })).json()).toEqual({ outcome: 'refused', why: 'limit_concurrent', retryAtMs: null, rival: { id: PROJECT, name: 'shop' } });
+    expect(await (await openHandler(call, { project: THIRD })).json()).toEqual({ outcome: 'refused', why: 'limit_concurrent', retryAtMs: null, rival: { id: PROJECT, name: 'shop' } });
   });
 });
 
@@ -135,22 +139,11 @@ describe('the open handler', () => {
     expect(provider.calls).toEqual([]);
   });
 
-  it('refuses a free account created an hour ago, and opens a paid one', async () => {
-    world();
-    mocks.user = { id: 'ada', email_confirmed_at: new Date(NOW - 3_600_000).toISOString(), created_at: new Date(NOW - 3_600_000).toISOString() };
-
-    expect(await (await openHandler(call, { project: PROJECT })).json()).toMatchObject({ outcome: 'refused', why: 'account_too_new', retryAtMs: NOW + 23 * 3_600_000 });
-
-    mocks.plan = 'team_paid';
-
-    expect(await (await openHandler(call, { project: PROJECT })).json()).toMatchObject({ outcome: 'started' });
-  });
-
-  it('treats a caller with no creation date as a new account', async () => {
+  it.each(['solo_free', 'team_unpaid'])('refuses an org on the %s plan with needs_plan and no provider call', async (plan) => {
     const { provider } = world();
-    mocks.user = { id: 'ada', email_confirmed_at: CREATED_LONG_AGO };
+    mocks.plan = plan;
 
-    expect(await (await openHandler(call, { project: PROJECT })).json()).toMatchObject({ outcome: 'refused', why: 'account_too_new' });
+    expect(await (await openHandler(call, { project: PROJECT })).json()).toEqual({ outcome: 'refused', why: 'needs_plan', retryAtMs: null });
     expect(provider.calls).toEqual([]);
   });
 
