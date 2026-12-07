@@ -450,6 +450,10 @@
         "giveAccess": "Give access",
         "connect": "Connect GitHub",
         "back": "Back to projects",
+        "upgrade": "Upgrade to Cloud",
+        "openOnComputer": "Open it on your computer",
+        "deviceLaptop": "your computer",
+        "devicePhone": "any device",
         "retry": "Retry",
         "restart": "Restart",
         "showLog": "Show log"

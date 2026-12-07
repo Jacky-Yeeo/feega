@@ -22,7 +22,8 @@ export enum Action {
   Retry = 'retry',
   Swap = 'swap',
   ConnectGithub = 'connect_github',
-  Dashboard = 'dashboard'
+  Dashboard = 'dashboard',
+  Upgrade = 'upgrade'
 }
 
 export type ViewInput = { state: string | null; warnInMs: number | null; member: boolean; opening?: boolean; failure?: Failure; app?: AppReport; sid?: string | null };
@@ -41,6 +42,8 @@ const CLIENT_ERROR_FROM = 400;
 const REFUSED = 'refused';
 const ERROR_ID = /^[0-9a-f]{16}$/;
 const DASHBOARD_PATH = '/app';
+const BILLING_PATH = '/app/settings/billing';
+const DOWNLOAD_URL = 'https://www.feega.app/download';
 const BACKOFF_BASE_MS = 2000;
 const BACKOFF_MAX_MS = 30_000;
 
@@ -73,6 +76,7 @@ const BY_ERROR: Record<string, Entry> = {
 };
 
 const BY_REFUSAL: Record<string, Entry> = {
+  needs_plan: blocked('Cloud sandboxes run your app in the browser from any device, part of Feega Cloud.', Action.Upgrade),
   not_allowed: blocked('Feega Cloud is not enabled for your team.'),
   killed: blocked('Sandboxes are switched off by Feega right now.'),
   unconfigured: blocked('Feega Cloud sandboxes are not set up yet, so none can start.'),
@@ -122,7 +126,8 @@ export function viewOf({ state, warnInMs, member, opening, failure, app = null, 
 function blockedView(entry: Entry, projectId: string): View {
   const hrefOf: Partial<Record<Action, string>> = {
     [Action.ConnectGithub]: `${GITHUB_CONNECT_ENDPOINT}?next=${encodeURIComponent(sandboxPathOf(projectId))}`,
-    [Action.Dashboard]: DASHBOARD_PATH
+    [Action.Dashboard]: DASHBOARD_PATH,
+    [Action.Upgrade]: BILLING_PATH
   };
 
   return { phase: Phase.Blocked, message: entry.message, action: entry.action, href: hrefOf[entry.action] };
@@ -223,12 +228,18 @@ function actionOf(view: View, waitMs: number): Problem['action'] {
   return { kind: ProblemKind.Retry, label: waiting ? `Retry in ${Math.ceil(waitMs / MS_PER_SECOND)} s` : label, disabled: waiting };
 }
 
+const UPGRADE_TITLE = 'Open any GitHub repo instantly, no computer needed';
+
 export function bootOf(view: View, waitMs: number): Boot | null {
   if (view.phase === Phase.Ready) {
     return { phase: EDITOR_PHASE, problem: null };
   }
   if (view.phase === Phase.Opening) {
     return { phase: view.message, problem: null };
+  }
+
+  if (view.action === Action.Upgrade && view.href) {
+    return { phase: FAILED_PHASE, problem: { title: UPGRADE_TITLE, cause: view.message, action: null, offer: { upgradeHref: view.href, computerHref: DOWNLOAD_URL } } };
   }
 
   const title = view.apps?.length ? CHOOSE_TITLE : TITLE_OF[view.phase];

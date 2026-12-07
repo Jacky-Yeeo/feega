@@ -7,6 +7,13 @@ const PROJECT = '0b7e2c1a-4d3f-4a8e-9c61-5f2d8a7b3e10';
 const ERROR_ID = 'a1b2c3d4e5f60718';
 
 describe('what a failed open shows', () => {
+  it('turns a free org into the upgrade offer, not an error', () => {
+    const view = problemOf(reply(200, { outcome: 'refused', why: 'needs_plan' }), PROJECT);
+
+    expect(view).toMatchObject({ phase: Phase.Blocked, action: Action.Upgrade, href: '/app/settings/billing' });
+    expect(bootOf(view as never, 0)?.problem?.offer).toEqual({ upgradeHref: '/app/settings/billing', computerHref: 'https://www.feega.app/download' });
+  });
+
   it('sends a user without GitHub to connect it and come back here', () => {
     const view = problemOf(reply(401, { error: 'github_not_connected' }), PROJECT);
 
