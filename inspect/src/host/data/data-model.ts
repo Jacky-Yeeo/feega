@@ -44,6 +44,7 @@ export type ShowSpec = {
   x?: string;
   y?: string;
   chart?: ChartType;
+  sort?: string;
 };
 
 export type WriteSpec = { table: string; key: string; columns: string[] };

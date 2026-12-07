@@ -39,7 +39,7 @@ describe('markdownRow', () => {
 describe('readFiles', () => {
   it('reads a JSON file at a path', async () => {
     const root = await project({ 'data/a.json': '{"posts":[{"t":"x"},{"t":"y"}]}' });
-    expect(await readFiles(spec('data/a.json', FileFormat.Json, 'posts'), { root })).toEqual([{ t: 'x' }, { t: 'y' }]);
+    expect(await readFiles(spec('data/a.json', FileFormat.Json, 'posts'), { root, fence: root })).toEqual([{ t: 'x' }, { t: 'y' }]);
   });
 
   it('reads a folder of ts content entries, skipping tests and the index, tagging each with its file', async () => {
@@ -49,34 +49,40 @@ describe('readFiles', () => {
       'content/index.ts': 'export type E = {};',
       'content/a.test.ts': 'nope'
     });
-    const rows = await readFiles(spec('content', FileFormat.Ts), { root });
+    const rows = await readFiles(spec('content', FileFormat.Ts), { root, fence: root });
     expect(rows.map((r) => [r.file, r.title])).toEqual([
       ['2026-01-a.ts', 'A'],
       ['2026-02-b.ts', 'B']
     ]);
-    expect(rows[0].items).toBe('["one"]');
+    expect(rows[0].items).toBe('one');
   });
 
   it('reads a folder of markdown posts', async () => {
     const root = await project({ 'posts/a.md': '---\ntitle: A\n---\nhi', 'posts/b.mdx': '---\ntitle: B\n---\nyo' });
-    expect((await readFiles(spec('posts', FileFormat.Markdown), { root })).map((r) => r.title)).toEqual(['A', 'B']);
+    expect((await readFiles(spec('posts', FileFormat.Markdown), { root, fence: root })).map((r) => r.title)).toEqual(['A', 'B']);
   });
 
   it('names the file when it cannot be read', async () => {
     const root = await project({ 'c/bad.ts': 'export default { a: fn() };' });
-    await expect(readFiles(spec('c', FileFormat.Ts), { root })).rejects.toThrow(/bad\.ts: Only plain data/);
+    await expect(readFiles(spec('c', FileFormat.Ts), { root, fence: root })).rejects.toThrow(/bad\.ts: Only plain data/);
+  });
+
+  it('reaches a sibling folder of the app inside the repository fence', async () => {
+    const repo = await project({ 'src/content/a.json': '[{"t":1}]', 'landing/x': '' });
+    expect(await readFiles(spec('../src/content/a.json', FileFormat.Json), { root: join(repo, 'landing'), fence: repo })).toEqual([{ t: 1 }]);
+    await expect(readFiles(spec('../../x.json', FileFormat.Json), { root: join(repo, 'landing'), fence: repo })).rejects.toThrow(/outside the repository/);
   });
 
   it('says what is missing', async () => {
     const root = await project({});
-    await expect(readFiles(spec('nope.json', FileFormat.Json), { root })).rejects.toThrow('No such file or folder: nope.json');
+    await expect(readFiles(spec('nope.json', FileFormat.Json), { root, fence: root })).rejects.toThrow('No such file or folder: nope.json');
   });
 
-  it('refuses a path outside the project, also through a symlink', async () => {
+  it('refuses a path outside the repository, also through a symlink', async () => {
     const root = await project({});
     const outside = await project({ 'secret.json': '[]' });
     await symlink(join(outside, 'secret.json'), join(root, 'link.json'));
-    await expect(readFiles(spec('../x.json', FileFormat.Json), { root })).rejects.toThrow(/outside the project/);
-    await expect(readFiles(spec('link.json', FileFormat.Json), { root })).rejects.toThrow(/outside the project/);
+    await expect(readFiles(spec('../x.json', FileFormat.Json), { root, fence: root })).rejects.toThrow(/outside the repository/);
+    await expect(readFiles(spec('link.json', FileFormat.Json), { root, fence: root })).rejects.toThrow(/outside the repository/);
   });
 });

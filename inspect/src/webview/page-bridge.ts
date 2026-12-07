@@ -168,6 +168,7 @@ export function pageBridge(frame: () => HTMLIFrameElement | null, on: PageEvents
     capture,
     at: (x: number, y: number) => inspect({ x, y }),
     move: (from: Source, move: Move) => inspect({ from: sourceText(from), move }),
+    find: (selector: string) => inspect({ selector }),
     again: (source: Source, index?: number) => inspect({ selector: selectorOf(source), index }),
     preview: (source: Source, style: Record<string, string>, inner?: string, state?: ElementState) => send({ type: PREVIEW, source: sourceText(source), inner, style, state }),
     clear: (source: Source, state?: ElementState) => send({ type: PREVIEW_CLEAR, source: sourceText(source), state }),

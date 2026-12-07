@@ -13,7 +13,8 @@ const SHAPE_NEEDS: Record<Shape, (keyof ShowSpec)[]> = {
   [Shape.Number]: [],
   [Shape.Chart]: ['x', 'y']
 };
-const SHOW_TEXT: (keyof ShowSpec)[] = ['title', 'subtitle', 'body', 'badge', 'value', 'label', 'x', 'y'];
+const SHOW_TEXT: (keyof ShowSpec)[] = ['title', 'subtitle', 'body', 'badge', 'value', 'label', 'x', 'y', 'sort'];
+const SORT = /^\w+( asc| desc)?$/;
 
 const bad = (problem: string): { ok: false; problem: string } => ({ ok: false, problem });
 
@@ -30,6 +31,9 @@ function parseShow(raw: Raw): Parsed<ShowSpec> {
   }
   if (Array.isArray(raw.columns) && raw.columns.every((c) => typeof c === 'string')) {
     show.columns = raw.columns as string[];
+  }
+  if (show.sort && !SORT.test(show.sort)) {
+    return bad('show.sort must be a column name, optionally followed by asc or desc');
   }
   const missing = SHAPE_NEEDS[shape].filter((k) => !show[k]);
   if (missing.length) {

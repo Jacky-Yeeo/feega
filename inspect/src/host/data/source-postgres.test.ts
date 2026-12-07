@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { SourceKind, ViewMode } from './data-model';
 import type { Env } from './env-file';
 import type { PgPort } from './pg-port';
-import { cellOf, readPostgres, writePostgres } from './source-postgres';
+import { cellOf } from './cells';
+import { readPostgres, writePostgres } from './source-postgres';
 
 const spec = { kind: SourceKind.Postgres as const, urlEnv: 'DATABASE_URL', query: 'select * from t' };
 const write = { table: 'public.testimonials', key: 'id', columns: ['published'] };
@@ -48,6 +49,8 @@ describe('readPostgres', () => {
     const { pg } = fake([{ at: new Date('2026-01-02T03:04:05Z'), n: 5n, j: { a: 1 }, z: null }]);
     expect(await readPostgres(spec, { env, pg })).toEqual([{ at: '2026-01-02T03:04:05.000Z', n: 5, j: '{"a":1}', z: null }]);
     expect(cellOf(undefined)).toBeNull();
+    expect(cellOf(['a', 'b'])).toBe('a · b');
+    expect(cellOf([{ a: 1 }])).toBe('[{"a":1}]');
   });
 });
 

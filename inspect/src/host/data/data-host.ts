@@ -9,7 +9,7 @@ import { readSource, writeSource, type SourceDeps } from './sources';
 import { parseView } from './view-spec';
 
 type DataMessage = Extract<HostMessage, { kind: ToHost.Data | ToHost.DataRun | ToHost.DataWrite }>;
-type Deps = { root: () => string; appUrl: () => string | null; post: (message: ViewMessage) => unknown; pg: PgPort; http: HttpPort };
+type Deps = { root: () => string; fence: () => string; appUrl: () => string | null; post: (message: ViewMessage) => unknown; pg: PgPort; http: HttpPort };
 type Loaded = { ok: true; spec: ViewSpec } | { ok: false; problem: string };
 
 export const VIEWS_DIR = '.feega/views';
@@ -17,7 +17,7 @@ const VIEW_FILE = '.json';
 const SAFE_ID = /^[A-Za-z0-9][\w.-]*$/;
 const ROW_CAP = 1000;
 
-export function dataHost({ root, appUrl, post, pg, http }: Deps) {
+export function dataHost({ root, fence, appUrl, post, pg, http }: Deps) {
   async function ids(): Promise<string[]> {
     const names = await readdir(join(root(), VIEWS_DIR)).catch(() => [] as string[]);
 
@@ -40,7 +40,7 @@ export function dataHost({ root, appUrl, post, pg, http }: Deps) {
   async function deps(): Promise<SourceDeps & { scrub: (text: string) => string }> {
     const env = await envOf(root());
 
-    return { root: root(), env, pg, http, appUrl: appUrl(), scrub: env.scrub };
+    return { root: root(), fence: fence(), env, pg, http, appUrl: appUrl(), scrub: env.scrub };
   }
 
   const summaryOf = (id: string, loaded: Loaded): DataSummary =>

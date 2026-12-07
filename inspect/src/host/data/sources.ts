@@ -5,7 +5,7 @@ import { readFiles } from './source-files';
 import { readHttp, type HttpPort } from './source-http';
 import { readPostgres, writePostgres, type Change } from './source-postgres';
 
-export type SourceDeps = { root: string; env: Env; pg: PgPort; http: HttpPort; appUrl: string | null };
+export type SourceDeps = { root: string; fence: string; env: Env; pg: PgPort; http: HttpPort; appUrl: string | null };
 
 type Raw = Record<string, unknown>;
 export type Parsed<T> = { ok: true; value: T } | { ok: false; problem: string };

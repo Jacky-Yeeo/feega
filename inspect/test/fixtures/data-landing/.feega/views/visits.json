@@ -1,0 +1,6 @@
+{
+  "title": "Visits per day",
+  "description": "From the app's own /api/visits route",
+  "source": { "kind": "http", "url": "/api/visits", "path": "data" },
+  "show": { "shape": "chart", "x": "day", "y": "visits", "chart": "bar" }
+}

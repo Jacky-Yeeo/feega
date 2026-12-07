@@ -1,3 +1,4 @@
+import { rowOf } from './cells';
 import { SourceKind, ViewMode, type Cell, type Row, type SourceSpec, type WriteSpec } from './data-model';
 import type { Env } from './env-file';
 import type { PgPort } from './pg-port';
@@ -12,25 +13,6 @@ const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export const isIdent = (name: string) => name.split('.').every((part) => IDENT.test(part));
 
 const quoted = (name: string) => name.split('.').map((part) => `"${part}"`).join('.');
-
-export function cellOf(value: unknown): Cell {
-  if (value === null || value === undefined) {
-    return null;
-  }
-  if (value instanceof Date) {
-    return value.toISOString();
-  }
-  if (typeof value === 'bigint') {
-    return Number(value);
-  }
-  if (typeof value === 'object') {
-    return JSON.stringify(value);
-  }
-
-  return value as Cell;
-}
-
-export const rowOf = (raw: Record<string, unknown>): Row => Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, cellOf(v)]));
 
 export async function readPostgres(spec: Postgres, { env, pg }: PgDeps): Promise<Row[]> {
   const verdict = readOnlySql(spec.query);

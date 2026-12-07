@@ -60,6 +60,11 @@ describe('parseView', () => {
     expect(ok({ title: 'x', source: pg, show: { shape: 'chart', x: 'd', y: 'n' } }).show.chart).toBe('line');
   });
 
+  it('accepts a sort and rejects a malformed one', () => {
+    expect(ok({ title: 'x', source: pg, show: { shape: 'table', sort: 'date desc' } }).show.sort).toBe('date desc');
+    expect(problem({ title: 'x', source: pg, show: { shape: 'table', sort: 'date; drop' } })).toMatch(/show.sort/);
+  });
+
   it('write mode needs a write block', () => {
     expect(problem({ title: 'x', source: pg, show: table, mode: 'write' })).toMatch(/write/);
   });

@@ -2,15 +2,18 @@ import { CopyState, copyFlash } from './share-view';
 
 export const DATA_VIEWS_DOCS_URL = 'https://docs.feega.app/editing/data-views/';
 
-export const DATA_VIEW_PROMPT = `Feega is an editor for this project. Its Data mode shows read-only views of the project's data: a table, a number or a chart. A view is one TypeScript file at .feega/views/<name>.ts that default-exports { title, kind, query }.
-- title: a short string.
-- kind: 'table', 'number' or 'chart'.
-- query: async (ctx: { root: string; env: Record<string, string | undefined> }) => rows. Feega runs it on this machine and loads the project's .env into env.
-- Rows are an array of flat objects with string, number or null values. A 'table' shows every column. A 'number' shows the first value of the first row. A 'chart' plots the first column on the x axis and the second on the y axis. Feega keeps the first 500 rows and stops a query after 15 seconds.
+export const DATA_VIEW_PROMPT = `Feega is an editor for this project. Its Data mode shows views of the project's data next to the running app. A view is one JSON file at .feega/views/<name>.json. Feega runs it on this machine. Never write code or a secret into it.
+{ "title": "Waitlist signups", "description": "optional", "source": { ... }, "show": { ... }, "mode": "read" }
+- source.kind "postgres": { "urlEnv": "DATABASE_URL", "query": "select ..." }. urlEnv is the NAME of the variable in .env that holds the connection string. Feega runs the query in a READ ONLY transaction and rejects anything but one SELECT.
+- source.kind "http": { "url": "/api/stats" or "https://...", "headers": {}, "path": "data.items" }. A url starting with / is a route of the running dev server. Write secrets as placeholders, for example "apikey": "\${SUPABASE_ANON_KEY}", read from .env on this machine. Supabase works as Postgres through its connection string, or as http through its REST URL.
+- source.kind "files": { "path": "content/posts", "format": "json" | "csv" | "markdown" | "ts", "at": "optional" }. A path is a file or a folder inside the repository. A ts file must hold plain data: a default export, or the export named in "at".
+- show.shape "table" { columns?, sort?: "created_at desc" }, "cards" { title, subtitle?, body?, badge? }, "list" { title, subtitle? }, "number" { value?, label? }, "chart" { x, y, chart?: "line" | "bar" }. The names are column names of the rows.
+- mode is "read" unless I ask for editing. Editing is only for postgres: "mode": "write" with "write": { "table": "...", "key": "id", "columns": ["published"] }. Feega asks me to confirm every change.
+- Optional "highlight": { "selector": "[data-id=\\"{value}\\"]", "column": "id" } flashes that element on the page when I click a row.
 
 First, inspect this project: database and ORM, API routes, auth, content files. Then propose 2 or 3 useful views. Give one line of why for each. Stop and wait for my pick.
 
-After I pick, write the view files. Follow the format above. Views are read-only: run SELECT queries and reads only, never insert, update, delete or call an endpoint that changes data. Never write a secret into a file: read it from ctx.env. When you are done, tell me to open the Data menu in the Feega top bar and pick the view.`;
+After I pick, write the view files. Follow the format above. Never write a connection string, key or password into a file: name the .env variable. If the variable is missing from .env, tell me which one to add. When you are done, tell me to open the Data menu in the Feega top bar and pick the view.`;
 
 export async function copyPrompt(write: (text: string) => Promise<void>, onstate: (state: CopyState) => void): Promise<void> {
   await write(DATA_VIEW_PROMPT);

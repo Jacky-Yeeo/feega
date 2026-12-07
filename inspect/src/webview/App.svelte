@@ -42,6 +42,10 @@
   import Attributes from './Attributes.svelte';
   import ContentOverlay from './ContentOverlay.svelte';
   import ContentPanel from './ContentPanel.svelte';
+  import DataPanel from './DataPanel.svelte';
+  import DataViewsList from './DataViewsList.svelte';
+  import { highlightSelector } from './data-view';
+  import type { Cell, DataResult, DataSummary, Row as DataRow } from '../host/data/data-model';
   import EditorModes from './EditorModes.svelte';
   import { DEFAULT_EDITOR_MODE, EditorMode, editorModeOf, tabsOfMode } from './editor-mode';
   import FileText from '@lucide/svelte/icons/file-text';
@@ -403,6 +407,11 @@
   let notices = $state<{ notices: Notices; updateHow: string | null } | null>(null);
   let contentState = $state<ContentState | null>(null);
   let editorMode = $state(DEFAULT_EDITOR_MODE);
+  let dataViews = $state<DataSummary[]>([]);
+  let dataResults = $state<Record<string, DataResult>>({});
+  let dataOpen = $state<string | null>(null);
+  let dataBusy = $state(false);
+  let dataNote = $state<string | null>(null);
   let contentDrafts = $state<Record<string, string>>({});
   let contentOutcomes = $state<Record<string, Outcome>>({});
   let contentActive = $state<string | null>(null);
@@ -1067,6 +1076,7 @@
     editorMode = editorModeOf(prefs.editorMode);
     tab = tabsOfMode(editorMode)[0];
     editorMode === EditorMode.Content && toHost({ kind: ToHost.Content });
+    editorMode === EditorMode.Data && toHost({ kind: ToHost.Data });
     componentProps.load(prefs.components);
     componentFolders = prefs.componentFolders ?? componentFolders;
     reopen(lastSessionOf(prefs.session));
@@ -1172,7 +1182,7 @@
     [ToView.Routes]: (m) => (projectRoutes = m.routes),
     [ToView.Components]: (m) => ((projectComponents = m.components), (componentsListing = Listing.Done)),
     [ToView.ComponentExamples]: (m) => (projectComponents = withExamples(projectComponents, m)),
-    [ToView.FilesChanged]: (m) => (canvasShown !== CanvasKind.Pages && forgetPages(sessionSnaps, m.files), (filesChanged = { files: m.files })),
+    [ToView.FilesChanged]: (m) => (m.files.some(touchesViews) && (toHost({ kind: ToHost.Data }), dataOpen && toHost({ kind: ToHost.DataRun, id: dataOpen })), canvasShown !== CanvasKind.Pages && forgetPages(sessionSnaps, m.files), (filesChanged = { files: m.files })),
     [ToView.Comments]: (m) => (cloud = { enabled: m.enabled, comments: m.comments, review: m.review ?? cloud.review, error: m.error ?? '' }),
     [ToView.Onboarding]: (m) => (onboarding = m.state),
     [ToView.Support]: (m) => (support = m.done),
@@ -1204,6 +1214,9 @@
     [ToView.ImageSaved]: (m) => (imageSaved.url = m.url),
     [ToView.Classes]: (m) => (classesState.view = m.view),
     [ToView.ContentState]: (m) => (contentState = m.state, takeContent(m.state)),
+    [ToView.DataList]: (m) => ((dataViews = m.views), (dataOpen = m.views.some((v) => v.id === dataOpen) ? dataOpen : null)),
+    [ToView.DataResult]: (m) => ((dataResults = { ...dataResults, [m.result.id]: m.result }), (dataBusy = false)),
+    [ToView.DataWritten]: (m) => (dataNote = m.ok ? null : (m.reason ?? 'The change was not saved')),
     [ToView.ContentSaved]: (m) => (m.id && (contentOutcomes[m.id] = m.ok ? { ok: true } : { ok: false, reason: m.reason ?? '' }), m.ok || showToast(m.reason ?? '')),
     [ToView.Motion]: (m) => (motion.model = m.model),
     [ToView.Wiring]: (m) => Object.assign(wiringState, { at: m.at, instance: m.instance, wiring: m.wiring }),
@@ -1219,13 +1232,43 @@
   fromHost((m) => (handlers[m.kind] as (m: ViewMessage) => void)(m));
   toHost({ kind: ToHost.Ready });
   toHost({ kind: ToHost.Content });
+  toHost({ kind: ToHost.Data });
   toHost({ kind: ToHost.Routes });
 
   function setEditorMode(next: EditorMode) {
     editorMode = next;
     tab = tabsOfMode(next)[0];
     next === EditorMode.Content && toHost({ kind: ToHost.Content });
+    next === EditorMode.Data && toHost({ kind: ToHost.Data });
     savePrefs();
+  }
+
+  const touchesViews = (file: string) => file.includes('.feega/views/') || file.endsWith('.env') || file.includes('.env.');
+
+  function openView(id: string) {
+    setEditorMode(EditorMode.Data);
+    dataOpen = id;
+    dataNote = null;
+    dataBusy = true;
+    toHost({ kind: ToHost.DataRun, id });
+  }
+
+  const refreshView = () => dataOpen && ((dataBusy = true), (dataNote = null), toHost({ kind: ToHost.DataRun, id: dataOpen }));
+
+  function writeCell(key: Cell, column: string, value: Cell) {
+    dataOpen && ((dataNote = null), toHost({ kind: ToHost.DataWrite, id: dataOpen, key, column, value, confirmed: true }));
+  }
+
+  async function showRow(row: DataRow) {
+    const open = dataOpen && dataResults[dataOpen];
+    const selector = open ? highlightSelector(open, row) : null;
+    const pick = selector ? await bridge.find(selector) : null;
+    if (!pick) {
+      return;
+    }
+    clearTimeout(flashTimer);
+    agentFlash = { rect: pick.rect, id: `row-${Date.now()}` };
+    flashTimer = setTimeout(() => (agentFlash = null), AGENT_FLASH_MS);
   }
 
   function takeContent(state: ContentState) {
@@ -2177,7 +2220,7 @@
     <div class="tb-left">
     <FeegaMenu onconnect={() => (reopened = true)} {github} ongithub={openGithub} cloud={inCloud ? cloudState : null} oncloud={(action) => toHost({ kind: ToHost.CloudAction, action })} onsettings={settingsRouteOf(hostKind) === SettingsRoute.DesktopPage ? () => desktopShell?.openSettings() : undefined} commands={plugins.commands} oncommand={(plugin, command) => plugins.host.command(plugin, command)} onplugins={() => (pluginsOpen = true)} values={settings} {facts} {account} {support} {teams} onteam={(id) => toHost({ kind: ToHost.ChooseTeam, id })} onmanage={manageTeam} onaccount={accountAction} onsupport={external.support} onsetting={(key, value) => toHost({ kind: ToHost.Setting, key, value })} onlink={(link) => external.link(link)} />
     <button type="button" class="icon" class:on={!leftClosed} title="Layers (⇧⌘\)" aria-label="Toggle Layers" data-testid="left-toggle" onclick={() => ((leftClosed = !leftClosed), savePrefs())}><PanelLeft size={15} /></button>
-    <EditorModes mode={editorMode} onmode={setEditorMode} onlink={(link) => external.link(link)} />
+    <EditorModes mode={editorMode} views={dataViews} open={dataOpen} onmode={setEditorMode} onview={openView} onlink={(link) => external.link(link)} />
     </div>
     <div class="tb-center">
     <div class="nav">
@@ -2366,6 +2409,7 @@
       </div>
     </div>
     {#if bottomPanel !== BottomPanel.None}{@const Panel = BOTTOM_PANELS[bottomPanel]}<Panel />{/if}
+    {#if editorMode === EditorMode.Data && dataOpen && dataResults[dataOpen]}<DataPanel result={dataResults[dataOpen]} busy={dataBusy} note={dataNote} onrefresh={refreshView} onclose={() => (dataOpen = null)} onwrite={writeCell} onrow={showRow} />{/if}
     <footer class="strip" data-testid="strip">
       <ModeSwitch {mode} onmode={setMode} />
       <button type="button" class="icon" title="Undo (⌘Z)" disabled={!canUndo} onclick={() => toHost({ kind: ToHost.Undo })}><Undo2 size={13} /></button>
@@ -2397,11 +2441,7 @@
         <ContentPanel content={contentState} title="Content" drafts={contentDrafts} outcomes={contentOutcomes} active={contentActive} site={url ?? ''} note={contentNote} merge={contentState?.branch ? `git merge ${contentState.branch}` : ''} onfocus={(id) => (contentActive = id)} ondraft={(id, value) => (contentDrafts[id] = value)} oncommit={(id, value) => toHost({ kind: ToHost.ContentSet, id, value })} onnote={(value) => (contentNote = value)} onsend={() => toHost({ kind: ToHost.ContentSubmit, note: contentNote })} />
       </Tabs.Content>
       <Tabs.Content value={Tab.Data}>
-        <div class="data-empty" data-testid="data-panel">
-          <strong>Data views</strong>
-          <p>Ask your agent to create a view of your data, such as orders or signups. It will appear here and in the Data menu.</p>
-          <button type="button" class="link" onclick={() => (tab = Tab.Ai)}>Ask your agent</button>
-        </div>
+        <DataViewsList views={dataViews} open={dataOpen} onopen={openView} onask={() => (tab = Tab.Ai)} />
       </Tabs.Content>
       <Tabs.Content value={Tab.Properties}>
         {#if mount && viewing === View.Focus && mount.controls.length}
@@ -3262,20 +3302,6 @@
 
   .right.closed {
     border: 0;
-  }
-
-  .data-empty {
-    display: grid;
-    gap: 8px;
-    justify-items: start;
-    padding: 20px 16px;
-    font-size: var(--ui-text-sm);
-  }
-
-  .data-empty p {
-    margin: 0;
-    color: var(--ui-text-2);
-    line-height: 1.5;
   }
 
   .what {

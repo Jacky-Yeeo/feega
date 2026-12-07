@@ -20,6 +20,9 @@ import { classImpactOf } from '../src/host/impact.ts';
 import { SETTINGS, SettingKey } from '../src/settings.ts';
 import type { MotionEdit } from '@feega/live-edit/motion-edit';
 import { searchIcons } from '../src/host/icon-search.ts';
+import { dataHost } from '../src/host/data/data-host.ts';
+import { realPg } from '../src/host/data/pg-port.ts';
+import { realHttp } from '../src/host/data/source-http.ts';
 import { previewQueue } from '../src/host/icon-previews.ts';
 import { breakpointsOf } from '../src/host/breakpoints.ts';
 import { themesOf } from '../src/host/themes.ts';
@@ -146,11 +149,16 @@ export async function openPanel(appRoot: string, theme = DARK, cloud?: CommentsC
     : null;
   const previewIcons = previewQueue(fetch, (name, svg) => reply({ kind: ToView.IconPreview, name, svg }));
 
+  const data = dataHost({ root: () => appRoot, fence: () => process.env.DATA_FENCE ?? appRoot, appUrl: () => running.url, post: reply, pg: realPg, http: realHttp });
   const content = contentHost({ root: appRoot, edits, git: nodeGit(appRoot), post: reply, today: () => '2026-12-07', author: () => ({ name: CLIENT.name, email: 'cleo@client.example' }) });
 
   await page.exposeFunction('toHost', async (m: { kind: ToHost; from?: string; to?: string; google?: boolean; family?: string; ask?: EditAsk; id?: number | string; pick?: Pick | null; query?: string; names?: string[]; text?: string; draft?: CommentDraft; at?: string; place?: string }) => {
     if (visitor && !gate.check(visitor, m).ok) {
       refusals.push(m.kind);
+      return;
+    }
+    if (m.kind === ToHost.Data || m.kind === ToHost.DataRun || m.kind === ToHost.DataWrite) {
+      await data.handle(m as unknown as Parameters<typeof data.handle>[0]);
       return;
     }
     if (await content.handle(m as unknown as Parameters<typeof content.handle>[0])) {

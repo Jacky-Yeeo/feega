@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { ChartType, Shape, SourceKind, ViewMode } from '../host/data/data-model';
 import { DATA_VIEW_PROMPT, DATA_VIEWS_DOCS_URL, copyPrompt } from './data-views';
 import { CopyState } from './share-view';
 
@@ -27,6 +28,12 @@ describe('data views prompt', () => {
   });
 
   it('never asks for a secret to be embedded', () => {
-    expect(DATA_VIEW_PROMPT).toContain('Never write a secret');
+    expect(DATA_VIEW_PROMPT).toContain('Never write a connection string, key or password');
+  });
+
+  it('names every source kind, shape, chart type and mode the host understands', () => {
+    const words = [...Object.values(SourceKind), ...Object.values(Shape), ...Object.values(ChartType), ...Object.values(ViewMode)];
+
+    words.forEach((word) => expect(DATA_VIEW_PROMPT, word).toContain(`"${word}"`));
   });
 });

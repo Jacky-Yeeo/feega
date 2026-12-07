@@ -3,11 +3,11 @@ import { basename, extname, isAbsolute, join, relative, resolve } from 'node:pat
 import { FileFormat, SourceKind, type Cell, type Row, type SourceSpec } from './data-model';
 import { exportedLiteral } from './literal';
 import { at, rowsOf } from './json-rows';
-import { cellOf } from './source-postgres';
+import { cellOf } from './cells';
 
 type Files = Extract<SourceSpec, { kind: SourceKind.Files }>;
 
-export type FilesDeps = { root: string };
+export type FilesDeps = { root: string; fence: string };
 
 const EXTENSIONS: Record<FileFormat, string[]> = {
   [FileFormat.Json]: ['.json'],
@@ -117,12 +117,12 @@ function rowsFrom(format: FileFormat, text: string, spec: Files): Row[] {
   return rowsOf(exportedLiteral(text, spec.at));
 }
 
-async function filesOf(root: string, path: string, format: FileFormat): Promise<{ files: string[]; folder: boolean }> {
+async function filesOf(root: string, fence: string, path: string, format: FileFormat): Promise<{ files: string[]; folder: boolean }> {
   const full = resolve(root, path);
-  const realRoot = await realpath(root);
-  const inside = relative(realRoot, await realpath(full).catch(() => join(realRoot, relative(resolve(root), full))));
+  const realFence = await realpath(fence);
+  const inside = relative(realFence, await realpath(full).catch(() => join(realFence, relative(resolve(fence), full))));
   if (inside.startsWith('..') || isAbsolute(inside)) {
-    throw new Error(`"${path}" is outside the project`);
+    throw new Error(`"${path}" is outside the repository`);
   }
   const info = await stat(full).catch(() => null);
   if (!info) {
@@ -136,8 +136,8 @@ async function filesOf(root: string, path: string, format: FileFormat): Promise<
   return { files: names.map((n) => join(full, n)), folder: true };
 }
 
-export async function readFiles(spec: Files, { root }: FilesDeps): Promise<Row[]> {
-  const { files, folder } = await filesOf(root, spec.path, spec.format);
+export async function readFiles(spec: Files, { root, fence }: FilesDeps): Promise<Row[]> {
+  const { files, folder } = await filesOf(root, fence, spec.path, spec.format);
   const rows: Row[] = [];
   for (const file of files) {
     const text = await readFile(file, 'utf8');
