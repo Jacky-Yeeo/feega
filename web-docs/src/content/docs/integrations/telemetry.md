@@ -86,6 +86,7 @@ Sent once per session with `project_detected`.
 | `sign_in_prompted`, `sign_in`, `sign_out` | Account prompts and changes. | |
 | `share_action`, `cloud_action` | Share and Feega Cloud use. | `action` |
 | `mcp_tool_call` | An MCP tool was called. | `tool` (the tool name only) |
+| `mcp_opened` | `npx feega mcp` started. It replaces `opened` and `session_start` for MCP processes, so agent launches are not counted as editor opens. | |
 | `mcp_session` | An MCP client connected, to `npx feega mcp` or to `oh.feega.app/mcp`. | `agent` (the client, normalised to a known name or `other`; never the raw name or version) |
 | `setup_applied`, `setup_failed`, `skill_hint_shown`, `skill_installed`, `plugin_installed` | Project setup and skills. | `error_class` on failure |
 | `support_action` | A support link was used. | `item` |

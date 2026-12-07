@@ -13,6 +13,7 @@
   <Tile value={sources.installs} label="New installs" />
   <Tile value={sources.hosts.length + sources.launchers.length} label="Sources seen" />
   <Tile value={sources.sessions} label="MCP sessions" />
+  <Tile value={sources.launches} label="Agent (MCP) launches" />
 </div>
 
 <h2>Editors</h2>

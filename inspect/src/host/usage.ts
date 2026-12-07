@@ -28,6 +28,7 @@ export enum UsageKind {
   Install = 'install',
   Opened = 'opened',
   SessionStart = 'session_start',
+  McpOpened = 'mcp_opened',
   PreviewReady = 'preview_ready',
   FirstEdit = 'first_edit',
   Edit = 'edit',
@@ -184,7 +185,20 @@ export type UsageEvent = UsageDims & {
 
 export type Send = (events: UsageEvent[]) => Promise<unknown>;
 
+export enum Lifecycle {
+  Editor = 'editor',
+  Agent = 'agent'
+}
+
+type LifecycleDef = { opens: UsageKind[]; closes: boolean };
+
+const LIFECYCLES: Record<Lifecycle, LifecycleDef> = {
+  [Lifecycle.Editor]: { opens: [UsageKind.Opened, UsageKind.SessionStart], closes: true },
+  [Lifecycle.Agent]: { opens: [UsageKind.McpOpened], closes: false }
+};
+
 export type UsageHost = {
+  lifecycle?: Lifecycle;
   identity: () => Identity;
   enabled: () => boolean;
   send?: Send;
@@ -292,7 +306,7 @@ const unstamped = (env: NodeJS.ProcessEnv, version: string): boolean => UNSTAMPE
 
 export const nodeUsageEnabled = (env: NodeJS.ProcessEnv, settings: Settings, version = ''): boolean => !optedOut(env) && !automated(env) && !unstamped(env, version) && settings[SettingKey.Telemetry] !== false;
 
-export function usageSession({ identity: identityOf, enabled, send = httpSend, now = Date.now, every = intervalEvery, newId = randomUUID, facts, firstEdit, context, device, project: readProject }: UsageHost) {
+export function usageSession({ lifecycle = Lifecycle.Editor, identity: identityOf, enabled, send = httpSend, now = Date.now, every = intervalEvery, newId = randomUUID, facts, firstEdit, context, device, project: readProject }: UsageHost) {
   const sessionId = newId();
   let identity: Identity | null = null;
   let queue: UsageEvent[] = [];
@@ -376,11 +390,12 @@ export function usageSession({ identity: identityOf, enabled, send = httpSend, n
     startedAt = now();
     if (enabled()) {
       const run = { ...context?.(), ...device?.() };
-      const opened = event(UsageKind.Opened, run);
+      const [first, ...rest] = LIFECYCLES[lifecycle].opens;
+      const opened = event(first, run);
       if (firstRun()) {
         queue.push(event(UsageKind.Install, run));
       }
-      queue.push(opened, event(UsageKind.SessionStart));
+      queue.push(opened, ...rest.map((kind) => event(kind)));
     }
     stopTimer = every(FLUSH_INTERVAL_MS, () => void flush());
   }
@@ -479,7 +494,7 @@ export function usageSession({ identity: identityOf, enabled, send = httpSend, n
     }
     state = 'ended';
     stopTimer?.();
-    if (enabled()) {
+    if (enabled() && LIFECYCLES[lifecycle].closes) {
       queue.push(event(UsageKind.SessionEnd, { duration_ms: now() - startedAt, edit_count: edits, diff_count: diffs, lines_added: linesAdded, lines_removed: linesRemoved, files_count: files.size }));
     }
     await flush();

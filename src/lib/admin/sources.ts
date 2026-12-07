@@ -1,7 +1,9 @@
 import { OTHER_SOURCE, labelOf } from '../../../inspect/src/sources';
+import { AGENT_EVENTS, EDITOR_EVENTS, agentOnlyInstalls } from './agent-only';
 
 export type SourceRow = {
   install_id: string;
+  session_id: string | null;
   created_at: string;
   event: string;
   editor: string | null;
@@ -14,7 +16,7 @@ export type SourceRow = {
 export type SourceLine = { id: string; label: string; installs: number; active: number; activated: number; share: number; rate: number | null };
 export type ClientLine = { id: string; label: string; sessions: number; share: number };
 
-export const SOURCE_EVENTS = ['install', 'opened', 'session_start', 'first_edit', 'mcp_session'] as const;
+export const SOURCE_EVENTS = ['install', 'opened', 'session_start', 'first_edit', 'mcp_session', ...AGENT_EVENTS, ...EDITOR_EVENTS] as const;
 
 const PERCENT = 100;
 const TERMINAL_EDITORS = ['npx', 'desktop'];
@@ -55,7 +57,8 @@ const installsWith = (rows: SourceRow[], events: readonly string[]) => new Set(r
 function linesOf(rows: SourceRow[], keyOf: KeyOf): SourceLine[] {
   const keys = keysOf(rows, keyOf);
   const born = installsWith(rows, [INSTALL_EVENT]);
-  const active = installsWith(rows, ACTIVE_EVENTS);
+  const agentOnly = agentOnlyInstalls(rows);
+  const active = new Set([...installsWith(rows, ACTIVE_EVENTS)].filter((id) => !agentOnly.has(id)));
   const edited = installsWith(rows, [FIRST_EDIT_EVENT]);
   const total = [...keys.keys()].filter((id) => born.has(id)).length;
   const counts = new Map<string, { installs: number; active: number; activated: number }>();
@@ -90,6 +93,8 @@ function clientsOf(rows: SourceRow[]): ClientLine[] {
     .sort((a, b) => b.sessions - a.sessions || a.id.localeCompare(b.id));
 }
 
+const launchesOf = (rows: SourceRow[]) => new Set(rows.filter((row) => AGENT_EVENTS.includes(row.event)).map((row) => row.session_id ?? row.install_id)).size;
+
 export function buildSources(rows: SourceRow[], range: Range) {
   const inRange = rows.filter((row) => dayOf(row) >= range.from && dayOf(row) <= range.to);
   const hosts = linesOf(inRange, hostKey);
@@ -101,6 +106,7 @@ export function buildSources(rows: SourceRow[], range: Range) {
     launchers,
     clients,
     installs: hosts.reduce((sum, line) => sum + line.installs, 0) + launchers.reduce((sum, line) => sum + line.installs, 0),
-    sessions: clients.reduce((sum, line) => sum + line.sessions, 0)
+    sessions: clients.reduce((sum, line) => sum + line.sessions, 0),
+    launches: launchesOf(inRange)
   };
 }
