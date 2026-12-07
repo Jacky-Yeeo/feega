@@ -35,6 +35,11 @@
   const DEFAULT_DAYS = 7;
 
   let open = $state(false);
+
+  export const reveal = () => {
+    open = true;
+    onshow();
+  };
   let days = $state(DEFAULT_DAYS);
   let ask = $state(PreviewAsk.Idle);
   let name = $state('');
