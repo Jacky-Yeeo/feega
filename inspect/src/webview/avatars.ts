@@ -28,3 +28,14 @@ export function avatarsOf(peers: Present[]): Avatars {
 
   return { shown: others.slice(0, MAX_AVATARS).map(avatarOf), more: Math.max(0, others.length - MAX_AVATARS) };
 }
+
+const SELF_ID = 'self';
+const SELF_LABEL = 'You';
+const EMAIL_WORD = /[._-]+/;
+
+export const selfAvatar = (email: string | undefined): Avatar => ({
+  userId: SELF_ID,
+  initials: email ? initialsOf(email.split('@')[0].split(EMAIL_WORD).join(' ')) : SELF_LABEL[0],
+  colour: colourOf(email ?? SELF_ID),
+  title: email ? `${SELF_LABEL} · ${email}` : SELF_LABEL
+});

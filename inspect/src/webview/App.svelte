@@ -155,6 +155,7 @@
   import { HOST_PEER, type Point, type Present } from '../../../packages/share-protocol/src/frame';
   import PeerLayer from './PeerLayer.svelte';
   import PeerAvatars from './PeerAvatars.svelte';
+  import { selfAvatar } from './avatars';
   import RuntimeBadge from './RuntimeBadge.svelte';
   import { runtimeBadgeOf } from './runtime-badge';
   import { peerIdOf, peerSlot, peerSourceOf, strangersOf } from './peers';
@@ -505,6 +506,8 @@
     }
     toHost({ kind });
   }
+
+  let shareMenu: { reveal: () => void } | undefined = $state();
 
   const sharePopover: SharePopoverProps = $derived({
     share,
@@ -2123,8 +2126,8 @@
     {#if fit.scale < 1}<span class="zoom" data-testid="zoom">{Math.round(fit.scale * 100)}%</span>{/if}
     </div>
     <div class="tb-right">
-    <PeerAvatars {peers} onjump={jumpToPeer} />
-    {#if canShare(account)}<SharePopover {...sharePopover} />{/if}
+    <PeerAvatars {peers} me={selfAvatar(account.email)} onjump={jumpToPeer} oninvite={canShare(account) ? () => shareMenu?.reveal() : undefined} />
+    {#if canShare(account)}<SharePopover bind:this={shareMenu} {...sharePopover} />{/if}
     <button type="button" class="icon" class:on={!barClosed} title="Sidebar (⌘\)" onclick={toggleBar} data-testid="bar-toggle"><PanelRight size={15} /></button>
     </div>
   </header>

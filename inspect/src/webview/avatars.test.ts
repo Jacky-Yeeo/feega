@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOST_PEER, type Present } from '../../../packages/share-protocol/src/frame';
-import { MAX_AVATARS, avatarsOf } from './avatars';
+import { MAX_AVATARS, avatarsOf, selfAvatar } from './avatars';
 import { colourOf } from './peers';
 
 const person = (userId: string, name: string, role: Present['role'] = 'editor'): Present => ({ userId, name, role });
@@ -51,5 +51,15 @@ describe('avatars', () => {
 
   it('keeps the selection a click can jump to', () => {
     expect(avatarsOf([{ ...person('ada', 'Ada'), selection: 'a.tsx:1:2' }]).shown[0].selection).toBe('a.tsx:1:2');
+  });
+});
+
+describe('self avatar', () => {
+  it('shows you from your email even when nobody else is here', () => {
+    expect(selfAvatar('ada.lovelace@example.com')).toMatchObject({ userId: 'self', initials: 'AL', title: 'You · ada.lovelace@example.com' });
+  });
+
+  it('is a plain You badge when signed out', () => {
+    expect(selfAvatar(undefined)).toMatchObject({ initials: 'Y', title: 'You' });
   });
 });

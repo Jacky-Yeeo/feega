@@ -33,6 +33,32 @@ describe('SLIDES', () => {
   });
 });
 
+describe('SLIDES order', () => {
+  it('presents live share and the relay after sign-in and before support', async () => {
+    const { SLIDES } = await import('./onboarding-slides');
+    const { OnboardingStep } = await import('../messages');
+
+    expect(SLIDES.map((slide) => slide.step)).toEqual([
+      OnboardingStep.Welcome,
+      OnboardingStep.LocalAgents,
+      OnboardingStep.Agents,
+      OnboardingStep.SignIn,
+      OnboardingStep.LiveShare,
+      OnboardingStep.Relay,
+      OnboardingStep.Support
+    ]);
+  });
+
+  it('names the real Share button and the Not now guest path', async () => {
+    const { SLIDES, slideIndexOf } = await import('./onboarding-slides');
+    const { OnboardingStep } = await import('../messages');
+    const text = (step: OnboardingStep) => `${SLIDES[slideIndexOf(step)].body} ${SLIDES[slideIndexOf(step)].more ?? ''}`;
+
+    expect(text(OnboardingStep.LiveShare)).toContain('Share');
+    expect(text(OnboardingStep.Relay)).toContain('Not now');
+  });
+});
+
 describe('CLAUDE_ROWS', () => {
   it('copies the Claude Code command, the two plugin lines and the any-agent prompt', async () => {
     const { CLAUDE_ROWS } = await import('./onboarding-slides');
@@ -63,5 +89,37 @@ describe('slideIndexOf', () => {
     const { OnboardingStep } = await import('../messages');
 
     expect(SLIDES[slideIndexOf(OnboardingStep.Agents)].step).toBe(OnboardingStep.Agents);
+  });
+});
+
+describe('slidesFor', () => {
+  it('desktop: tells the app story, ends with sign in then support, no connect-agent slide', async () => {
+    const { slidesFor, Surface } = await import('./onboarding-slides');
+    const { OnboardingStep } = await import('../messages');
+
+    expect(slidesFor(Surface.Desktop).map((slide) => slide.step)).toEqual([
+      OnboardingStep.Welcome,
+      OnboardingStep.LocalAgents,
+      OnboardingStep.LiveShare,
+      OnboardingStep.Relay,
+      OnboardingStep.SignIn,
+      OnboardingStep.Support
+    ]);
+  });
+
+  it('editor: keeps the editor slides unchanged', async () => {
+    const { slidesFor, Surface, SLIDES } = await import('./onboarding-slides');
+
+    expect(slidesFor(Surface.Editor)).toEqual(SLIDES);
+  });
+
+  it('every desktop step is a step the telemetry endpoint accepts', async () => {
+    const { slidesFor, Surface } = await import('./onboarding-slides');
+    const { readFileSync } = await import('node:fs');
+    const usage = readFileSync(fileURLToPath(new URL('../../../src/lib/server/telemetry/usage.ts', import.meta.url)), 'utf8');
+
+    for (const slide of slidesFor(Surface.Desktop)) {
+      expect(usage).toContain(`'${slide.step}'`);
+    }
   });
 });

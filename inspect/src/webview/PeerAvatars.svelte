@@ -3,7 +3,7 @@
   import type { ViewState } from '../../../packages/share-protocol/src/view';
   import { avatarsOf, type Avatar } from './avatars';
 
-  let { peers, onjump }: { peers: Present[]; onjump: (target: { selection?: string; view?: ViewState }) => void } = $props();
+  let { peers, me, onjump, oninvite }: { peers: Present[]; me: Avatar; onjump: (target: { selection?: string; view?: ViewState }) => void; oninvite?: () => void } = $props();
 
   const view = $derived(avatarsOf(peers));
 
@@ -14,14 +14,14 @@
   }
 </script>
 
-{#if view.shown.length}
-  <div class="avatars" data-testid="peer-avatars">
+<div class="avatars" data-testid="peer-avatars">
+    <span class="avatar self" style={`--peer:${me.colour}`} data-tip={me.title} aria-label={me.title} data-testid="self-avatar">{me.initials}</span>
     {#each view.shown as avatar (avatar.userId)}
       <button type="button" class="avatar" class:jump={!!(avatar.selection || avatar.view)} style={`--peer:${avatar.colour}`} data-tip={avatar.title} aria-label={avatar.title} data-testid="peer-avatar" onclick={() => pick(avatar)}>{#if avatar.image}<img src={avatar.image} alt="" referrerpolicy="no-referrer" />{:else}{avatar.initials}{/if}</button>
     {/each}
     {#if view.more}<span class="avatar more" data-testid="peer-more">+{view.more}</span>{/if}
+    {#if oninvite}<button type="button" class="avatar invite" data-tip="Invite people" aria-label="Invite people" data-testid="peer-invite" onclick={oninvite}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2 6h8" /></svg></button>{/if}
   </div>
-{/if}
 
 <style>
   .avatars {
@@ -59,6 +59,27 @@
 
   .avatar.jump {
     cursor: pointer;
+  }
+
+  .avatar.invite {
+    background: var(--ui-input);
+    color: var(--ui-text-2);
+    cursor: pointer;
+    transition: color 120ms ease, filter 120ms ease;
+  }
+
+  .avatar.invite svg {
+    display: block;
+    width: 12px;
+    height: 12px;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  .avatar.invite:hover {
+    color: var(--ui-text);
+    filter: brightness(1.15);
   }
 
   .avatar.more {
