@@ -250,7 +250,7 @@ export type Refused = { refused: string; apps?: string[]; scripts?: string[]; ru
 const PLAN_CAUSES: Record<PlanRefusal, StartCause | undefined> = {
   [PlanRefusal.NoPackage]: StartCause.NoPackage,
   [PlanRefusal.NoScript]: StartCause.NoScript,
-  [PlanRefusal.ChooseApp]: undefined
+  [PlanRefusal.ChooseApp]: StartCause.ChooseApp
 };
 
 const FAILURE_CAUSES: Record<Failure, StartCause> = {

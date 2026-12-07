@@ -198,7 +198,10 @@ const START_FAILURES: Record<StartCause, UsageKind> = {
   [StartCause.Timeout]: UsageKind.DevServerFailed,
   [StartCause.Unreachable]: UsageKind.DevServerFailed,
   [StartCause.AttachDeclined]: UsageKind.DevServerFailed,
-  [StartCause.NotWeb]: UsageKind.FrameworkUnsupported
+  [StartCause.NotWeb]: UsageKind.FrameworkUnsupported,
+  [StartCause.ChooseApp]: UsageKind.DevServerFailed,
+  [StartCause.PageNotLoaded]: UsageKind.DevServerFailed,
+  [StartCause.NoBridge]: UsageKind.DevServerFailed
 };
 
 export function inspectSession(platform: Platform, workspace: string, startApp: string | null = null, startRoute?: string, kept: KeptServers<Running> | null = null) {
@@ -1269,6 +1272,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.PluginRemove]: (m) => pluginList?.remove(m.id),
     [ToHost.PluginInstall]: (m) => pluginList?.install(m.source),
     [ToHost.PreviewReady]: () => (phases.finish(), usage?.previewReady()),
+    [ToHost.PreviewStalled]: (m) => usage?.track(START_FAILURES[m.cause], { error_class: m.cause }),
     [ToHost.NoSource]: () => logLine(terminalLine(running?.plan.framework ?? null)),
     [ToHost.Tags]: (m) => void (tagsGuessed = m.guessed),
     [ToHost.Cursor]: (m) => sharing.hostPointed(m.at),

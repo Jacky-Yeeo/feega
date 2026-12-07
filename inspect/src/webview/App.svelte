@@ -171,7 +171,7 @@
   import { ACCOUNT_URL, AGENT_FLASH_MS, AGENT_FLASH_SLOT, LOCAL_AGENT_URL, agentOf, lastStepFlash } from './cloud-agent';
   import { cloudAgent, cloudAgentHeard } from './cloud-agent-state.svelte';
   import { browserAlerts, desktopBridge } from './alerts';
-  import { BRIDGE_GRACE_MS, emptyText, loadedPage, Preview, previewOf } from './preview-load';
+  import { BRIDGE_GRACE_MS, PREVIEW_STALL_MS, emptyText, loadedPage, Preview, previewOf, stallCause } from './preview-load';
   import { clickMiss, noticeOf } from '../source-missing';
   import { answerAsk, fileAsker } from './agent-ask';
   import { ai, aiHeard } from './ai-state.svelte';
@@ -679,7 +679,24 @@
     toHost({ kind: ToHost.OnboardingDone, outcome });
   }
 
-  const previewState = $derived(previewOf({ bridged, pageLoaded, graceOver }));
+  let stalled = $state(false);
+  let stallReported = false;
+  $effect(() => {
+    if (!url || bridged) {
+      stalled = false;
+      return;
+    }
+    const timer = setTimeout(() => (stalled = true), PREVIEW_STALL_MS);
+    return () => clearTimeout(timer);
+  });
+  const previewState = $derived(previewOf({ bridged, pageLoaded, graceOver, stalled }));
+  $effect(() => {
+    const cause = stalled ? stallCause(previewState) : null;
+    if (cause && !stallReported) {
+      stallReported = true;
+      toHost({ kind: ToHost.PreviewStalled, cause });
+    }
+  });
   const guessed = $derived(guessedOnly(layers));
   const attachedGuess = $derived(guessed && Boolean(serverInfo?.attached));
   const noSource = $derived(bridged && graceOver && !hasSourceInfo(layers) && (attachedGuess || !guessed));

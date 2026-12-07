@@ -1,3 +1,4 @@
+import type { StartCause } from './host/start-cause';
 import type { Audience, Cell, DataResult, DataSummary } from './host/data/data-model';
 import type { MediaAttribute, Placement, Probe } from './host/content/agency-types';
 import type { BlockKind } from './host/content/blocks';
@@ -335,6 +336,7 @@ export enum ToHost {
   PluginInstall = 'plugin-install',
   PreviewReady = 'preview-ready',
   NoSource = 'no-source',
+  PreviewStalled = 'preview-stalled',
   Tags = 'tags',
   Cursor = 'cursor',
   View = 'view',
@@ -692,6 +694,7 @@ export type HostMessage =
   | { kind: ToHost.PluginInstall; source: string }
   | { kind: ToHost.PreviewReady }
   | { kind: ToHost.NoSource }
+  | { kind: ToHost.PreviewStalled; cause: StartCause }
   | { kind: ToHost.Tags; guessed: boolean }
   | { kind: ToHost.Cursor; at: Point | null }
   | { kind: ToHost.View; at: ViewState }
