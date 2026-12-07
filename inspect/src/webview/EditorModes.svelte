@@ -4,12 +4,17 @@
   import Database from '@lucide/svelte/icons/database';
   import FileText from '@lucide/svelte/icons/file-text';
   import PenTool from '@lucide/svelte/icons/pen-tool';
+  import { DATA_VIEWS_DOCS_URL, copyPrompt } from './data-views';
   import { EDITOR_MODE_LABEL, EditorMode } from './editor-mode';
+  import { CopyState } from './share-view';
 
   const ICON = { [EditorMode.Design]: PenTool, [EditorMode.Content]: FileText, [EditorMode.Data]: Database };
   const PLAIN = [EditorMode.Design, EditorMode.Content];
 
-  let { mode, onmode }: { mode: EditorMode; onmode: (mode: EditorMode) => void } = $props();
+  let { mode, onmode, onlink }: { mode: EditorMode; onmode: (mode: EditorMode) => void; onlink: (url: string) => void } = $props();
+
+  let copied = $state(CopyState.Idle);
+  const copy = () => copyPrompt((text) => (navigator.clipboard?.writeText(text) ?? Promise.resolve()), (state) => (copied = state));
 </script>
 
 <div class="modes" role="radiogroup" aria-label="Editor mode" data-testid="editor-modes">
@@ -30,6 +35,8 @@
       <DropdownMenu.Content class="dropdown-menu data-menu" sideOffset={6} align="start" aria-label="Data views">
         <p class="none">No views yet</p>
         <DropdownMenu.Item class="dropdown-item" data-testid="data-ask" onSelect={() => onmode(EditorMode.Data)}>Ask your agent to create one</DropdownMenu.Item>
+        <DropdownMenu.Item class="dropdown-item" closeOnSelect={false} data-testid="data-copy-prompt" data-copy={copied} onSelect={copy}>{copied === CopyState.Copied ? 'Copied' : 'Copy prompt for your agent'}</DropdownMenu.Item>
+        <DropdownMenu.Item class="dropdown-item" data-testid="data-docs" onSelect={() => onlink(DATA_VIEWS_DOCS_URL)}>Read the docs</DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
   </DropdownMenu.Root>
