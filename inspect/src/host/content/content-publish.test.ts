@@ -33,7 +33,7 @@ function setup({ publish, remote = true }: { publish?: object; remote?: boolean 
     git(root, 'push', '-q', '-u', 'origin', 'main');
   }
   const posts: ViewMessage[] = [];
-  const host = contentHost({ root, edits: fileEdits(root), editsAt: (dir) => fileEdits(dir), git: nodeGit(root), post: (m) => void posts.push(m), today: () => '2026-12-07', author: () => ({ name: 'Cleo', email: 'cleo@client.example' }) });
+  const host = contentHost({ root, edits: fileEdits(root), editsAt: (dir) => fileEdits(dir), git: nodeGit(root), post: (m) => void posts.push(m), today: () => '2026-12-07', author: (by) => ({ name: by?.name ?? 'Cleo', email: 'cleo@client.example' }) });
   const state = () => [...posts].reverse().find((m): m is Extract<ViewMessage, { kind: ToView.ContentState }> => m.kind === ToView.ContentState)!.state as ContentState;
   const saved = () => [...posts].reverse().find((m): m is Extract<ViewMessage, { kind: ToView.ContentSaved }> => m.kind === ToView.ContentSaved)!;
   const edit = async (id: string, value: string) => void (await host.handle({ kind: ToHost.ContentSet, id, value }));
@@ -331,6 +331,32 @@ describe('approval', () => {
     expect(saved().ok).toBe(false);
     expect(git(root, 'branch', '--list', entry.branch!)).not.toBe('');
     expect(git(root, 'status', '--porcelain')).toBe('');
+  });
+});
+
+describe('field history', () => {
+  it('tells who changed a draft field and when, until it is sent', async () => {
+    const { host, edit, state } = setup();
+    const before = Date.now();
+
+    await host.handle({ kind: ToHost.ContentSet, id: 'hero.image', value: NEW_IMAGE, by: { name: 'Ada' } } as never);
+
+    const [draft] = state().changed;
+    expect(draft).toMatchObject({ id: 'hero.image', file: 'index.html', by: 'Ada' });
+    expect(draft.time).toBeGreaterThanOrEqual(before);
+    await edit('hero.title', 'Ship before lunch');
+    expect(state().changed.find((c) => c.id === 'hero.title')?.by).toBe('Cleo');
+  });
+
+  it('lists what a published change replaced and what it set', async () => {
+    const { edit, send, state } = setup();
+    await edit('hero.title', 'Ship before lunch');
+    await send();
+
+    const [entry] = state().entries;
+
+    expect(entry.fields).toEqual([expect.objectContaining({ id: 'hero.title', file: 'index.html', was: 'Plan your launch in an afternoon', now: 'Ship before lunch' })]);
+    expect(entry.by).toBe('Cleo');
   });
 });
 

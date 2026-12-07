@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ReadFile } from '@feega/live-edit/files';
+import { liveAtOf } from '@feega/live-edit/live-ask';
 import type { Written } from '../file-edits';
 import type { GitRun } from '../git-panel';
 import type { EditAsk } from '../../messages';
@@ -34,6 +35,9 @@ const MS_PER_SECOND = 1000;
 const FIRST_PARENT = '1';
 const SHA = /^[0-9a-f]{7,40}$/;
 const PREFERRED_REMOTE = 'origin';
+const IMMUTABLE_REV = /^[0-9a-f]{40}(\^)?$/;
+const SHOWN = new Map<string, string | null>();
+const DETAILED_ENTRIES = 20;
 
 const NOTHING = 'There are no changes to publish';
 const NOT_CONTENT_BRANCH = 'This is not a content branch';
@@ -88,8 +92,15 @@ export function contentPublish({ root, git, manifest, editsAt }: Deps) {
   const showAt =
     (rev: string): ReadFile =>
     async (path) => {
+      const key = `${root}\0${rev}\0${path}`;
+      if (IMMUTABLE_REV.test(rev) && SHOWN.has(key)) {
+        return SHOWN.get(key)!;
+      }
       const out = await git(['show', `${rev}:${path}`]);
-      return out.code === 0 ? out.out : null;
+      const text = out.code === 0 ? out.out : null;
+      IMMUTABLE_REV.test(rev) && SHOWN.set(key, text);
+
+      return text;
     };
 
   async function remoteName(): Promise<string | null> {
@@ -165,7 +176,7 @@ export function contentPublish({ root, git, manifest, editsAt }: Deps) {
     const { fields } = manifest();
     const [was, is] = await Promise.all([Promise.all(fields.map((f) => currentValue(showAt(base), f))), Promise.all(fields.map((f) => currentValue(showAt(tip), f)))]);
 
-    return fields.flatMap(({ id, label, group, type }, i) => (was[i] !== null && is[i] !== null && was[i] !== is[i] ? [{ id, label, group, type, was: was[i]!, now: is[i]! }] : []));
+    return fields.flatMap(({ id, label, group, type, at }, i) => (was[i] !== null && is[i] !== null && was[i] !== is[i] ? [{ id, label, group, type, file: liveAtOf(at)?.file ?? '', was: was[i]!, now: is[i]! }] : []));
   }
 
   const isDirty = async () => (await run(['status', '--porcelain', '--', ...filesOf(manifest())])) !== '';
@@ -277,9 +288,9 @@ export function contentPublish({ root, git, manifest, editsAt }: Deps) {
     const commits = await log();
     const undone = new Set(commits.flatMap((c) => trailerOf(c.body, REVERTS_TRAILER) ?? []));
 
-    return commits
-      .filter((c) => trailerOf(c.body, PUBLISH_TRAILER) !== null)
-      .map((c) => ({ id: c.sha, status: undone.has(c.sha) ? PublishStatus.Reverted : PublishStatus.Published, text: capitalized(c.subject.replace(SUBJECT_PREFIX, '')), time: c.time, by: c.by, commit: c.sha, fields: [] }));
+    const live = commits.filter((c) => trailerOf(c.body, PUBLISH_TRAILER) !== null).slice(0, DETAILED_ENTRIES);
+
+    return Promise.all(live.map(async (c) => ({ id: c.sha, status: undone.has(c.sha) ? PublishStatus.Reverted : PublishStatus.Published, text: capitalized(c.subject.replace(SUBJECT_PREFIX, '')), time: c.time, by: c.by, commit: c.sha, fields: await changesBetween(`${c.sha}^`, c.sha) })));
   }
 
   async function waiting(): Promise<PublishEntry[]> {

@@ -21,6 +21,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user
 const root = mkdtempSync(join(tmpdir(), 'cms-publish-'));
 cpSync(SITE, root, { recursive: true });
 writeFileSync(join(root, 'vercel.json'), '{}\n');
+writeFileSync(join(root, 'about.html'), readFileSync(join(root, 'index.html'), 'utf8').replace('Plan your launch in an afternoon', 'About our small team'));
 symlinkSync(MODULES, join(root, 'node_modules'));
 writeFileSync(join(root, '.gitignore'), 'node_modules\n');
 const bare = mkdtempSync(join(tmpdir(), 'cms-publish-remote-'));
@@ -65,6 +66,20 @@ await page.locator('[data-testid=changes-toggle]').click();
 
 await asClient();
 await settle(1200);
+
+const headline = page.locator('[data-testid=page-form] .pf-field', { hasText: 'Headline' }).locator('input');
+await headline.click();
+await headline.press('End');
+await page.keyboard.type(' and then some', { delay: 60 });
+const frameTitle = () => page.frameLocator('[data-testid=app-frame]').locator('h1').textContent();
+assert.match((await frameTitle()) ?? '', /and then some$/, 'the preview follows every keystroke');
+assert.doesNotMatch(readFileSync(join(root, 'index.html'), 'utf8'), /and then some/, 'nothing was written yet');
+assert.equal(await headline.evaluate((el) => el === document.activeElement), true, 'the caret stays in the form field');
+await shot('7-preview-while-typing');
+await headline.press('Escape');
+await settle(400);
+assert.doesNotMatch((await frameTitle()) ?? '', /and then some/, 'Escape restores the preview');
+assert.doesNotMatch(readFileSync(join(root, 'index.html'), 'utf8'), /and then some/, 'Escape writes nothing');
 await host({ kind: ToHost.ContentSet, id: 'hero.title', value: 'Ship before lunch' });
 await host({ kind: ToHost.ContentSubmit, note: 'Spring headline' });
 await settle(1500);
@@ -80,6 +95,9 @@ assert.equal(git(bare, 'rev-parse', 'main'), git(root, 'rev-parse', 'main'), 'th
 
 await page.locator('[data-testid=changes-toggle]').click();
 await page.locator('[data-testid=publish-list]').waitFor();
+assert.equal(await page.locator('[data-testid=page-dot][data-status=draft]').count(), 1, 'Home has a yellow dot while an image waits');
+assert.ok((await page.locator('[data-testid=field-trail]').count()) >= 2, 'changed fields say who and when');
+assert.ok((await page.locator('[data-testid=history-row]').count()) >= 3, 'the history lists the field changes');
 const clientEntries = await page.locator('[data-testid=publish-entry]').count();
 assert.equal(clientEntries, 3, 'client sees published, published and waiting');
 assert.equal(await page.locator('[data-testid=live-notice]').textContent().then((t) => t?.includes('Your site updates in a minute or two')), true, 'Vercel notice');
@@ -90,7 +108,7 @@ await page.locator('[data-testid=publish-entry]', { hasText: 'Changed button tex
 await settle(2000);
 assert.match(subjects(), /Revert: Changed button text on Hero/, 'undo made a revert commit');
 assert.equal(git(bare, 'rev-parse', 'main'), git(root, 'rev-parse', 'main'), 'the revert was pushed');
-assert.equal(await page.locator('[data-badge=reverted]').count(), 1, 'one entry shows Reverted');
+assert.equal(await page.locator('[data-testid=publish-entry] [data-badge=reverted]').count(), 1, 'one entry shows Reverted');
 await shot('3-undo-publish');
 
 await asAgency();
@@ -104,8 +122,20 @@ await page.locator('[data-action=approve]').click();
 await settle(2500);
 assert.match(git(root, 'show', 'main:index.html'), /office\.svg/, 'approve merged the image');
 assert.equal(git(bare, 'rev-parse', 'main'), git(root, 'rev-parse', 'main'), 'the approval was pushed');
-assert.equal(await page.locator('[data-badge=waiting]').count(), 0, 'nothing waits any more');
+assert.equal(await page.locator('[data-testid=publish-entry] [data-badge=waiting]').count(), 0, 'nothing waits any more');
+assert.equal(await page.locator('[data-testid=page-dot][data-status=published]').count(), 1, 'Home has a green dot once everything is live');
+assert.equal(await page.locator('[data-testid=collection-page]', { hasText: 'About' }).locator('[data-testid=page-dot]').count(), 0, 'an untouched page has no dot');
 await shot('5-after-approval');
+await page.locator('[data-testid=history-panel]').scrollIntoViewIfNeeded();
+await shot('6-history-panel');
+
+const heroImg = page.frameLocator('[data-testid=app-frame]').locator('img').first();
+await page.locator('[data-testid=page-form] [data-testid=form-file]').first().setInputFiles({ name: 'new-hero.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64') });
+const instant = await heroImg.getAttribute('src', { timeout: 500 }).catch(() => 'gone');
+console.log('src right after choosing:', instant);
+await page.waitForTimeout(250);
+await shot('8-picture-instant');
+assert.match(instant ?? '',  /^blob:/, 'the chosen picture showed in the preview before the upload finished');
 
 await panel.close();
 rmSync(root, { recursive: true, force: true });

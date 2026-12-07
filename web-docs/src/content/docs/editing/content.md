@@ -11,6 +11,10 @@ CMS mode is for the words and media of your pages. Switch to CMS in the top bar.
 
 Each text, image, video and link of the page is an input, grouped by the sections of the page. Edit one and press Enter or click away: it is written to your source, like an edit in the preview. Text that comes from code is shown as Set by the developer and cannot be edited.
 
+## Live preview while you type
+
+What you type in the form shows in the preview on every keystroke, before anything is written. A picture you choose or upload shows at once. Press Enter or click away to write it to your source. Press Escape to drop the change and restore the preview.
+
 ## Edit text
 
 In the preview, click a text and type. The change is written to the markup in your source when you press Enter or click away. A field shows Saved, or the reason it was refused.
@@ -93,6 +97,12 @@ When a client clicks Send for review, Feega splits the changes by the policy:
 - The rest go to a branch, `feega/content-` plus the date. The deploy branch is not touched.
 
 The Changes list shows each change as Published, Waiting for approval or Reverted. A published change shows Live. If the project has a `vercel.json`, `netlify.toml` or `wrangler.toml`, it also says your site updates in a minute or two. Feega does not call your host.
+
+## Page status and history
+
+Each page in the collections list has a dot. Yellow means the page has changes that are not live yet: unsent edits or changes waiting for approval. Green means every change is live. No dot means nobody changed it. A reverted change leaves no dot.
+
+In the form, a field that changed shows who changed it and when. In Changes, History lists every field change on the page: author, before and after, and its stage (Draft, Waiting for approval, Published or Reverted). The author is a person from the share, or an agent. Edits made straight in the code are listed as Edited in code.
 
 ## Undo a publish
 

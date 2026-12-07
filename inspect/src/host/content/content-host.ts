@@ -24,6 +24,10 @@ type Deps = { root: string; edits: Pipeline; editsAt: (dir: string) => Omit<Pipe
 
 type Loaded = { manifest: Manifest | null; problems: string[] };
 
+type Touch = { by: string; time: number };
+
+const TOUCHES = new Map<string, Map<string, Touch>>();
+
 const NOT_SHARED = 'Nothing has been shared with you to edit yet. Ask your agency to choose the parts you can change';
 const AGENT = 'content';
 const DEFAULT_BASE = 'main';
@@ -33,6 +37,7 @@ const EMPTY_STATE: Omit<ContentState, 'problems'> = { fields: [], branch: null, 
 
 export function contentHost({ root, edits, editsAt, git, post, today, author }: Deps) {
   const read = reader(root);
+  const touches = TOUCHES.get(root) ?? TOUCHES.set(root, new Map()).get(root)!;
   let turn: Promise<unknown> = Promise.resolve();
 
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
@@ -73,14 +78,17 @@ export function contentHost({ root, edits, editsAt, git, post, today, author }: 
       ...(values.get(f.id) === null && { problem: 'Changed in the code, ask your agency to refresh it' })
     }));
 
-    return { fields, problems: [], branch, base: manifest.base, review: status, changed, entries, policy: policyOf(manifest.publish), deploy: deployOf(manifest), site: siteHostOf(root), remote };
+    [...touches.keys()].filter((id) => !changed.some((c) => c.id === id)).forEach((id) => touches.delete(id));
+    const drafted = changed.map((c) => ({ ...c, ...touches.get(c.id) }));
+
+    return { fields, problems: [], branch, base: manifest.base, review: status, changed: drafted, entries, policy: policyOf(manifest.publish), deploy: deployOf(manifest), site: siteHostOf(root), remote };
   }
 
   const shown = async () => void post({ kind: ToView.ContentState, state: await state() });
 
   const saved = (id: string, outcome: { ok: true } | { ok: false; reason: string }) => post({ kind: ToView.ContentSaved, id, ...outcome });
 
-  async function set(id: string, value: string) {
+  async function set(id: string, value: string, by?: { name: string }) {
     const { manifest } = await load();
     if (!manifest) {
       return saved(id, { ok: false, reason: NOT_SHARED });
@@ -95,7 +103,9 @@ export function contentHost({ root, edits, editsAt, git, post, today, author }: 
     } catch {
       return saved(id, { ok: false, reason: NO_BRANCH });
     }
-    saved(id, await content.set(id, value));
+    const outcome = await content.set(id, value);
+    outcome.ok && touches.set(id, { by: author(by).name, time: Date.now() });
+    saved(id, outcome);
     await shown();
   }
 
@@ -164,7 +174,7 @@ export function contentHost({ root, edits, editsAt, git, post, today, author }: 
     if (message.kind === ToHost.Content) {
       await shown();
     } else if (message.kind === ToHost.ContentSet) {
-      await set(message.id, message.value);
+      await set(message.id, message.value, message.by);
     } else if (message.kind === ToHost.ContentSubmit) {
       await inTurn(() => submit(message.note ?? '', message.by));
     } else if (message.kind === ToHost.ContentUndo) {

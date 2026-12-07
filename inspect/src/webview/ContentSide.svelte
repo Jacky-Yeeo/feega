@@ -7,6 +7,9 @@
   import type { PublishPolicy } from '../host/content/publish-policy';
   import type { Entry } from './content-changes';
   import { liveNotice } from './content-view';
+  import type { AgentPresent, Present } from '../../../packages/share-protocol/src/frame';
+  import HistoryPanel from './HistoryPanel.svelte';
+  import type { HistoryRow } from './page-trail';
   import PublishList from './PublishList.svelte';
   import PublishSettings from './PublishSettings.svelte';
 
@@ -25,9 +28,13 @@
     onreject: (branch: string) => void;
     onpolicy: (policy: PublishPolicy) => void;
     ondeploy: (branch: string) => void;
+    history?: HistoryRow[];
+    scope?: string;
+    peers?: Present[];
+    agents?: AgentPresent[];
   };
 
-  let { entries, content, role, finish, finishReady, finished, onundo, onfinish, onagent, onpublishundo, onapprove, onreject, onpolicy, ondeploy }: Props = $props();
+  let { entries, content, role, finish, finishReady, finished, onundo, onfinish, onagent, onpublishundo, onapprove, onreject, onpolicy, ondeploy, history = [], scope = '', peers = [], agents = [] }: Props = $props();
 
   const published = $derived(content?.entries ?? []);
   const count = $derived(entries.length + published.length);
@@ -59,6 +66,9 @@
     {/each}
     {#if content && published.length}
       <li class="published"><PublishList entries={published} notice={liveNotice(content)} approving={role === Role.Agency} onundo={onpublishundo} {onapprove} {onreject} /></li>
+    {/if}
+    {#if content && history.length}
+      <li class="published"><HistoryPanel rows={history} title={scope} {peers} {agents} now={Date.now()} /></li>
     {/if}
   </ul>
 

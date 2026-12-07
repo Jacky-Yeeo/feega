@@ -60,7 +60,7 @@ export function contentReview({ root, git, manifest, today }: Deps) {
     const { fields } = manifest();
     const [was, is] = await Promise.all([Promise.all(fields.map((f) => currentValue(atBase, f))), Promise.all(fields.map((f) => currentValue(now, f)))]);
 
-    return fields.flatMap(({ id, label, group, type }, i) => (was[i] !== null && is[i] !== null && was[i] !== is[i] ? [{ id, label, group, type, was: was[i]!, now: is[i]! }] : []));
+    return fields.flatMap(({ id, label, group, type, at }, i) => (was[i] !== null && is[i] !== null && was[i] !== is[i] ? [{ id, label, group, type, file: liveAtOf(at)?.file ?? '', was: was[i]!, now: is[i]! }] : []));
   }
 
   async function status(): Promise<Review> {

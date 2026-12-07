@@ -20,7 +20,7 @@ export enum SiteHost {
 
 export type FieldView = { id: string; label: string; group: string; type: FieldType; input: Input; value: string; at: string; max?: number; choices?: string[]; problem?: string };
 
-export type ChangedField = { id: string; label: string; group: string; type: FieldType; was: string; now: string };
+export type ChangedField = { id: string; label: string; group: string; type: FieldType; file: string; was: string; now: string; by?: string; time?: number };
 
 export type PublishEntry = { id: string; status: PublishStatus; text: string; time: number; by: string; commit?: string; branch?: string; note?: string; fields: ChangedField[] };
 
