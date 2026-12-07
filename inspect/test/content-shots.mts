@@ -33,17 +33,10 @@ const html = () => readFileSync(join(site, 'index.html'), 'utf8');
 const agency = await openPanel(site, DARK);
 await agency.pickAt('.brand');
 await agency.page.waitForTimeout(600);
-await agency.page.locator('[data-testid=client-editing]').waitFor({ timeout: 8000 });
-await agency.page.locator('[data-field=content-group]').fill('Header');
-await agency.page.locator('[data-field=content-label]').fill('Brand');
-await agency.page.locator('[data-testid=client-editing]').scrollIntoViewIfNeeded();
-await agency.page.screenshot({ path: join(SHOTS, '1-agency-make-editable.png') });
-await agency.page.locator('[data-action=make-editable]').click();
-await agency.page.locator('[data-testid=declared]').waitFor({ timeout: 8000 });
-await agency.page.waitForTimeout(400);
-await agency.page.locator('[data-testid=client-editing]').scrollIntoViewIfNeeded();
+await agency.page.locator('[data-testid=add-to-content]').click();
+await agency.page.waitForTimeout(1500);
 await agency.page.screenshot({ path: join(SHOTS, '2-agency-made-editable.png') });
-assert.match(readFileSync(join(site, 'feega.content.json'), 'utf8'), /header\.brand/);
+assert.match(readFileSync(join(site, 'feega.content.json'), 'utf8'), /index.html:11:/);
 await agency.close();
 
 const client = await openPanel(site, LIGHT, undefined, undefined, { content: 'client' });
@@ -113,14 +106,6 @@ await page.screenshot({ path: join(SHOTS, '7-client-sent.png') });
 assert.equal(git('rev-list', '--count', 'main..HEAD'), '1');
 assert.equal(git('log', '-1', '--format=%an'), 'Cleo Rossi');
 await client.close();
-
-const review = await openPanel(site, DARK);
-await review.pickAt('h1');
-await review.page.locator('[data-testid=content-review]').waitFor({ timeout: 8000 });
-await review.page.waitForTimeout(600);
-await review.page.locator('[data-testid=content-review]').scrollIntoViewIfNeeded();
-await review.page.screenshot({ path: join(SHOTS, '8-agency-review.png') });
-await review.close();
 
 rmSync(site, { recursive: true, force: true });
 console.log('done');

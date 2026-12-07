@@ -37,6 +37,8 @@ export const TEXT_EDIT = 'feega:text:edit';
 export const TEXT_DONE = 'feega:text:done';
 export const TEXT_CANCEL = 'feega:text:cancel';
 export const TEXT_RESTORE = 'feega:text:restore';
+export const TEXT_SLASH = 'feega:text:slash';
+export const TEXT_REMOVE = 'feega:text:remove';
 export const TRACK = 'feega:track';
 export const TRACKED = 'feega:tracked';
 export const LEAVE = 'feega:leave';
@@ -242,6 +244,11 @@ function restoreText(doc, unsaved, source) {
   }
 }
 
+const BLOCK_KEYS = {
+  '/': { type: TEXT_SLASH },
+  Backspace: { type: TEXT_REMOVE }
+};
+
 function editText(win, target, request, reply, unsaved) {
   const element = target?.closest(`[${SOURCE_ATTR}]`);
   if (!element) {
@@ -253,17 +260,29 @@ function editText(win, target, request, reply, unsaved) {
   const wasHtml = element.innerHTML;
   element.setAttribute('contenteditable', EDITABLE);
   element.focus?.();
-  placeCaret(win, element, request);
+  request.select ? selectAll(win, element) : placeCaret(win, element, request);
 
-  const finish = () => {
+  const release = () => {
     element.removeEventListener('keydown', onKey);
     element.removeEventListener('blur', onBlur);
     element.removeAttribute('contenteditable');
+  };
+
+  const finish = () => {
+    release();
     unsaved.set(element.getAttribute(SOURCE_ATTR), wasHtml);
     reply({ type: TEXT_DONE, source: element.getAttribute(SOURCE_ATTR), text: element.textContent, was });
   };
 
+  const asksBlock = (e) => request.blocks && BLOCK_KEYS[e.key] && !element.textContent;
+
   const onKey = (e) => {
+    if (asksBlock(e)) {
+      e.preventDefault();
+      release();
+      reply({ ...BLOCK_KEYS[e.key], source: element.getAttribute(SOURCE_ATTR) });
+      return;
+    }
     if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) {
       e.preventDefault();
       finish();
@@ -273,6 +292,14 @@ function editText(win, target, request, reply, unsaved) {
 
   element.addEventListener('keydown', onKey);
   element.addEventListener('blur', onBlur);
+}
+
+function selectAll(win, element) {
+  const range = win.document.createRange();
+  range.selectNodeContents(element);
+  const selection = win.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
 }
 
 function placeCaret(win, element, { x, y }) {

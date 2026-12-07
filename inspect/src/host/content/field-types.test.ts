@@ -59,7 +59,7 @@ describe('refusalFor', () => {
     for (const value of ['/hero.jpg', 'assets/team.png', 'https://cdn.example.com/a.webp']) {
       expect(refusalFor(field(FieldType.Image), value)).toBeNull();
     }
-    for (const value of ['/hero.exe', '/a b.png', '/a".png', 'javascript:x.png', '../../etc/x.png']) {
+    for (const value of ['/hero.exe', '/a b.png', '/a".png', 'javascript:x.png', '../../etc/x.png', '//evil.example/a.png']) {
       expect(refusalFor(field(FieldType.Image), value)).not.toBeNull();
     }
   });

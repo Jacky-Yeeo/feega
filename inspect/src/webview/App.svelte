@@ -40,13 +40,15 @@
   import { badgeOf } from './states';
   import Interactions from './Interactions.svelte';
   import Attributes from './Attributes.svelte';
-  import ContentOverlay from './ContentOverlay.svelte';
-  import ContentPanel from './ContentPanel.svelte';
+  import ContentEditor from './ContentEditor.svelte';
+  import ContentOutline from './ContentOutline.svelte';
   import EditorModes from './EditorModes.svelte';
   import { DEFAULT_EDITOR_MODE, EditorMode, editorModeOf, tabsOfMode } from './editor-mode';
   import FileText from '@lucide/svelte/icons/file-text';
   import Database from '@lucide/svelte/icons/database';
-  import { AREA_SLOT, sourceOf, type Outcome } from './content-view';
+  import { outlineOf } from './content-outline';
+  import type { BlockKind } from '../host/content/blocks';
+  import type { Placement, Probe } from '../host/content/agency-types';
   import type { ContentState } from '../host/content/content-state';
   import { wiringState } from './wiring-state.svelte';
   import ClassesSection from './ClassesSection.svelte';
@@ -403,14 +405,22 @@
   let notices = $state<{ notices: Notices; updateHow: string | null } | null>(null);
   let contentState = $state<ContentState | null>(null);
   let editorMode = $state(DEFAULT_EDITOR_MODE);
-  let contentDrafts = $state<Record<string, string>>({});
-  let contentOutcomes = $state<Record<string, Outcome>>({});
-  let contentActive = $state<string | null>(null);
-  let contentNote = $state('');
-  let contentAreas = $state<Record<string, Pick['rect'] | null>>({});
-  let contentWanted: string | null = null;
+  const outline = $derived(outlineOf(layers));
+  const CLIENT_CAN_EDIT = 'Your client can now edit this in Content';
+  const WRITING_SLOT = 'writing';
+  let contentWriting = $state<Pick['rect'] | null>(null);
+  $effect(() => {
+    if (!editing && contentWriting) {
+      contentWriting = null;
+      bridge.track(WRITING_SLOT, null);
+    }
+  });
+  let contentFocus = $state<string | null>(null);
+  let contentSlash = $state<string | null>(null);
+  let contentAdded = false;
+  let probeId = 0;
+  const probes = new Map<number, (probe: Probe) => void>();
   const shows = (t: Tab) => tabsOfMode(editorMode).includes(t);
-  const NOT_SHARED = 'Add this element to Content first';
   let devStop = $state<DevStop | null>(null);
   let thanking = $state(false);
   let savedEdits = $state(0);
@@ -665,13 +675,13 @@
         peerRects[peer] = rect;
         return;
       }
+      if (slot === WRITING_SLOT) {
+        contentWriting = rect;
+        return;
+      }
       const pin = pinIdOf(slot);
       if (pin) {
         pinRects[pin] = rect;
-        return;
-      }
-      if (slot.startsWith(AREA_SLOT)) {
-        contentAreas[slot] = rect;
         return;
       }
       lostSlots[slot] = rect === null;
@@ -691,8 +701,13 @@
       bridge.tree();
     },
     textEnded: () => (editing = false),
+    slash: (source) => ((editing = false), (contentSlash = source)),
+    removed: (source) => ((editing = false), toHost({ kind: ToHost.Structure, op: StructureOp.Delete, at: source })),
     text: (source, text, was) => {
       editing = false;
+      if (editorMode === EditorMode.Content && text === was) {
+        return;
+      }
       textPending = source;
       toHost({ kind: ToHost.Edit, ask: { at: source, prop: LiveProp.Text, value: text, was, instance: picked?.instanceIndex } });
     }
@@ -1150,6 +1165,8 @@
         server = bridged ? ServerState.Running : server;
         if (created) {
           select(created);
+          contentAdded && editorMode === EditorMode.Content && (contentFocus = sourceText(created));
+          contentAdded = false;
         }
         if (m.fromHistory) {
           bridge.clearAll();
@@ -1203,8 +1220,9 @@
     [ToView.IconPreview]: (m) => iconDrawn(m.name, m.svg),
     [ToView.ImageSaved]: (m) => (imageSaved.url = m.url),
     [ToView.Classes]: (m) => (classesState.view = m.view),
-    [ToView.ContentState]: (m) => (contentState = m.state, takeContent(m.state)),
-    [ToView.ContentSaved]: (m) => (m.id && (contentOutcomes[m.id] = m.ok ? { ok: true } : { ok: false, reason: m.reason ?? '' }), m.ok || showToast(m.reason ?? '')),
+    [ToView.ContentState]: (m) => (contentState = m.state),
+    [ToView.ContentSaved]: (m) => m.ok || showToast(m.reason ?? ''),
+    [ToView.ContentProbed]: (m) => (probes.get(m.id)?.(m.probe), probes.delete(m.id)),
     [ToView.Motion]: (m) => (motion.model = m.model),
     [ToView.Wiring]: (m) => Object.assign(wiringState, { at: m.at, instance: m.instance, wiring: m.wiring }),
     [ToView.Pick]: (m) => bridge.at(m.x, m.y).then((pick) => (setSingle(pick), toHost({ kind: ToHost.Picked, id: m.id, pick }))),
@@ -1228,40 +1246,34 @@
     savePrefs();
   }
 
-  function takeContent(state: ContentState) {
-    state.fields.forEach((f) => (f.id !== contentActive || contentDrafts[f.id] === undefined) && (contentDrafts[f.id] = f.value));
-    const wanted = state.fields.find((f) => f.at === contentWanted);
-    if (!wanted) {
-      return;
-    }
-    contentWanted = null;
-    revealField(wanted.id);
+  function probe(at: string, instances: number): Promise<Probe> {
+    const id = ++probeId;
+
+    return new Promise((resolve) => {
+      probes.set(id, resolve);
+      toHost({ kind: ToHost.ContentProbe, id, at, instances });
+    });
   }
 
-  function revealField(id: string) {
-    contentActive = id;
-    setTimeout(() => {
-      const target = document.querySelector<HTMLElement>(`[data-field="${id}"]`);
-      target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      target?.querySelector<HTMLElement>('input,textarea,button')?.focus({ preventScroll: true });
-    });
+  function editContent(target: { x: number; y: number } | { source: Source }, source: Source) {
+    editing = true;
+    bridge.track(WRITING_SLOT, source);
+    frame?.focus();
+    'source' in target ? bridge.editBlock(target.source) : bridge.editText(target.x, target.y, true);
+  }
+
+  function insertBlock(at: string, block: BlockKind, placement: Placement) {
+    contentAdded = true;
+    toHost({ kind: ToHost.ContentInsert, at, block, placement });
   }
 
   function addToContent() {
     if (!picked) {
       return;
     }
-    contentWanted = sourceText(picked.source);
-    toHost({ kind: ToHost.ContentMake, at: contentWanted });
-    setEditorMode(EditorMode.Content);
+    toHost({ kind: ToHost.ContentMake, at: sourceText(picked.source) });
+    showToast(CLIENT_CAN_EDIT);
   }
-
-  $effect(() => {
-    if (!bridged || editorMode !== EditorMode.Content) {
-      return;
-    }
-    [...new Set((contentState?.fields ?? []).map((f) => f.at))].forEach((at) => bridge.track(AREA_SLOT + at, sourceOf(at)));
-  });
 
   function setMode(next: Mode) {
     mode = next;
@@ -2247,7 +2259,7 @@
         {#if agentFlash}{#key agentFlash.id}<div class="outline agent-flash" data-testid="agent-flash" style={`left:${agentFlash.rect.x * fit.scale}px;top:${agentFlash.rect.y * fit.scale}px;width:${agentFlash.rect.width * fit.scale}px;height:${agentFlash.rect.height * fit.scale}px`}></div>{/key}{/if}
         {#if url && !everBridged && previewState === Preview.Loading}<div class="loading" data-testid="preview-loading" role="status"><span class="spinner"></span><span class="loading-text">{phase ?? 'Loading the page…'}</span></div>{/if}
         {#if editorMode === EditorMode.Content && bridged}
-          <ContentOverlay fields={contentState?.fields ?? []} rects={contentAreas} active={contentActive} scale={fit.scale} at={bridge.at} onreveal={revealField} onmiss={() => showToast(NOT_SHARED)} />
+          <ContentEditor scale={fit.scale} base={url ?? ''} {editing} writing={contentWriting} focusing={contentFocus} slash={contentSlash} at={bridge.at} again={(source) => bridge.again(source)} {probe} onedit={editContent} oninsert={insertBlock} onmedia={(at, attribute, value) => toHost({ kind: ToHost.ContentMedia, at, attribute, value })} ondone={() => ((contentFocus = null), (contentSlash = null))} />
         {:else if mode === Mode.Design && bridged && !editing}
           <div class="overlay" role="presentation" onpointerdown={pressOverlay} onpointermove={(e) => (pointed(e), dragOverlay(e))} onpointerleave={() => ((hover = null), toHost({ kind: ToHost.Cursor, at: null }))} onclick={onPick} oncontextmenu={onMenu} ondragover={overAdd} ondragleave={() => (addSpot = null)} ondrop={dropAdd} ondblclick={onDouble} onwheel={wheelOnFocus}>
             {#if hover && !lostSlots[Slot.Hovered]}<div class="outline hover" style={box(hover)}></div>{/if}
@@ -2394,7 +2406,7 @@
         {#each plugins.sidePanel as panel (panel.plugin + panel.entry.id)}<Tabs.Trigger value={`plugin:${panel.plugin}/${panel.entry.id}`} class="tab" data-testid="plugin-tab">{panel.entry.title}</Tabs.Trigger>{/each}
       </ScrollTabs>
       <Tabs.Content value={Tab.Content}>
-        <ContentPanel content={contentState} title="Content" drafts={contentDrafts} outcomes={contentOutcomes} active={contentActive} site={url ?? ''} note={contentNote} merge={contentState?.branch ? `git merge ${contentState.branch}` : ''} onfocus={(id) => (contentActive = id)} ondraft={(id, value) => (contentDrafts[id] = value)} oncommit={(id, value) => toHost({ kind: ToHost.ContentSet, id, value })} onnote={(value) => (contentNote = value)} onsend={() => toHost({ kind: ToHost.ContentSubmit, note: contentNote })} />
+        <ContentOutline items={outline} changes={changes.length} content={contentState} onreveal={select} onchanges={() => (tab = Tab.Changes)} onsend={() => toHost({ kind: ToHost.ContentSubmit })} />
       </Tabs.Content>
       <Tabs.Content value={Tab.Data}>
         <div class="data-empty" data-testid="data-panel">

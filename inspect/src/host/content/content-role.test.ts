@@ -55,6 +55,9 @@ describe('content role', () => {
       { kind: ToHost.DesignRead },
       { kind: ToHost.Open },
       { kind: ToHost.ContentMake, at: 'index.html:12:7' },
+      { kind: ToHost.ContentProbe, id: 1, at: 'index.html:12:7', instances: 1 },
+      { kind: ToHost.ContentInsert, at: 'index.html:12:7', block: 'text', placement: 'after' },
+      { kind: ToHost.ContentMedia, at: 'index.html:12:7', attribute: 'src', value: '/a.png' },
       { kind: ToHost.AiSend, text: 'hi' },
       { kind: 'constructor' },
       {}

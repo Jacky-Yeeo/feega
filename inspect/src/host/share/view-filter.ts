@@ -86,6 +86,7 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.AgentPause]: Show.Everyone,
   [ToView.ContentState]: Show.Everyone,
   [ToView.ContentSaved]: Show.Everyone,
+  [ToView.ContentProbed]: Show.Editors,
   [ToView.Library]: Show.Editors,
   [ToView.RevertNeeds]: Show.Editors,
   [ToView.ImageSaved]: Show.Editors,

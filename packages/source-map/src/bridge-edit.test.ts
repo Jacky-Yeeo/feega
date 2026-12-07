@@ -89,6 +89,69 @@ describe('text edited in place', () => {
   });
 });
 
+describe('text edited as a block', () => {
+  const start = (extra: Record<string, unknown> = {}) => {
+    const bridge = bridged();
+    bridge.send({ type: 'feega:mode', mode: 'design' });
+    bridge.send({ type: 'feega:text:edit', selector: 'h1', blocks: true, ...extra });
+    return bridge;
+  };
+
+  it('a slash in an empty block asks for the block menu instead of typing', () => {
+    const { win, replies, h1 } = start();
+    h1.textContent = '';
+    const typed = new (win as unknown as typeof globalThis).KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+    h1.dispatchEvent(typed);
+
+    expect(typed.defaultPrevented).toBe(true);
+    expect(replies).toContainEqual({ type: 'feega:text:slash', source: SOURCE });
+    expect(replies.some((r) => r.type === 'feega:text:done')).toBe(false);
+    expect(h1.hasAttribute('contenteditable')).toBe(false);
+  });
+
+  it('a slash in a block that has text is just a slash', () => {
+    const { win, replies, h1 } = start();
+    const typed = new (win as unknown as typeof globalThis).KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+    h1.dispatchEvent(typed);
+
+    expect(typed.defaultPrevented).toBe(false);
+    expect(replies.some((r) => r.type === 'feega:text:slash')).toBe(false);
+  });
+
+  it('backspace in an empty block asks to remove it', () => {
+    const { win, replies, h1 } = start();
+    h1.textContent = '';
+    key(win as unknown as Window, h1, 'Backspace');
+
+    expect(replies).toContainEqual({ type: 'feega:text:remove', source: SOURCE });
+    expect(replies.some((r) => r.type === 'feega:text:done')).toBe(false);
+  });
+
+  it('backspace in a block that has text deletes a letter, nothing more', () => {
+    const { win, replies, h1 } = start();
+    key(win as unknown as Window, h1, 'Backspace');
+
+    expect(replies.some((r) => r.type === 'feega:text:remove')).toBe(false);
+    expect(h1.getAttribute('contenteditable')).toBe('plaintext-only');
+  });
+
+  it('selects the whole text when asked, so typing replaces the placeholder', () => {
+    const { win } = start({ select: true });
+
+    expect(win.getSelection()!.toString()).toBe('Title');
+  });
+
+  it('keeps slash and backspace plain when the edit is not a block edit', () => {
+    const { win, send, replies, h1 } = bridged();
+    send({ type: 'feega:mode', mode: 'design' });
+    send({ type: 'feega:text:edit', selector: 'h1' });
+    h1.textContent = '';
+    key(win as unknown as Window, h1, 'Backspace');
+
+    expect(replies).toEqual([]);
+  });
+});
+
 describe('preview settled after hot reload', () => {
   it('reports the styles the written class does not produce', () => {
     const { send, replies } = bridged();

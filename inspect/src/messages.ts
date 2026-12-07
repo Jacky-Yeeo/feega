@@ -1,3 +1,5 @@
+import type { MediaAttribute, Placement, Probe } from './host/content/agency-types';
+import type { BlockKind } from './host/content/blocks';
 import type { ContentState } from './host/content/content-state';
 import type { ShareVisibility } from './host/share-port';
 import type { GithubMenu } from './host/github-account';
@@ -309,6 +311,9 @@ export enum ToHost {
   ContentSet = 'content-set',
   ContentSubmit = 'content-submit',
   ContentMake = 'content-make',
+  ContentProbe = 'content-probe',
+  ContentInsert = 'content-insert',
+  ContentMedia = 'content-media',
   LibraryList = 'library-list',
   Routes = 'routes',
   Components = 'components',
@@ -518,6 +523,7 @@ export enum ToView {
   GitResult = 'git-result',
   ContentState = 'content-state',
   ContentSaved = 'content-saved',
+  ContentProbed = 'content-probed',
   Routes = 'routes',
   Components = 'components',
   ComponentExamples = 'componentExamples',
@@ -594,7 +600,7 @@ export type HostMessage =
   | { kind: ToHost.MotionScan }
   | { kind: ToHost.MotionEdit; edit: MotionEdit }
   | { kind: ToHost.Move; from: string; to: string; place: Place }
-  | { kind: ToHost.Structure; op: StructureOp; at: string; to?: string; usage?: Usage; loop?: LoopMove; instance?: number; add?: { kind: AddKind; src?: string; place?: AddPlace }; wrap?: WrapTag }
+  | { kind: ToHost.Structure; op: StructureOp; at: string; to?: string; usage?: Usage; loop?: LoopMove; instance?: number; add?: { kind: AddKind; src?: string; place?: AddPlace; markup?: string }; wrap?: WrapTag }
   | { kind: ToHost.StructureMany; op: StructureOp; targets: { at: string; instance?: number }[]; wrap?: WrapTag }
   | { kind: ToHost.Detach; at: string; usage: string; which: { index: number; count: number } }
   | { kind: ToHost.AddImage; at: string; place?: AddPlace }
@@ -651,6 +657,9 @@ export type HostMessage =
   | { kind: ToHost.ContentSet; id: string; value: string }
   | { kind: ToHost.ContentSubmit; note?: string }
   | { kind: ToHost.ContentMake; at: string; label?: string; group?: string }
+  | { kind: ToHost.ContentProbe; id: number; at: string; instances: number }
+  | { kind: ToHost.ContentInsert; at: string; block: BlockKind; placement: Placement }
+  | { kind: ToHost.ContentMedia; at: string; attribute: MediaAttribute; value: string }
   | { kind: ToHost.LibraryList }
   | { kind: ToHost.Routes }
   | { kind: ToHost.Components }
@@ -729,6 +738,7 @@ export type ViewMessage =
   | { kind: ToView.Library; items: LibraryEntry[] }
   | { kind: ToView.ContentState; state: ContentState }
   | { kind: ToView.ContentSaved; id: string; ok: boolean; reason?: string }
+  | { kind: ToView.ContentProbed; id: number; probe: Probe }
   | { kind: ToView.Routes; routes: PageRoute[] }
   | { kind: ToView.Components; components: ComponentRow[] }
   | { kind: ToView.ComponentExamples; file: string; name: string; examples: ComponentExample[] }
@@ -802,6 +812,8 @@ export const TEXT_EDIT = 'feega:text:edit';
 export const TEXT_DONE = 'feega:text:done';
 export const TEXT_CANCEL = 'feega:text:cancel';
 export const TEXT_RESTORE = 'feega:text:restore';
+export const TEXT_SLASH = 'feega:text:slash';
+export const TEXT_REMOVE = 'feega:text:remove';
 export const TRACK = 'feega:track';
 export const TRACKED = 'feega:tracked';
 export const LEAVE = 'feega:leave';
