@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.5
+
+Feega Cloud opens more real repos: pick the app of a monorepo or its root, plain HTML folders, apps with native dependencies, and .env.example copied with the missing variables named. A dev server that cannot build says why in seconds instead of waiting, and a project whose app is down says so. Claude sees any page of a Cloud project, knows where you are and which projects are running. Cloud keeps only one base snapshot and removes leftovers on its own, project cards light up only while the sandbox runs, and test and development runs no longer count in stats.
+
 ## 0.6.4
 
 Claude can work on your Feega Cloud projects through the Feega connector: it wakes the project, reads and edits files, and talks to you, while the editor shows each step live with undo. In Cloud, editors see the app's terminal, the Comments panel works without a separate sign-in, and the host keeps its credentials away from your app and its dependencies.
