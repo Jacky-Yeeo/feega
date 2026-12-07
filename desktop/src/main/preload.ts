@@ -12,6 +12,7 @@ window.addEventListener('DOMContentLoaded', () => {
 const call = (channel: Channel, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('feega', {
+  platform: process.platform,
   state: (): Promise<ShellState> => call(Channel.GetState),
   signIn: () => call(Channel.SignIn),
   cancelSignIn: () => call(Channel.CancelSignIn),
