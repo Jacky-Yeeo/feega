@@ -7,6 +7,7 @@ import { SOCKET_PATH, type HostMessage, type ViewMessage } from '../messages';
 import type { Transport } from './platform';
 import { FeegaServer, feegaHeaders } from './feega-server';
 import { panelHtml, type PanelTheme } from './panel-html';
+import { authorOf } from './content/content-role';
 import { editGate } from './share/gate';
 import { serveLanding, type Landing } from './landing-server';
 import { CONTEXT_HEADER, Standing, standingOf } from './share/visitor-registry';
@@ -87,7 +88,7 @@ export async function editorServer(webview: string, port: number, origin = Socke
     }
     const { visitor } = known;
 
-    return gate.check(visitor, message as { kind?: string }).ok ? { ...message, by: { userId: visitor.userId, name: visitor.name } } : null;
+    return gate.check(visitor, message as { kind?: string }).ok ? { ...message, by: authorOf(visitor) } : null;
   };
 
   wss.on('connection', (socket, request) => {

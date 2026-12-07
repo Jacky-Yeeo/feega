@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ToHost } from '../../messages';
-import { contentRole, kindAllowed } from './content-role';
+import { Audience } from '../data/data-model';
+import { audienceOf, authorOf, contentRole, kindAllowed } from './content-role';
 import { FieldType } from './field-types';
 import type { Manifest } from './manifest';
 
@@ -21,6 +22,20 @@ describe('content role', () => {
     expect(role.check({ kind: ToHost.Content })).toEqual({ ok: true });
     expect(role.check({ kind: ToHost.ContentSet, id: 'hero.title', value: 'Hello' })).toEqual({ ok: true });
     expect(role.check({ kind: ToHost.ContentSubmit })).toEqual({ ok: true });
+  });
+
+  it('lets a client ask for data views, the host decides which ones', () => {
+    for (const kind of [ToHost.Data, ToHost.DataRun, ToHost.DataWrite]) {
+      expect(role.check({ kind }), kind).toEqual({ ok: true });
+    }
+  });
+
+  it('answers a client message with the client audience, every other with the agency', () => {
+    const sent = { kind: ToHost.Data } as const;
+
+    expect(audienceOf({ ...sent, by: authorOf({ userId: 'c', name: 'Cleo', role: 'client' }) })).toBe(Audience.Client);
+    expect(audienceOf({ ...sent, by: authorOf({ userId: 'e', name: 'Ed', role: 'editor' }) })).toBe(Audience.Agency);
+    expect(audienceOf(sent)).toBe(Audience.Agency);
   });
 
   it('refuses a field the agency did not declare', () => {

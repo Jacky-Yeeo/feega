@@ -57,7 +57,7 @@ export function agencyContent({ root, edits }: Deps) {
     const editability = editabilityOf(spot, instances);
     const media = editability === Editability.Media;
 
-    return { at, editability, hint: HINT[editability], tag: spot.tag, ...(media && { src: spot.attributes.src, alt: spot.attributes.alt ?? '', choices: await projectImages(root) }) };
+    return { at, editability, hint: HINT[editability], tag: spot.tag, ...(editability === Editability.Text && spot.text !== null && { text: spot.text }), ...(media && { src: spot.attributes.src, alt: spot.attributes.alt ?? '', choices: await projectImages(root) }) };
   }
 
   async function insert(at: string, block: BlockKind, placement: Placement): Promise<Written> {

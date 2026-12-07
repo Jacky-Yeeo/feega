@@ -9,6 +9,7 @@ import { agencyContent } from './content/agency-content';
 import { MediaAttribute } from './content/agency-types';
 import { contentHost } from './content/content-host';
 import { dataHost } from './data/data-host';
+import { audienceOf } from './content/content-role';
 import { realPg } from './data/pg-port';
 import { realHttp } from './data/source-http';
 import { AddKind, type AddPlace } from '@feega/live-edit/add-node';
@@ -1245,9 +1246,9 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.ContentSet]: (m) => contentNow().handle(m),
     [ToHost.ContentSubmit]: (m) => contentNow().handle(m),
     [ToHost.ContentMake]: (m) => contentNow().handle(m),
-    [ToHost.Data]: (m) => dataNow.handle(m),
-    [ToHost.DataRun]: (m) => dataNow.handle(m),
-    [ToHost.DataWrite]: (m) => dataNow.handle(m),
+    [ToHost.Data]: (m) => dataNow.handle(m, audienceOf(m)),
+    [ToHost.DataRun]: (m) => dataNow.handle(m, audienceOf(m)),
+    [ToHost.DataWrite]: (m) => dataNow.handle(m, audienceOf(m)),
     [ToHost.ContentProbe]: async (m) => post({ kind: ToView.ContentProbed, id: m.id, probe: await agencyNow().probe(m.at, m.instances) }),
     [ToHost.ContentInsert]: (m) => agencyNow().insert(m.at, m.block, m.placement).then((out) => edited(out, null)),
     [ToHost.ContentUpload]: (m) => contentUploaded(m.at, m.name, Buffer.from(m.data, 'base64')),

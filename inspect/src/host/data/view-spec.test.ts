@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Audience } from './data-model';
 import { parseView } from './view-spec';
 
 const pg = { kind: 'postgres', urlEnv: 'DATABASE_URL', query: 'select * from waitlist' };
@@ -23,6 +24,14 @@ describe('parseView', () => {
   it('reads a minimal read-only view', () => {
     const view = ok({ title: 'Signups', source: pg, show: table });
     expect(view).toMatchObject({ title: 'Signups', mode: 'read', source: { kind: 'postgres', urlEnv: 'DATABASE_URL' }, show: { shape: 'table' } });
+  });
+
+  it('reads the audience, agency unless the view says client', () => {
+    const base = { title: 'T', source: { kind: 'files', path: 'a.json', format: 'json' }, show: { shape: 'table' } };
+
+    expect(parseView(JSON.stringify(base))).toMatchObject({ ok: true, view: { audience: Audience.Agency } });
+    expect(parseView(JSON.stringify({ ...base, audience: 'client' }))).toMatchObject({ ok: true, view: { audience: Audience.Client } });
+    expect(parseView(JSON.stringify({ ...base, audience: 'everyone' }))).toMatchObject({ ok: true, view: { audience: Audience.Agency } });
   });
 
   it('rejects text that is not JSON', () => {

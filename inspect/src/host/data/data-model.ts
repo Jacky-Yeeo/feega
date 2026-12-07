@@ -20,6 +20,11 @@ export enum ChartType {
   Bar = 'bar'
 }
 
+export enum Audience {
+  Agency = 'agency',
+  Client = 'client'
+}
+
 export enum ViewMode {
   Read = 'read',
   Write = 'write'
@@ -66,9 +71,9 @@ export type SourceSpec =
 
 export type HighlightSpec = { selector: string; column: string };
 
-export type ViewSpec = { title: string; description: string; source: SourceSpec; show: ShowSpec; mode: ViewMode; write?: WriteSpec; highlight?: HighlightSpec };
+export type ViewSpec = { title: string; description: string; source: SourceSpec; show: ShowSpec; mode: ViewMode; audience: Audience; write?: WriteSpec; highlight?: HighlightSpec };
 
-export type DataSummary = { id: string; title: string; description: string; shape: Shape; source: SourceKind; mode: ViewMode; problem?: string };
+export type DataSummary = { id: string; title: string; description: string; shape: Shape; source: SourceKind; mode: ViewMode; audience: Audience; problem?: string };
 
 export type DataResult = {
   id: string;
@@ -77,6 +82,7 @@ export type DataResult = {
   shape: Shape;
   show: ShowSpec;
   mode: ViewMode;
+  audience: Audience;
   source: SourceKind;
   rows: Row[];
   total: number;

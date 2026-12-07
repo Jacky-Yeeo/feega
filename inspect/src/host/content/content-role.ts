@@ -1,10 +1,15 @@
 import type { VisitorRole } from '../../../../packages/share-protocol/src/frame';
-import { ToHost, ToView } from '../../messages';
+import { ToHost, ToView, type Author } from '../../messages';
 import { ALLOWED, refused, type Verdict } from '../share/verdict';
 import { refusalFor } from './field-types';
+import { Audience } from '../data/data-model';
 import { fieldById, type Manifest } from './manifest';
 
 export const CLIENT_ROLE = 'client' satisfies VisitorRole;
+
+export const audienceOf = (message: { by?: Author }): Audience => (message.by?.role === CLIENT_ROLE ? Audience.Client : Audience.Agency);
+
+export const authorOf = (visitor: { userId: string; name: string; role: string }): Author => ({ userId: visitor.userId, name: visitor.name, ...(visitor.role === CLIENT_ROLE && { role: CLIENT_ROLE }) });
 
 type Message = { kind?: string; [key: string]: unknown };
 
@@ -28,12 +33,15 @@ const TABLE: Partial<Record<string, Rule>> = {
   [ToHost.Ready]: ALWAYS,
   [ToHost.Content]: ALWAYS,
   [ToHost.ContentSet]: declared,
-  [ToHost.ContentSubmit]: ALWAYS
+  [ToHost.ContentSubmit]: ALWAYS,
+  [ToHost.Data]: ALWAYS,
+  [ToHost.DataRun]: ALWAYS,
+  [ToHost.DataWrite]: ALWAYS
 };
 
 const ruleOf = (kind: string | undefined) => (kind !== undefined && Object.hasOwn(TABLE, kind) ? TABLE[kind] : undefined);
 
-const CLIENT_VIEWS: ReadonlySet<string> = new Set([ToView.App, ToView.Account, ToView.Server, ToView.Status, ToView.Reload, ToView.Phase, ToView.ContentState, ToView.ContentSaved]);
+const CLIENT_VIEWS: ReadonlySet<string> = new Set([ToView.App, ToView.Account, ToView.Server, ToView.Status, ToView.Reload, ToView.Phase, ToView.ContentState, ToView.ContentSaved, ToView.DataList, ToView.DataResult, ToView.DataWritten]);
 
 export const viewAllowed = (kind: string | undefined) => kind !== undefined && CLIENT_VIEWS.has(kind);
 

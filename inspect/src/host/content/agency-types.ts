@@ -10,4 +10,4 @@ export enum Placement {
   Replace = 'replace'
 }
 
-export type Probe = { at: string; editability: Editability; hint: string | null; tag: string; src?: string; alt?: string; choices?: string[] };
+export type Probe = { at: string; editability: Editability; hint: string | null; tag: string; text?: string; src?: string; alt?: string; choices?: string[] };

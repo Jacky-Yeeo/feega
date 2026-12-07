@@ -30,6 +30,14 @@ describe('agencyContent probe', () => {
     expect(await content.probe(IMAGE, 1)).toMatchObject({ editability: Editability.Media, src: '/assets/hero.svg', alt: 'A launch plan on a shared board', choices: ['/assets/hero.svg', '/assets/office.svg', '/assets/team.svg'] });
   });
 
+  it('hands back the text of an editable element so a form can show it', async () => {
+    const { content } = setup();
+
+    expect((await content.probe(H1, 1)).text).toBe('Plan your launch in an afternoon');
+    expect((await content.probe(H1, 3)).text).toBeUndefined();
+    expect((await content.probe(IMAGE, 1)).text).toBeUndefined();
+  });
+
   it('refuses text that a loop renders and says it comes from code', async () => {
     const { content } = setup();
 

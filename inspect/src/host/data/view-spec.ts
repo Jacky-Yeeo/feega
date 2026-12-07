@@ -1,4 +1,4 @@
-import { ColumnType, ChartType, Shape, ViewMode, type HighlightSpec, type ShowSpec, type ViewSpec, type WriteSpec } from './data-model';
+import { Audience, ColumnType, ChartType, Shape, ViewMode, type HighlightSpec, type ShowSpec, type ViewSpec, type WriteSpec } from './data-model';
 import { isIdent } from './source-postgres';
 import { isWritable, parseSource, type Parsed } from './sources';
 
@@ -91,7 +91,8 @@ export function parseView(textual: string): ParsedView {
     return show;
   }
   const mode = raw.mode === ViewMode.Write ? ViewMode.Write : ViewMode.Read;
-  const base = { title: raw.title.trim(), description: typeof raw.description === 'string' ? raw.description : '', source: source.value, show: show.value, mode, highlight: parseHighlight(raw.highlight) };
+  const audience = raw.audience === Audience.Client ? Audience.Client : Audience.Agency;
+  const base = { audience, title: raw.title.trim(), description: typeof raw.description === 'string' ? raw.description : '', source: source.value, show: show.value, mode, highlight: parseHighlight(raw.highlight) };
   if (mode === ViewMode.Read) {
     return { ok: true, view: base };
   }

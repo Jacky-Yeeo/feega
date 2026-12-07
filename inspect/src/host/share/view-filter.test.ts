@@ -134,15 +134,36 @@ describe('what a visitor may see, kind by kind', () => {
     rest.forEach((kind) => expect(seenBy(kind, VIEWER), kind).not.toBeNull());
   });
 
+  it('shows a client only the data views the agency opened to clients', () => {
+    const client = { userId: 'c', name: 'Cleo', role: 'client' as const };
+    const view = (id: string, audience: string) => ({ id, title: id, audience });
+    const list = viewForVisitor(asText({ kind: ToView.DataList, views: [view('a', 'agency'), view('b', 'client')] }), ORIGIN, client, WEB).text;
+
+    expect(JSON.parse(list!).views.map((v: { id: string }) => v.id)).toEqual(['b']);
+    expect(viewForVisitor(asText({ kind: ToView.DataResult, result: view('a', 'agency') }), ORIGIN, client, WEB).text).toBeNull();
+    expect(viewForVisitor(asText({ kind: ToView.DataResult, result: view('b', 'client') }), ORIGIN, client, WEB).text).not.toBeNull();
+    expect(viewForVisitor(asText({ kind: ToView.DataWritten, id: 'a', audience: 'agency' }), ORIGIN, client, WEB).text).toBeNull();
+    expect(viewForVisitor(asText({ kind: ToView.DataWritten, id: 'b', audience: 'client' }), ORIGIN, client, WEB).text).not.toBeNull();
+  });
+
+  it('keeps the data views from every other visitor', () => {
+    const list = asText({ kind: ToView.DataList, views: [] });
+
+    for (const role of ['viewer', 'editor'] as const) {
+      expect(viewForVisitor(list, ORIGIN, { userId: 'x', name: 'X', role }, WEB).text, role).toBeNull();
+    }
+  });
+
   it('shows a client the page and their fields, nothing about the project', () => {
     const client = { userId: 'c', name: 'Cleo', role: 'client' as const };
     const shown = [ToView.App, ToView.Account, ToView.Server, ToView.Status, ToView.Reload, ToView.Phase, ToView.ContentState, ToView.ContentSaved];
+    const sampled = [ToView.DataList, ToView.DataResult, ToView.DataWritten];
     const sample = (kind: ToView) => asText({ kind, url: 'http://127.0.0.1:5173/', state: 'signed-in', info: {} });
 
     for (const kind of Object.values(ToView)) {
       const seen = viewForVisitor(sample(kind), ORIGIN, client, WEB).text;
 
-      expect(seen !== null, kind).toBe(shown.includes(kind));
+      expect(seen !== null || sampled.includes(kind), kind).toBe(shown.includes(kind) || sampled.includes(kind));
     }
   });
 });

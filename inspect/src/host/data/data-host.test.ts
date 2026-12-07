@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ToHost, ToView, type HostMessage, type ViewMessage } from '../../messages';
 import { dataHost } from './data-host';
-import { ViewMode } from './data-model';
+import { Audience, ViewMode } from './data-model';
 import type { PgPort } from './pg-port';
 import type { HttpPort } from './source-http';
 
@@ -27,7 +27,7 @@ function rig(root: string, rows: Record<string, unknown>[] = [{ id: 1, published
   const pg: PgPort = { run: async (_u, sql, params, mode) => (queries.push({ sql, mode, params }), { rows, count: 1 }) };
   const http: HttpPort = async () => ({ status: 200, text: '[{"n":1}]' });
   const host = dataHost({ root: () => root, fence: () => root, appUrl: () => 'http://localhost:5199', post: (m) => void posted.push(m), pg, http });
-  const send = (m: HostMessage) => host.handle(m as never);
+  const send = (m: HostMessage, asking?: Audience) => host.handle(m as never, asking);
 
   return { host, send, posted, queries };
 }
@@ -107,6 +107,48 @@ describe('dataHost', () => {
     expect(results(posted)[0].rows).toEqual([{ n: 1 }]);
   });
 
+  describe('audience', () => {
+    const shared = { ...testimonials, title: 'Shared', audience: 'client' };
+    const files = (root: string) => ({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/inner.json`]: testimonials, [`${VIEWS}/shared.json`]: shared, [`${VIEWS}/broken.json`]: '{ nope' });
+
+    it('lists every view to the agency, with its audience', async () => {
+      const { send, posted } = rig(await project(files('')));
+      await send({ kind: ToHost.Data });
+      const list = posted.find((m) => m.kind === ToView.DataList) as Extract<ViewMessage, { kind: ToView.DataList }>;
+
+      expect(list.views.map((v) => [v.id, v.audience])).toEqual([['broken', Audience.Agency], ['inner', Audience.Agency], ['shared', Audience.Client]]);
+    });
+
+    it('lists to a client only the views the agency opened to clients', async () => {
+      const { send, posted } = rig(await project(files('')));
+      await send({ kind: ToHost.Data }, Audience.Client);
+      const list = posted.find((m) => m.kind === ToView.DataList) as Extract<ViewMessage, { kind: ToView.DataList }>;
+
+      expect(list.views.map((v) => v.id)).toEqual(['shared']);
+    });
+
+    it('answers a client who asks for an agency view as if it did not exist, never reaching the source', async () => {
+      const { send, posted, queries } = rig(await project(files('')));
+      await send({ kind: ToHost.DataRun, id: 'inner' }, Audience.Client);
+
+      expect(results(posted)[0].error).toBe('No view named "inner"');
+      expect(results(posted)[0].rows).toEqual([]);
+      expect(queries).toEqual([]);
+    });
+
+    it('refuses a client write to an agency view and runs one to a client view', async () => {
+      const { send, posted, queries } = rig(await project(files('')));
+      const write = { kind: ToHost.DataWrite, key: 1, column: 'published', value: true, confirmed: true } as const;
+      await send({ ...write, id: 'inner' }, Audience.Client);
+      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'inner', key: 1, column: 'published', ok: false, reason: 'No view named "inner"', audience: Audience.Agency });
+      expect(queries).toEqual([]);
+
+      await send({ ...write, id: 'shared' }, Audience.Client);
+      expect(queries.some((q) => q.mode === ViewMode.Write)).toBe(true);
+      expect(results(posted).at(-1)?.audience).toBe(Audience.Client);
+    });
+  });
+
   describe('paging', () => {
     const many = Array.from({ length: 450 }, (_, id) => ({ id, published: false }));
 
@@ -141,7 +183,7 @@ describe('dataHost', () => {
       const root = await project({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/a.json`]: testimonials });
       const { send, posted, queries } = rig(root);
       await send({ ...change, confirmed: false });
-      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'published', ok: false, reason: 'Confirm the change to write it' });
+      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'published', ok: false, reason: 'Confirm the change to write it', audience: Audience.Agency });
       expect(queries).toEqual([]);
     });
 
@@ -151,7 +193,7 @@ describe('dataHost', () => {
       await send({ ...change, confirmed: true });
       expect(queries[0]).toEqual({ sql: 'UPDATE "testimonials" SET "published" = $1 WHERE "id" = $2', mode: ViewMode.Write, params: [true, 1] });
       expect(queries[1].mode).toBe(ViewMode.Read);
-      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'published', ok: true });
+      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'published', ok: true, audience: Audience.Agency });
       expect(results(posted)).toHaveLength(1);
     });
 
@@ -159,7 +201,7 @@ describe('dataHost', () => {
       const root = await project({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/a.json`]: testimonials });
       const { send, posted, queries } = rig(root);
       await send({ ...change, column: 'body', confirmed: true });
-      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'body', ok: false, reason: 'The view does not allow editing "body"' });
+      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'body', ok: false, reason: 'The view does not allow editing "body"', audience: Audience.Agency });
       expect(queries).toEqual([]);
     });
 
@@ -167,7 +209,7 @@ describe('dataHost', () => {
       const root = await project({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/a.json`]: { ...testimonials, mode: 'read' } });
       const { send, posted, queries } = rig(root);
       await send({ ...change, confirmed: true });
-      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'published', ok: false, reason: 'This view is read-only' });
+      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'published', ok: false, reason: 'This view is read-only', audience: Audience.Agency });
       expect(queries).toEqual([]);
     });
 
@@ -196,7 +238,7 @@ describe('dataHost', () => {
 
       it('refuses a date column given something that is not a date, touching nothing', async () => {
         const { posted, queries } = await attempt('seen', 'tomorrow');
-        expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'seen', ok: false, reason: '"seen" expects a date such as 2026-12-07' });
+        expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'seen', ok: false, reason: '"seen" expects a date such as 2026-12-07', audience: Audience.Agency });
         expect(queries).toEqual([]);
       });
 

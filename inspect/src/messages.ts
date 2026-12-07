@@ -1,4 +1,4 @@
-import type { Cell, DataResult, DataSummary } from './host/data/data-model';
+import type { Audience, Cell, DataResult, DataSummary } from './host/data/data-model';
 import type { MediaAttribute, Placement, Probe } from './host/content/agency-types';
 import type { BlockKind } from './host/content/blocks';
 import type { ContentState } from './host/content/content-state';
@@ -62,7 +62,7 @@ export type Rect = { x: number; y: number; width: number; height: number };
 
 export type Source = { file: string; line: number; col: number };
 
-export type Author = { userId: string; name: string };
+export type Author = { userId: string; name: string; role?: string };
 
 export enum ImpactKind {
   Local = 'local',
@@ -752,7 +752,7 @@ export type ViewMessage =
   | { kind: ToView.ContentSaved; id: string; ok: boolean; reason?: string }
   | { kind: ToView.DataList; views: DataSummary[] }
   | { kind: ToView.DataResult; result: DataResult }
-  | { kind: ToView.DataWritten; id: string; key: Cell; column: string; ok: boolean; reason?: string }
+  | { kind: ToView.DataWritten; id: string; key: Cell; column: string; ok: boolean; reason?: string; audience: Audience }
   | { kind: ToView.ContentProbed; id: number; probe: Probe }
   | { kind: ToView.Routes; routes: PageRoute[] }
   | { kind: ToView.Components; components: ComponentRow[] }

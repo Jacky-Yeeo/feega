@@ -1,6 +1,7 @@
 import type { VisitorInfo } from '../../../../packages/share-protocol/src/frame';
 import { canEdit, isGuest } from '../../../../packages/share-protocol/src/visitor';
 import { CLIENT_ROLE, viewAllowed } from '../content/content-role';
+import { Audience } from '../data/data-model';
 import { AccountState, ToView, VisitorKind } from '../../messages';
 
 type View = { kind?: string; [key: string]: unknown };
@@ -30,6 +31,21 @@ const toOthers = (message: View, _origin: string, visitor: VisitorInfo): Filtere
 const PROFILE_PATH = '/app/settings/profile';
 
 const sidOf = (origin: string) => new URL(origin).hostname.split('.')[0];
+
+const forClient = (open: (message: View) => View | null): Filter => (message, _origin, visitor) => {
+  if (visitor.role !== CLIENT_ROLE) {
+    return hidden();
+  }
+  const shown = open(message);
+
+  return shown ? { text: JSON.stringify(shown) } : hidden();
+};
+
+const isClientView = (view: { audience?: unknown }) => view.audience === Audience.Client;
+
+const toClientList = forClient((message) => ({ ...message, views: (message.views as { audience?: unknown }[]).filter(isClientView) }));
+const toClientResult = forClient((message) => (isClientView(message.result as { audience?: unknown }) ? message : null));
+const toClientWritten = forClient((message) => (isClientView(message) ? message : null));
 
 const MEMBER = (visitor: VisitorInfo, webUrl: string, host?: string) => ({ state: AccountState.SignedIn, email: visitor.name, visitor: { role: visitor.role, kind: VisitorKind.Member, url: `${webUrl}${PROFILE_PATH}`, host } });
 
@@ -97,9 +113,9 @@ export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.Github]: Show.Nobody,
   [ToView.CloudState]: Show.Nobody,
   [ToView.Share]: Show.Nobody,
-  [ToView.DataList]: Show.Nobody,
-  [ToView.DataResult]: Show.Nobody,
-  [ToView.DataWritten]: Show.Nobody,
+  [ToView.DataList]: toClientList,
+  [ToView.DataResult]: toClientResult,
+  [ToView.DataWritten]: toClientWritten,
   [ToView.Settings]: Show.Nobody,
   [ToView.History]: Show.Nobody,
   [ToView.Logs]: Show.Editors,
