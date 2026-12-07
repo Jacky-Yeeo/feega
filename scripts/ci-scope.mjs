@@ -20,6 +20,9 @@ export const FIXTURES = [
 export const MODE_DIFF = 'diff';
 export const MODE_FULL = 'full';
 export const MODE_SMOKE = 'smoke';
+export const MODE_LINUX = 'linux';
+
+const RELEASE_BRANCH = 'main';
 
 const REPRESENTATIVE = ['react-css'];
 const EDITOR_FIXTURES = ['react-css', 'next-css', 'next-js', 'vue-css', 'sveltekit-css'];
@@ -94,15 +97,18 @@ export const scope = (files, mode) => {
 		relay ||= effect.relay;
 	}
 
-	return { matrix: matrixOf(fixtures, fullOs), unit, relay };
+	return { matrix: matrixOf(fixtures, fullOs && mode !== MODE_LINUX), unit, relay };
 };
 
-export const modeFor = ({ event, before, reachable, full }) => {
+export const modeFor = ({ event, before, reachable, full, target }) => {
 	if (event === 'workflow_dispatch') {
 		return full === 'true' ? MODE_FULL : MODE_SMOKE;
 	}
 	if (event === 'push' && (ZERO_SHA.test(before) || !reachable)) {
 		return MODE_FULL;
+	}
+	if (event === 'pull_request' && target !== RELEASE_BRANCH) {
+		return MODE_LINUX;
 	}
 	return MODE_DIFF;
 };
@@ -122,10 +128,10 @@ const changedFiles = (base, head) =>
 	git('diff', '--name-only', base, head).split('\n').filter(Boolean);
 
 const main = () => {
-	const [event, base, head, full = ''] = process.argv.slice(2);
+	const [event, base, head, full = '', target = ''] = process.argv.slice(2);
 	const reachable = !base || isReachable(base);
-	const mode = modeFor({ event, before: base ?? '', reachable, full });
-	const files = mode === MODE_DIFF ? changedFiles(base, head) : [];
+	const mode = modeFor({ event, before: base ?? '', reachable, full, target });
+	const files = mode === MODE_DIFF || mode === MODE_LINUX ? changedFiles(base, head) : [];
 	const result = scope(files, mode);
 
 	const lines = [

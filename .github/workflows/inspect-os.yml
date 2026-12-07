@@ -71,7 +71,8 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           FULL: ${{ inputs.full }}
-        run: node scripts/ci-scope.mjs "$EVENT" "$BASE" "$HEAD" "$FULL"
+          TARGET: ${{ github.base_ref }}
+        run: node scripts/ci-scope.mjs "$EVENT" "$BASE" "$HEAD" "$FULL" "$TARGET"
 
   unit:
     needs: scope
