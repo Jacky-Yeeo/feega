@@ -242,10 +242,14 @@ function render(doc) {
   sheetOf(doc).textContent = [...previewsOf(doc)].map(([source, css]) => ruleOf(source, css)).join('\n');
 }
 
-export function previewEdit(doc, { source, inner, text, style, state }) {
+export function previewEdit(doc, { source, inner, text, src, style, state }) {
   for (const element of sourcedIn(doc, source)) {
     if (typeof text === 'string') {
       element.textContent = text;
+    }
+    if (typeof src === 'string') {
+      element.removeAttribute('srcset');
+      element.setAttribute('src', src);
     }
   }
   const css = Object.fromEntries(Object.entries(style ?? {}).map(([name, value]) => [kebab(name), value]));

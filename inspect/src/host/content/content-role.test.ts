@@ -24,6 +24,14 @@ describe('content role', () => {
     expect(role.check({ kind: ToHost.ContentSubmit })).toEqual({ ok: true });
   });
 
+  it('lets a client undo a publish but never approve, reject or change the policy', () => {
+    expect(role.check({ kind: ToHost.ContentUndo, commit: 'abc1234' })).toEqual({ ok: true });
+    for (const kind of [ToHost.ContentApprove, ToHost.ContentReject, ToHost.ContentPolicy]) {
+      expect(role.check({ kind }).ok, kind).toBe(false);
+      expect(kindAllowed(kind), kind).toBe(false);
+    }
+  });
+
   it('lets a client ask for data views, the host decides which ones', () => {
     for (const kind of [ToHost.Data, ToHost.DataRun, ToHost.DataWrite]) {
       expect(role.check({ kind }), kind).toEqual({ ok: true });

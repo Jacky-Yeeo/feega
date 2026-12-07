@@ -15,6 +15,25 @@ const parsed = (text: string): Manifest => {
 };
 
 describe('parseManifest', () => {
+  it('keeps the publish block the agency wrote and survives a rewrite', () => {
+    const publish = { deploy: 'live', policy: { image: 'auto' } };
+
+    const manifest = parsed(manifestText({ publish }));
+
+    expect(manifest.publish).toEqual(publish);
+    expect(parsed(serializeManifest(manifest)).publish).toEqual(publish);
+  });
+
+  it('leaves publish out when the agency did not set it', () => {
+    expect(serializeManifest(parsed(manifestText()))).not.toContain('publish');
+  });
+
+  it('refuses a publish block with an unknown kind', () => {
+    const out = parseManifest(manifestText({ publish: { policy: { poem: 'auto' } } }));
+
+    expect(out.ok).toBe(false);
+  });
+
   it('reads fields in the order the agency wrote them', () => {
     const second: Field = { ...title, id: 'hero.subtitle', label: 'Subtitle', type: FieldType.Paragraph, at: 'index.html:13:7', tag: 'p' };
 

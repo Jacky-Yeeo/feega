@@ -1,7 +1,10 @@
 <script lang="ts">
   import ImageUp from '@lucide/svelte/icons/image-up';
   import Lock from '@lucide/svelte/icons/lock';
-  import { FormKind, type FormItem, type FormSection } from './page-form';
+  import type { AgentPresent, Present } from '../../../packages/share-protocol/src/frame';
+  import Byline from './Byline.svelte';
+  import { FormKind, Patch, type FormItem, type FormSection } from './page-form';
+  import { HISTORY_LABEL, agoOf, type Trail } from './page-trail';
 
   type Props = {
     title: string;
@@ -13,14 +16,31 @@
     onsrc: (item: FormItem, value: string) => void;
     onalt: (item: FormItem, value: string) => void;
     onupload: (item: FormItem, file: File) => void;
+    trailOf?: (item: FormItem) => Trail | null;
+    peers?: Present[];
+    agents?: AgentPresent[];
+    now?: number;
+    ontyping?: (item: FormItem, value: string) => void;
+    onpicture?: (item: FormItem, src: string) => void;
   };
 
-  let { title, sections, base, ready, uploads, onset, onsrc, onalt, onupload }: Props = $props();
+  let { title, sections, base, ready, uploads, onset, onsrc, onalt, onupload, trailOf = () => null, peers = [], agents = [], now = Date.now(), ontyping = () => undefined, onpicture = () => undefined }: Props = $props();
 
   let drafts = $state<Record<string, string>>({});
   let choosing = $state<string | null>(null);
   let dropping = $state<string | null>(null);
   let pickers = $state<Record<string, HTMLInputElement | null>>({});
+  let picked = $state<Record<string, { from: string; src: string }>>({});
+
+  const pictureOf = (item: FormItem) => (picked[item.key]?.from === item.value ? picked[item.key].src : preview(item.value));
+  const typing = (item: FormItem, value: string) => {
+    drafts[item.key] = value;
+    item.patch === Patch.Text && ontyping(item, value);
+  };
+  const showPicture = (item: FormItem, src: string) => {
+    picked[item.key] = { from: item.value, src };
+    onpicture(item, src);
+  };
 
   const shown = (item: FormItem) => drafts[item.key] ?? item.value;
   const finish = (item: FormItem, value: string) => {
@@ -32,19 +52,24 @@
   function chosen(item: FormItem, e: Event & { currentTarget: HTMLInputElement }) {
     const file = e.currentTarget.files?.[0];
     e.currentTarget.value = '';
-    file && onupload(item, file);
+    file && upload(item, file);
+  }
+
+  function upload(item: FormItem, file: File) {
+    showPicture(item, URL.createObjectURL(file));
+    onupload(item, file);
   }
 
   function dropped(item: FormItem, e: DragEvent) {
     e.preventDefault();
     dropping = null;
     const file = e.dataTransfer?.files[0];
-    file && onupload(item, file);
+    file && upload(item, file);
   }
 
   function keyed(item: FormItem, e: KeyboardEvent & { currentTarget: HTMLInputElement }) {
     e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur());
-    e.key === 'Escape' && (delete drafts[item.key], e.currentTarget.blur());
+    e.key === 'Escape' && ((e.currentTarget.value = item.value), delete drafts[item.key], item.patch === Patch.Text && ontyping(item, item.value), e.currentTarget.blur());
   }
 </script>
 
@@ -63,10 +88,14 @@
             <label for={`pf-${item.key}`}>{item.label}</label>
             {#if item.locked}<span class="lock" title="Set by the developer"><Lock size={10} />Set by the developer</span>{/if}
           </div>
+          {#if trailOf(item)}
+            {@const trail = trailOf(item)!}
+            <p class="trail" data-testid="field-trail" data-status={trail.status}><Byline name={trail.by} {peers} {agents} detail={`${agoOf(trail.time, now)}${trail.time ? ' · ' : ''}${HISTORY_LABEL[trail.status]}`} /></p>
+          {/if}
 
           {#if item.kind === FormKind.Image}
             <div class="picture" class:over={dropping === item.key} role="group" aria-label={item.label} ondragover={(e) => uploads && !item.locked && (e.preventDefault(), (dropping = item.key))} ondragleave={() => (dropping = null)} ondrop={(e) => uploads && !item.locked && dropped(item, e)}>
-              {#if item.value}<img src={preview(item.value)} alt={item.alt ?? ''} />{:else}<div class="blank"></div>{/if}
+              {#if item.value}<img src={pictureOf(item)} alt={item.alt ?? ''} />{:else}<div class="blank"></div>{/if}
               {#if !item.locked}
                 <div class="actions">
                   <button type="button" data-action="replace" aria-expanded={choosing === item.key} onclick={() => (choosing = choosing === item.key ? null : item.key)}>Replace</button>
@@ -81,7 +110,7 @@
             {#if choosing === item.key}
               <div class="choices" data-testid="form-choices">
                 {#each item.choices ?? [] as choice (choice)}
-                  <button type="button" class="choice" class:chosen={choice === item.value} data-choice={choice} title={choice} onclick={() => ((choosing = null), onsrc(item, choice))}><img src={preview(choice)} alt={choice} /></button>
+                  <button type="button" class="choice" class:chosen={choice === item.value} data-choice={choice} title={choice} onclick={() => ((choosing = null), showPicture(item, preview(choice)), onsrc(item, choice))}><img src={preview(choice)} alt={choice} /></button>
                 {:else}
                   <span class="hint">No pictures in the project yet. Upload one.</span>
                 {/each}
@@ -93,9 +122,9 @@
           {:else if item.kind === FormKind.Video}
             <input id={`pf-${item.key}`} class="input" type="text" disabled={item.locked} value={shown(item)} placeholder="Paste a video address" oninput={(e) => (drafts[item.key] = e.currentTarget.value)} onblur={(e) => (delete drafts[item.key], e.currentTarget.value !== item.value && onsrc(item, e.currentTarget.value))} onkeydown={(e) => keyed(item, e)} />
           {:else if item.kind === FormKind.Long}
-            <textarea id={`pf-${item.key}`} class="input" rows="4" disabled={item.locked} value={shown(item)} oninput={(e) => (drafts[item.key] = e.currentTarget.value)} onblur={(e) => finish(item, e.currentTarget.value)}></textarea>
+            <textarea id={`pf-${item.key}`} class="input" rows="4" disabled={item.locked} value={shown(item)} oninput={(e) => typing(item, e.currentTarget.value)} onblur={(e) => finish(item, e.currentTarget.value)}></textarea>
           {:else}
-            <input id={`pf-${item.key}`} class="input" type="text" disabled={item.locked} value={shown(item)} oninput={(e) => (drafts[item.key] = e.currentTarget.value)} onblur={(e) => finish(item, e.currentTarget.value)} onkeydown={(e) => keyed(item, e)} />
+            <input id={`pf-${item.key}`} class="input" type="text" disabled={item.locked} value={shown(item)} oninput={(e) => typing(item, e.currentTarget.value)} onblur={(e) => finish(item, e.currentTarget.value)} onkeydown={(e) => keyed(item, e)} />
           {/if}
         </div>
       {/each}
@@ -106,6 +135,10 @@
 </div>
 
 <style>
+  .trail {
+    margin: 0 0 4px;
+  }
+
   .form {
     display: grid;
     align-content: start;

@@ -239,3 +239,29 @@ describe('undo keys from the page', () => {
     expect(heard).toEqual([{ key: 'z', meta: true, shift: true }]);
   });
 });
+
+describe('typing preview', () => {
+  const posted = () => {
+    pageWindow();
+    const sent: unknown[] = [];
+    const frame = { src: `${ORIGIN}/`, contentWindow: { postMessage: (message: unknown) => sent.push(message) } } as unknown as HTMLIFrameElement;
+
+    return { sent, bridge: pageBridge(() => frame, {} as never) };
+  };
+
+  it('sends typed text for the element, nothing else', () => {
+    const { sent, bridge } = posted();
+
+    bridge.previewText({ file: 'index.html', line: 20, col: 11 }, 'Ship');
+
+    expect(sent).toEqual([{ type: 'feega:preview', source: 'index.html:20:11', text: 'Ship' }]);
+  });
+
+  it('sends a chosen picture for the element', () => {
+    const { sent, bridge } = posted();
+
+    bridge.previewSrc({ file: 'index.html', line: 5, col: 3 }, 'blob:x');
+
+    expect(sent).toEqual([{ type: 'feega:preview', source: 'index.html:5:3', src: 'blob:x' }]);
+  });
+});
