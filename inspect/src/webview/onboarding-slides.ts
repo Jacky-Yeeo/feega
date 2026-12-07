@@ -44,8 +44,8 @@ export const SLIDES: Slide[] = [
   {
     step: OnboardingStep.SignIn,
     icon: PixelIcon.SignIn,
-    title: 'sign in (optional)',
-    body: 'Everything works without an account. Signing in connects Feega to your account.'
+    title: 'sign in',
+    body: 'Optional. Everything works without an account, and signing in connects Feega to your account.'
   },
   {
     step: OnboardingStep.LiveShare,

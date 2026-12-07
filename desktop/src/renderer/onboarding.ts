@@ -130,7 +130,7 @@ const signInBody = ({ state, deps }: Ctx) => {
   if (state.signingIn) {
     return [pill('Waiting for the browser…', 'waiting', () => undefined), pill('cancel', 'ghost small', run(() => deps.cancelSignIn()))];
   }
-  return [pill('Sign in to Feega', 'primary', run(() => deps.signIn())), el('button', { class: 'onb-skip', text: 'Skip & start designing', on: () => leave(deps) })];
+  return [pill('Sign in to Feega →', 'primary', run(() => deps.signIn())), el('button', { class: 'onb-skip', text: 'Skip & start designing', on: () => leave(deps) })];
 };
 
 const none = () => [];
