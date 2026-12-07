@@ -1,4 +1,15 @@
 export const TOUR_PATH = '/welcome';
+export const REPLAY_PARAM = 'replay';
+export const TOUR_REPLAY_PATH = `${TOUR_PATH}?${REPLAY_PARAM}=1`;
+
+export enum TourMode {
+  First = 'first',
+  Replay = 'replay'
+}
+
+export function tourModeOf(url: URL): TourMode {
+  return url.searchParams.has(REPLAY_PARAM) ? TourMode.Replay : TourMode.First;
+}
 
 export enum TourStatus {
   Completed = 'completed',

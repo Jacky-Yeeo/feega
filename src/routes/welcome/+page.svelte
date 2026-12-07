@@ -5,7 +5,7 @@
   import FeegaMark from '$lib/components/FeegaMark.svelte';
   import DownloadCard from '$lib/components/app/DownloadCard.svelte';
   import { GITHUB_URL, SOCIAL_LINKS } from '../../../packages/site-theme/social.mjs';
-  import { STEP_TEXT, TOUR_STEPS, TourStatus, TourStep } from '$lib/onboarding/tour';
+  import { STEP_TEXT, TOUR_STEPS, TourMode, TourStatus, TourStep } from '$lib/onboarding/tour';
 
   const PEOPLE = [
     { initials: 'AB', color: 'var(--sx-accent)' },
@@ -13,7 +13,11 @@
     { initials: 'G', color: 'var(--sx-grey-3)' }
   ];
 
+  let { data } = $props();
+
   let index = $state(0);
+
+  const finishAction = $derived(data.mode === TourMode.Replay ? '?/finish&replay=1' : '?/finish');
 
   const step = $derived(TOUR_STEPS[index]);
   const last = $derived(index === TOUR_STEPS.length - 1);
@@ -24,7 +28,7 @@
 <main class="page" data-testid="tour">
   <header>
     <span class="brand"><FeegaMark size={22} />feega</span>
-    <form method="POST" action="?/finish" use:enhance>
+    <form method="POST" action={finishAction} use:enhance>
       <input type="hidden" name="status" value={TourStatus.Dismissed} />
       <button class="skip" type="submit" data-testid="tour-skip">{$_('tour.skip')}</button>
     </form>
@@ -87,7 +91,7 @@
   <footer>
     <span class="dots">{#each TOUR_STEPS as id, i (id)}<i class:on={i === index}></i>{/each}</span>
     {#if last}
-      <form method="POST" action="?/finish" use:enhance>
+      <form method="POST" action={finishAction} use:enhance>
         <input type="hidden" name="status" value={TourStatus.Completed} />
         <button class="next" type="submit" data-testid="tour-done">{$_('tour.done')}</button>
       </form>
