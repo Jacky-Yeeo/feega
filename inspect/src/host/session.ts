@@ -42,7 +42,7 @@ import { searchProject } from './share/project-search';
 import { Access, protectedPath } from '../../../packages/share-protocol/src/file-path';
 import { AskKind } from '../../../packages/share-protocol/src/ask';
 import { appStateOf } from './share/page-answers';
-import { shareSession } from './share/share-session';
+import { SignedIn, shareSession } from './share/share-session';
 import { copyImage } from './image-copy';
 import { viewOf } from './design-view';
 import { fileEdits, type Snapshot, type Written } from './file-edits';
@@ -627,7 +627,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     status: () => ({ project: basename(workspace), devServer: running ? 'up' : 'down', paused: agentSteps.paused(), changes: edits.history().length }),
     agent: agentSteps
   });
-  const sharing = shareSession({ platform, workspace, appUrl: () => running?.url ?? null, projectId: projects.projectId, repo: async () => (await projectFactsOf(execGit, workspace, null)).repo, appState: appStateOf, upgradeShown: () => usage?.track(UsageKind.ShareAction, { action: 'upgrade_shown' }), hostAnswers: liveAnswers, post: (message) => (message.kind === ToView.AgentPresence && agentSteps.seen(message.agents), post(message)) });
+  const sharing = shareSession({ platform, workspace, appUrl: () => running?.url ?? null, projectId: projects.projectId, repo: async () => (await projectFactsOf(execGit, workspace, null)).repo, appState: appStateOf, upgradeShown: () => usage?.track(UsageKind.ShareAction, { action: 'upgrade_shown' }), signIn: async () => ((await startSignIn()) ? SignedIn.Yes : SignedIn.No), hostAnswers: liveAnswers, post: (message) => (message.kind === ToView.AgentPresence && agentSteps.seen(message.agents), post(message)) });
 
   const postAccount = (state: AccountState, email?: string) => {
     signedIn = state === AccountState.SignedIn;
@@ -639,9 +639,9 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await postAccount(account ? AccountState.SignedIn : AccountState.SignedOut, account?.user.email);
   }
 
-  async function startSignIn() {
+  async function startSignIn(): Promise<boolean> {
     if (signing) {
-      return;
+      return false;
     }
     usage?.track(UsageKind.SignInPrompted);
     signing = new AbortController();
@@ -650,7 +650,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     signing = null;
     if (outcome.end !== SignInEnd.Done) {
       await postAccount(AccountState.Cancelled);
-      return;
+      return false;
     }
     await platform.account.write(outcome.account);
     usage?.signedIn();
@@ -659,6 +659,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await github.show();
     await sharing.show();
     await platform.notify(`Signed in as ${outcome.account.user.email}`);
+    return true;
   }
 
   async function showNotices() {

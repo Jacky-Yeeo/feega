@@ -26,6 +26,7 @@ import { MENU_HASH, MenuState } from '../main/menu-layer';
 import { NoticeAction, noticeFor, noticeKey } from './update-notice';
 
 type Bridge = {
+  platform: string;
   state: () => Promise<ShellState>;
   signIn: () => Promise<void>;
   cancelSignIn: () => Promise<void>;
@@ -68,6 +69,7 @@ type Bridge = {
 };
 
 const bridge = (window as unknown as { feega: Bridge }).feega;
+document.documentElement.dataset.platform = bridge.platform;
 const bar = document.getElementById('bar') as HTMLElement;
 const main = document.getElementById('main') as HTMLElement;
 
@@ -162,7 +164,7 @@ const accountChip = (state: ShellState) => {
 
 const menuRow = (label: string, on: () => void, hint = '') => el('button', { class: 'row', on }, el('span', { text: label }), el('span', { class: 'hint', text: hint }));
 
-const shortcuts = () => platformRow(document.documentElement.dataset.platform ?? '').shortcuts;
+const shortcuts = () => platformRow(bridge.platform).shortcuts;
 
 const UPDATE_HINTS: Record<UpdateState, string> = {
   [UpdateState.Idle]: '',
@@ -549,7 +551,7 @@ const rerender = () => {
   }
 };
 
-const homeHost = desktopHost(bridge, document.documentElement.dataset.platform ?? '');
+const homeHost = desktopHost(bridge, bridge.platform);
 applyChrome(document.documentElement.style, homeHost);
 const homeNav = { newProject: () => showRoute(Route.NewProject), home: () => showRoute(Route.Home) };
 const homeOptions = { kicker: 'feega desktop', lead: null, folder: FolderEntry.Native };
