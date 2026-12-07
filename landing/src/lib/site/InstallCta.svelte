@@ -2,11 +2,11 @@
   import { onMount } from 'svelte';
   import { secondaryCtas, starCta } from './install';
   import { detectOs, downloadFor, Os } from './desktop-download';
-  import { DOWNLOAD_PATH } from './links';
+  import { SIGN_IN_URL } from './links';
   import InstallMenu from './InstallMenu.svelte';
   import { eventAttrs } from './analytics/attrs';
 
-  let { id }: { id: string } = $props();
+  let { id, place }: { id: string; place: string } = $props();
 
   let os = $state(Os.Unknown);
 
@@ -23,7 +23,8 @@
 
 <div class="install" data-agent-id={id}>
   <div class="buttons">
-    <InstallMenu {download} place={id} />
+    <div class="desktop"><InstallMenu {download} place={id} /></div>
+    <a class="signin" href={SIGN_IN_URL} {...eventAttrs('sign_in_click', { place })}>sign in for free</a>
     <a class="star" href={starCta.href} {...eventAttrs('github_click', { place: id })}>{starCta.label}</a>
   </div>
   <p class="more">
@@ -49,6 +50,31 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 10px;
+  }
+
+  .signin {
+    display: none;
+    align-items: center;
+    min-height: 48px;
+    line-height: 1;
+    padding: 0 26px;
+    border-radius: 999px;
+    background: #fff;
+    color: #000;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  @media (max-width: 809.98px) {
+    .desktop {
+      display: none;
+    }
+
+    .signin {
+      display: flex;
+    }
   }
 
   .star {
