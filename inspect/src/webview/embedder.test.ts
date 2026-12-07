@@ -104,17 +104,6 @@ describe('embeddedLink', () => {
     expect(got).toEqual([answer]);
   });
 
-  it('answers a question of the embedder to the embedder alone', () => {
-    const { own, parent, posted } = frames('http://localhost:4710');
-    const { link, sent } = socket();
-    const answer = { kind: ToHost.AgentAnswer, id: 1, png: null, text: 'src/App.svelte:4:2' } as HostMessage;
-
-    embeddedLink(link, own as unknown as Window, parent as unknown as Window).send(answer);
-
-    expect(sent).toEqual([]);
-    expect(posted).toEqual([answer]);
-  });
-
   it('takes a question from the embedder and from nobody else', () => {
     const { own, parent, deliver } = frames('http://localhost:4710');
     const { link } = socket();
@@ -183,5 +172,33 @@ describe('embeddedLink', () => {
 
     expect(sent).toEqual([{ kind: ToHost.Ready }]);
     expect(posted).toEqual([{ kind: ToHost.Ready }]);
+  });
+});
+
+describe('agent answers', () => {
+  it('go back to the host when the host asked', () => {
+    const { own, parent, posted } = frames('http://localhost:4710');
+    const { link, sent, handlers } = socket();
+    const embedded = embeddedLink(link, own as unknown as Window, parent as unknown as Window);
+    embedded.listen(() => undefined);
+
+    handlers.forEach((h) => h({ kind: ToView.AgentAsk, id: 7, ask: AgentAsk.Context, selection: false }));
+    embedded.send({ kind: ToHost.AgentAnswer, id: 7, png: null, text: 'page /about' });
+
+    expect(sent).toEqual([{ kind: ToHost.AgentAnswer, id: 7, png: null, text: 'page /about' }]);
+    expect(posted).toEqual([]);
+  });
+
+  it('go to the embedder when the embedder asked', () => {
+    const { own, parent, posted, deliver } = frames('http://localhost:4710');
+    const { link, sent } = socket();
+    const embedded = embeddedLink(link, own as unknown as Window, parent as unknown as Window);
+    embedded.listen(() => undefined);
+
+    deliver({ kind: ToView.AgentAsk, id: 3, ask: AgentAsk.Context, selection: false }, parent);
+    embedded.send({ kind: ToHost.AgentAnswer, id: 3, png: null, text: 'x' });
+
+    expect(posted).toEqual([{ kind: ToHost.AgentAnswer, id: 3, png: null, text: 'x' }]);
+    expect(sent).toEqual([]);
   });
 });
