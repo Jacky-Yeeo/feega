@@ -6,7 +6,7 @@
 </script>
 
 <div class="hero" data-testid="share-hero" aria-hidden="true">
-  <span class="target"></span>
+  <span class="target"><span class="word">Pricing</span><i class="handle tl"></i><i class="handle tr"></i><i class="handle bl"></i><i class="handle br"></i></span>
   {#each PEERS as peer (peer.name)}
     <span class="peer {peer.side}" data-testid="share-peer">
       <svg viewBox="0 0 16 16"><path d="M2 1.5 13.5 7 8 8.3 5.8 14z" /></svg>
@@ -34,7 +34,29 @@
     background: var(--ui-panel);
     box-shadow: 0 0 0 1.5px var(--ui-accent);
     transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
   }
+
+  .word {
+    color: var(--ui-text);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+
+  .handle {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    background: var(--ui-panel);
+    box-shadow: 0 0 0 1.5px var(--ui-accent);
+  }
+
+  .tl { top: -3px; left: -3px; }
+  .tr { top: -3px; right: -3px; }
+  .bl { bottom: -3px; left: -3px; }
+  .br { bottom: -3px; right: -3px; }
 
   .peer {
     position: absolute;

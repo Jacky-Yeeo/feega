@@ -10,7 +10,7 @@
   import PersonFace from './PersonFace.svelte';
   import ShareHero from './ShareHero.svelte';
   import ShareQr from './ShareQr.svelte';
-  import { Head, LIVE_LINK_EXPLAINER, LIVE_LINK_NAME, ORG_NEEDS_PLAN, PopoverState, SignInLabel, ctaOf, expiryLabel, headOf, openedBy, otherRole, pitchOf, popoverOf, roleLabel, roleToggleLabel, statusOf, visibilityLabel } from './share-view';
+  import { Head, LIVE_LINK_NAME, ORG_NEEDS_PLAN, PopoverState, SignInLabel, ctaOf, expiryLabel, headOf, otherRole, pitchOf, popoverOf, roleLabel, roleToggleLabel, statusOf, visibilityLabel } from './share-view';
 
   type ShareView = Extract<ViewMessage, { kind: ToView.Share }>;
 
@@ -100,13 +100,13 @@
           <button type="button" class="icon" aria-label="Open in a browser" title="Open in a browser" data-testid="share-open" onclick={() => share.url && onopen(share.url)}><ExternalLink size={13} /></button>
           <CopyButton text={share.url ?? ''} label="Copy link" testid="share-copy" />
         </div>
-        {#if share.url}<ShareQr url={share.url} />{/if}
-        <p class="note small" data-testid="share-kind">{LIVE_LINK_EXPLAINER}</p>
-        <p class="note small" data-testid="share-opened-by">{openedBy(share.visibility)}</p>
-        <dl>
-          <dt>Who can open</dt><dd>{visibilityLabel(share.visibility)}</dd>
-          <dt>Ends</dt><dd>{expiryLabel(share.expiresAt)}</dd>
-        </dl>
+        <div class="row qr-row">
+          {#if share.url}<ShareQr url={share.url} />{/if}
+          <dl>
+            <dt>Who can open</dt><dd>{visibilityLabel(share.visibility)}</dd>
+            <dt>Ends</dt><dd>{expiryLabel(share.expiresAt)}</dd>
+          </dl>
+        </div>
         <h3 class="part">Who is here</h3>
         <ul class="people" data-testid="share-visitors">
           {#each share.visitors as person (person.userId)}
@@ -249,6 +249,11 @@
   .big {
     height: 36px;
     font-size: var(--ui-text-sm);
+  }
+
+  .qr-row {
+    align-items: flex-start;
+    gap: 12px;
   }
 
   .link {
