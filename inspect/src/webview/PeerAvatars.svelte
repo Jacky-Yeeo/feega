@@ -62,7 +62,6 @@
   }
 
   .avatar.invite {
-    margin-left: 4px;
     background: #ff5100;
     color: #fff;
     cursor: pointer;
