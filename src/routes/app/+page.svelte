@@ -1,6 +1,7 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n';
   import AppHead from '$lib/components/app/AppHead.svelte';
+  import DownloadCard from '$lib/components/app/DownloadCard.svelte';
   import ConnectClaude from '$lib/components/app/ConnectClaude.svelte';
   import ProjectCard from '$lib/components/app/ProjectCard.svelte';
   import { NEW_PROJECT_PATH } from '$lib/projects/paths';
@@ -22,7 +23,11 @@
 <div class="page" data-testid="projects">
   <AppHead title={$_('app.projects.title')} />
 
-  <div class="starts">
+  {#if !data.projects.length}
+    <div class="download" data-testid="download-first"><DownloadCard /></div>
+  {/if}
+
+  <div class="starts" class:secondary={!data.projects.length}>
     <a class="start new" href={NEW_PROJECT_FLOW_PATH} data-testid="start-new">
       <span class="logos">
         {#each LOGOS as path (path)}
@@ -71,6 +76,29 @@
     grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
     gap: 14px;
     margin-bottom: 14px;
+  }
+
+  .download {
+    margin-bottom: 14px;
+  }
+
+  @media (min-width: 720px) {
+    .download {
+      display: none;
+    }
+  }
+
+  @media (max-width: 719.98px) {
+    .secondary .start {
+      min-height: 0;
+      gap: 16px;
+      padding: 16px 20px;
+      opacity: 0.85;
+    }
+
+    .secondary .name {
+      font-size: 20px;
+    }
   }
 
   .start {
