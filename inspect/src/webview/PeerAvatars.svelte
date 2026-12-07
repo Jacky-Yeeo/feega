@@ -20,7 +20,7 @@
       <button type="button" class="avatar" class:jump={!!(avatar.selection || avatar.view)} style={`--peer:${avatar.colour}`} data-tip={avatar.title} aria-label={avatar.title} data-testid="peer-avatar" onclick={() => pick(avatar)}>{#if avatar.image}<img src={avatar.image} alt="" referrerpolicy="no-referrer" />{:else}{avatar.initials}{/if}</button>
     {/each}
     {#if view.more}<span class="avatar more" data-testid="peer-more">+{view.more}</span>{/if}
-    {#if oninvite}<button type="button" class="avatar invite" data-tip="Invite people" aria-label="Invite people" data-testid="peer-invite" onclick={oninvite}>+</button>{/if}
+    {#if oninvite}<button type="button" class="avatar invite" data-tip="Invite people" aria-label="Invite people" data-testid="peer-invite" onclick={oninvite}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9" /></svg></button>{/if}
   </div>
 
 <style>
@@ -63,17 +63,23 @@
 
   .avatar.invite {
     margin-left: 4px;
-    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ui-text) 35%, transparent);
-    background: var(--ui-panel);
-    color: var(--ui-text);
-    font-size: 14px;
-    font-weight: 500;
+    background: #ff5100;
+    color: #fff;
     cursor: pointer;
+    transition: transform 120ms ease, filter 120ms ease;
+  }
+
+  .avatar.invite svg {
+    width: 11px;
+    height: 11px;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
   }
 
   .avatar.invite:hover {
-    border-color: var(--ui-accent);
-    color: var(--ui-accent);
+    filter: brightness(1.1);
+    transform: scale(1.06);
   }
 
   .avatar.more {
