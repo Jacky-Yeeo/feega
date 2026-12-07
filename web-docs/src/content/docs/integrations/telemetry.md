@@ -82,7 +82,7 @@ Sent once per session with `project_detected`.
 | `ai_config_changed` | A model or effort was picked in an AI chat. | `agent`, `category` (`model` or `thought_level`), `choice` (the value id the agent lists, such as a model id) |
 | `ai_message_sent`, `ai_first_response` | A message was sent; the first reply arrived. | `agent`; first response: `duration_ms` |
 | `ai_tool_call`, `ai_permission`, `ai_cancel`, `ai_session_error` | Agent activity. | `agent`; permission: `outcome` (`allow` or `reject`); error: `error_class` (`agent_not_installed`, `agent_not_logged_in`, `agent_rate_limited`, `agent_timeout`, `agent_spawn_failed`, `agent_protocol`, `agent_crashed`, `agent_network`, `agent_failed`) and `error_hint`: the first line the agent wrote before it failed, cut to 120 characters, with paths, URLs, emails and numbers removed |
-| `onboarding_started`, `onboarding_step`, `onboarding_finished`, `onboarding_skipped` | Onboarding progress. | `step` (`welcome`, `agent`, `agents`, `sign_in`, `support`), `outcome` (`viewed`, `completed`, `skipped`), `choice` (`mcp`, when the MCP setup command is copied) |
+| `onboarding_started`, `onboarding_step`, `onboarding_finished`, `onboarding_skipped` | Onboarding progress. | `step` (`welcome`, `agent`, `local_agents`, `agents`, `sign_in`, `live_share`, `relay`, `support`), `outcome` (`viewed`, `completed`, `skipped`), `choice` (`mcp`, when the MCP setup command is copied) |
 | `sign_in_prompted`, `sign_in`, `sign_out` | Account prompts and changes. | |
 | `share_action`, `cloud_action` | Share and Feega Cloud use. | `action` |
 | `mcp_tool_call` | An MCP tool was called. | `tool` (the tool name only) |

@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Onboarding, OnboardingOutcome, ToHost, ToView, type HostMessage, type ViewMessage } from '../messages';
-import { deviceOnboardingStore, fileOnboardingStore, globalStateOnboardingStore, memoryOnboardingStore, type OnboardingStore } from './onboarding';
+import { deviceOnboardingStore, fileOnboardingStore, globalStateOnboardingStore, memoryOnboardingStore, terminalOnboardingStore, type OnboardingStore } from './onboarding';
+import { Editor, SURFACE_ENV } from './usage';
 import type { Platform } from './platform';
 import { inspectSession } from './session';
 
@@ -48,10 +49,9 @@ describe('the file onboarding store', () => {
   });
 });
 
-function setup() {
+function setup(onboarding: OnboardingStore = memoryOnboardingStore()) {
   const sent: ViewMessage[] = [];
   let handle: (m: HostMessage) => unknown = () => undefined;
-  const onboarding = memoryOnboardingStore();
   const platform = {
     version: '1',
     launcher: '',
@@ -92,6 +92,16 @@ describe('onboarding in the session', () => {
     await t.until(() => states(t.sent).length > 0);
 
     expect(await t.onboarding.read()).toBe(Onboarding.Seen);
+    expect(states(t.sent)).toEqual([Onboarding.Seen]);
+  });
+});
+
+describe('onboarding inside the desktop app', () => {
+  it('ready asks the editor view to stay quiet even on a new device', async () => {
+    const t = setup(terminalOnboardingStore({ [SURFACE_ENV]: Editor.Desktop }));
+    t.send({ kind: ToHost.Ready });
+    await t.until(() => states(t.sent).length > 0);
+
     expect(states(t.sent)).toEqual([Onboarding.Seen]);
   });
 });
