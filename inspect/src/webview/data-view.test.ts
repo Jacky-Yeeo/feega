@@ -8,7 +8,7 @@ const rows: Row[] = [
   { name: 'Cy', n: null, at: '2026-01-03' }
 ];
 
-const result = (over: Partial<DataResult>): DataResult => ({ id: 'a', title: 'A', description: '', shape: Shape.Table, show: { shape: Shape.Table }, mode: ViewMode.Read, source: SourceKind.Files, rows, at: 0, ...over });
+const result = (over: Partial<DataResult>): DataResult => ({ id: 'a', title: 'A', description: '', shape: Shape.Table, show: { shape: Shape.Table }, mode: ViewMode.Read, source: SourceKind.Files, rows, total: rows.length, at: 0, ...over });
 
 describe('data-view', () => {
   it('uses declared columns, else the first row keys', () => {

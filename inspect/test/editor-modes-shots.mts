@@ -65,9 +65,7 @@ await page.setViewportSize({ width: 1440, height: HEIGHT });
 await page.waitForTimeout(400);
 
 await page.locator('[data-testid=data-mode]').click();
-await page.locator('[data-testid=data-ask]').waitFor();
-await page.screenshot({ path: join(SHOTS, 'data-menu-1440.png'), clip: { x: 0, y: 0, width: 720, height: 200 } });
-await page.locator('[data-testid=data-ask]').click();
+await page.locator('[data-testid=data-screen]').waitFor();
 await page.locator('[data-testid=data-panel]').waitFor();
 await page.screenshot({ path: join(SHOTS, 'data-mode-1440.png') });
 

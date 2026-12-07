@@ -1764,3 +1764,7 @@ Segnale: lo storage snapshot Vercel arriva a 30 GB con 3 snapshot necessari; tes
 vecchie basi restano vivi 30 giorni. Mossa: i sandbox di progetto sono non persistenti (nessuno
 snapshot allo stop), il reaper cancella ogni snapshot tranne la base oltre un'ora, e ogni sandbox di
 prova si elimina con `deleteOrphanSnapshots`. Lo stato sta in `/app/admin/stats/sandboxes`.
+
+## A Svelte effect that reads a prop object re-runs on every new object
+
+**Signal:** a panel resets its draft, sort or open sheet each time the host re-posts the same view; or the page freezes (an `$effect` that reads and writes the same `$state` through a function that returns a fresh object each time). **Cause:** `result.id` inside `$effect` tracks `result`, and so does anything else the body reads from it, so a refresh with the same id still re-runs the effect. **Move:** read the id through a `$derived` (it only changes when the value does), wrap the body in `untrack`, and make a settling function return its input when nothing changed.

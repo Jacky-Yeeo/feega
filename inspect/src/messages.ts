@@ -659,7 +659,7 @@ export type HostMessage =
   | { kind: ToHost.ContentSubmit; note?: string }
   | { kind: ToHost.ContentMake; at: string; label?: string; group?: string }
   | { kind: ToHost.Data }
-  | { kind: ToHost.DataRun; id: string }
+  | { kind: ToHost.DataRun; id: string; limit?: number }
   | { kind: ToHost.DataWrite; id: string; key: Cell; column: string; value: Cell; confirmed: boolean }
   | { kind: ToHost.LibraryList }
   | { kind: ToHost.Routes }
@@ -741,7 +741,7 @@ export type ViewMessage =
   | { kind: ToView.ContentSaved; id: string; ok: boolean; reason?: string }
   | { kind: ToView.DataList; views: DataSummary[] }
   | { kind: ToView.DataResult; result: DataResult }
-  | { kind: ToView.DataWritten; id: string; ok: boolean; reason?: string }
+  | { kind: ToView.DataWritten; id: string; key: Cell; column: string; ok: boolean; reason?: string }
   | { kind: ToView.Routes; routes: PageRoute[] }
   | { kind: ToView.Components; components: ComponentRow[] }
   | { kind: ToView.ComponentExamples; file: string; name: string; examples: ComponentExample[] }

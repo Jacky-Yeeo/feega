@@ -89,4 +89,11 @@ describe('parseView', () => {
     const write = { table: 't', key: 'id', columns: ['published'] };
     expect(ok({ title: 'x', source: pg, show: table, write }).write).toBeUndefined();
   });
+
+  it('accepts declared column types and rejects a wrong one', () => {
+    const write = { table: 't', key: 'id', columns: ['seen'], types: { seen: 'date' } };
+    expect(ok({ title: 'x', source: pg, show: table, mode: 'write', write }).write?.types).toEqual({ seen: 'date' });
+    expect(problem({ title: 'x', source: pg, show: table, mode: 'write', write: { ...write, types: { seen: 'blob' } } })).toMatch(/write.types.seen/);
+    expect(problem({ title: 'x', source: pg, show: table, mode: 'write', write: { ...write, types: { other: 'text' } } })).toMatch(/write.types.other/);
+  });
 });

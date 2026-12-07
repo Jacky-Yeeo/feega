@@ -107,6 +107,33 @@ describe('dataHost', () => {
     expect(results(posted)[0].rows).toEqual([{ n: 1 }]);
   });
 
+  describe('paging', () => {
+    const many = Array.from({ length: 450 }, (_, id) => ({ id, published: false }));
+
+    it('posts one page and the total, and more when asked', async () => {
+      const root = await project({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/a.json`]: testimonials });
+      const { send, posted } = rig(root, many);
+      await send({ kind: ToHost.DataRun, id: 'a' });
+      await send({ kind: ToHost.DataRun, id: 'a', limit: 400 });
+      expect(results(posted).map((r) => [r.rows.length, r.total])).toEqual([[200, 450], [400, 450]]);
+    });
+
+    it('never posts more than the hard cap', async () => {
+      const root = await project({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/a.json`]: testimonials });
+      const { send, posted } = rig(root, Array.from({ length: 6000 }, (_, id) => ({ id })));
+      await send({ kind: ToHost.DataRun, id: 'a', limit: 999999 });
+      expect(results(posted)[0].rows).toHaveLength(5000);
+    });
+
+    it('keeps the page size when a write refreshes the rows', async () => {
+      const root = await project({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/a.json`]: testimonials });
+      const { send, posted } = rig(root, many);
+      await send({ kind: ToHost.DataRun, id: 'a', limit: 400 });
+      await send({ kind: ToHost.DataWrite, id: 'a', key: 1, column: 'published', value: true, confirmed: true });
+      expect(results(posted).map((r) => r.rows.length)).toEqual([400, 400]);
+    });
+  });
+
   describe('writes', () => {
     const change = { kind: ToHost.DataWrite, id: 'a', key: 1, column: 'published', value: true } as const;
 
@@ -114,7 +141,7 @@ describe('dataHost', () => {
       const root = await project({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/a.json`]: testimonials });
       const { send, posted, queries } = rig(root);
       await send({ ...change, confirmed: false });
-      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', ok: false, reason: 'Confirm the change to write it' });
+      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'published', ok: false, reason: 'Confirm the change to write it' });
       expect(queries).toEqual([]);
     });
 
@@ -124,7 +151,7 @@ describe('dataHost', () => {
       await send({ ...change, confirmed: true });
       expect(queries[0]).toEqual({ sql: 'UPDATE "testimonials" SET "published" = $1 WHERE "id" = $2', mode: ViewMode.Write, params: [true, 1] });
       expect(queries[1].mode).toBe(ViewMode.Read);
-      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', ok: true });
+      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'published', ok: true });
       expect(results(posted)).toHaveLength(1);
     });
 
@@ -132,7 +159,7 @@ describe('dataHost', () => {
       const root = await project({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/a.json`]: testimonials });
       const { send, posted, queries } = rig(root);
       await send({ ...change, column: 'body', confirmed: true });
-      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', ok: false, reason: 'The view does not allow editing "body"' });
+      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'body', ok: false, reason: 'The view does not allow editing "body"' });
       expect(queries).toEqual([]);
     });
 
@@ -140,8 +167,45 @@ describe('dataHost', () => {
       const root = await project({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/a.json`]: { ...testimonials, mode: 'read' } });
       const { send, posted, queries } = rig(root);
       await send({ ...change, confirmed: true });
-      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', ok: false, reason: 'This view is read-only' });
+      expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'published', ok: false, reason: 'This view is read-only' });
       expect(queries).toEqual([]);
+    });
+
+    describe('column types', () => {
+      const typed = { ...testimonials, write: { table: 'testimonials', key: 'id', columns: ['published', 'quote', 'stars', 'seen'], types: { seen: 'date' } } };
+
+      async function attempt(column: string, value: unknown) {
+        const root = await project({ '.env': 'DATABASE_URL=postgres://x/y', [`${VIEWS}/a.json`]: typed });
+        const out = rig(root);
+        await out.send({ kind: ToHost.DataWrite, id: 'a', key: 1, column, value, confirmed: true } as never);
+
+        return out;
+      }
+
+      it('writes text, numbers, booleans and dates as parameters', async () => {
+        for (const [column, value] of [['quote', 'Nice'], ['stars', 5], ['published', true], ['seen', '2026-12-07']] as const) {
+          const { queries } = await attempt(column, value);
+          expect(queries[0].params).toEqual([value, 1]);
+        }
+      });
+
+      it('writes a cleared cell as null', async () => {
+        const { queries } = await attempt('seen', null);
+        expect(queries[0].params).toEqual([null, 1]);
+      });
+
+      it('refuses a date column given something that is not a date, touching nothing', async () => {
+        const { posted, queries } = await attempt('seen', 'tomorrow');
+        expect(posted).toContainEqual({ kind: ToView.DataWritten, id: 'a', key: 1, column: 'seen', ok: false, reason: '"seen" expects a date such as 2026-12-07' });
+        expect(queries).toEqual([]);
+      });
+
+      it('refuses an object, an array and a non-finite number', async () => {
+        for (const value of [{ a: 1 }, [1], Number.NaN]) {
+          const { queries } = await attempt('stars', value);
+          expect(queries).toEqual([]);
+        }
+      });
     });
   });
 });

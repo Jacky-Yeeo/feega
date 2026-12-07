@@ -1,3 +1,6 @@
+export const ROW_PAGE = 200;
+export const ROW_MAX = 5000;
+
 export enum SourceKind {
   Postgres = 'postgres',
   Http = 'http',
@@ -47,7 +50,14 @@ export type ShowSpec = {
   sort?: string;
 };
 
-export type WriteSpec = { table: string; key: string; columns: string[] };
+export enum ColumnType {
+  Text = 'text',
+  Number = 'number',
+  Boolean = 'boolean',
+  Date = 'date'
+}
+
+export type WriteSpec = { table: string; key: string; columns: string[]; types?: Record<string, ColumnType> };
 
 export type SourceSpec =
   | { kind: SourceKind.Postgres; urlEnv: string; query: string }
@@ -69,6 +79,7 @@ export type DataResult = {
   mode: ViewMode;
   source: SourceKind;
   rows: Row[];
+  total: number;
   at: number;
   write?: WriteSpec;
   highlight?: HighlightSpec;

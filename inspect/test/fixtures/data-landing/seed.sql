@@ -3,6 +3,7 @@ create table if not exists waitlist (
   email text not null,
   name text,
   source text,
+  seats integer not null default 1,
   created_at timestamptz not null default now()
 );
 
@@ -16,10 +17,11 @@ create table if not exists testimonials (
 
 truncate waitlist, testimonials restart identity;
 
-insert into waitlist (email, name, source, created_at)
+insert into waitlist (email, name, source, seats, created_at)
 select 'person' || n || '@example.com',
        (array['Ada','Bo','Cy','Di','Eli','Fay','Gus','Hana'])[1 + n % 8],
        (array['twitter','producthunt','newsletter','friend'])[1 + n % 4],
+       1 + n % 5,
        now() - ((n * 7) % 14 || ' days')::interval - (n || ' minutes')::interval
 from generate_series(1, 48) as n;
 

@@ -17,7 +17,7 @@ Content is for words, images and video on the page. You edit them where they sit
 
 ## Data
 
-Data shows views of your project's data, such as orders, signups or SEO checks. A view is a file your agent writes. Feega reads your database, an API or files in the repo and shows a table, cards, a number or a chart. Use it to check numbers without leaving the editor. Read [Data views](/editing/data-views/).
+Data shows views of your project's data, such as orders, signups or SEO checks. A view is a file your agent writes. Feega reads your database, an API or files in the repo and shows a table, cards, a number or a chart. Data takes the whole editor: a list of views on the left and the picked view full size. Where a view allows it, you edit cells and save them to your database after a confirmation. Use it to check numbers without leaving the editor. Read [Data views](/editing/data-views/).
 
 ## Which one
 

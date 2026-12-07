@@ -1,4 +1,4 @@
-import { ChartType, Shape, ViewMode, type HighlightSpec, type ShowSpec, type ViewSpec, type WriteSpec } from './data-model';
+import { ColumnType, ChartType, Shape, ViewMode, type HighlightSpec, type ShowSpec, type ViewSpec, type WriteSpec } from './data-model';
 import { isIdent } from './source-postgres';
 import { isWritable, parseSource, type Parsed } from './sources';
 
@@ -57,7 +57,13 @@ function parseWrite(raw: unknown): Parsed<WriteSpec> {
     return bad('write.table, write.key and write.columns must be plain SQL identifiers');
   }
 
-  return { ok: true, value: { table: w.table, key: w.key, columns: columns as string[] } };
+  const types = Object.fromEntries(Object.entries((w.types ?? {}) as Raw));
+  const unknown = Object.entries(types).find(([name, type]) => !columns.includes(name) || !Object.values(ColumnType).includes(type as ColumnType));
+  if (unknown) {
+    return bad(`write.types.${unknown[0]} must name a declared column and one of ${Object.values(ColumnType).join(', ')}`);
+  }
+
+  return { ok: true, value: { table: w.table, key: w.key, columns: columns as string[], ...(Object.keys(types).length && { types: types as Record<string, ColumnType> }) } };
 }
 
 function parseHighlight(raw: unknown): HighlightSpec | undefined {

@@ -44,8 +44,10 @@
   import ContentPanel from './ContentPanel.svelte';
   import DataPanel from './DataPanel.svelte';
   import DataViewsList from './DataViewsList.svelte';
+  import DataEmpty from './DataEmpty.svelte';
   import { highlightSelector } from './data-view';
-  import type { Cell, DataResult, DataSummary, Row as DataRow } from '../host/data/data-model';
+  import { changeKey, type Change as DataChange, type Outcomes as DataOutcomes } from './data-edit';
+  import { ROW_PAGE, type Cell, type DataResult, type DataSummary, type Row as DataRow } from '../host/data/data-model';
   import EditorModes from './EditorModes.svelte';
   import { DEFAULT_EDITOR_MODE, EditorMode, editorModeOf, tabsOfMode } from './editor-mode';
   import FileText from '@lucide/svelte/icons/file-text';
@@ -411,7 +413,7 @@
   let dataResults = $state<Record<string, DataResult>>({});
   let dataOpen = $state<string | null>(null);
   let dataBusy = $state(false);
-  let dataNote = $state<string | null>(null);
+  let dataOutcomes = $state<DataOutcomes>({});
   let contentDrafts = $state<Record<string, string>>({});
   let contentOutcomes = $state<Record<string, Outcome>>({});
   let contentActive = $state<string | null>(null);
@@ -1214,9 +1216,9 @@
     [ToView.ImageSaved]: (m) => (imageSaved.url = m.url),
     [ToView.Classes]: (m) => (classesState.view = m.view),
     [ToView.ContentState]: (m) => (contentState = m.state, takeContent(m.state)),
-    [ToView.DataList]: (m) => ((dataViews = m.views), (dataOpen = m.views.some((v) => v.id === dataOpen) ? dataOpen : null)),
+    [ToView.DataList]: (m) => takeViews(m.views),
     [ToView.DataResult]: (m) => ((dataResults = { ...dataResults, [m.result.id]: m.result }), (dataBusy = false)),
-    [ToView.DataWritten]: (m) => (dataNote = m.ok ? null : (m.reason ?? 'The change was not saved')),
+    [ToView.DataWritten]: (m) => (dataOutcomes = { ...dataOutcomes, [changeKey(m.key, m.column)]: { ok: m.ok, reason: m.reason } }),
     [ToView.ContentSaved]: (m) => (m.id && (contentOutcomes[m.id] = m.ok ? { ok: true } : { ok: false, reason: m.reason ?? '' }), m.ok || showToast(m.reason ?? '')),
     [ToView.Motion]: (m) => (motion.model = m.model),
     [ToView.Wiring]: (m) => Object.assign(wiringState, { at: m.at, instance: m.instance, wiring: m.wiring }),
@@ -1245,23 +1247,33 @@
 
   const touchesViews = (file: string) => file.includes('.feega/views/') || file.endsWith('.env') || file.includes('.env.');
 
+  function takeViews(views: DataSummary[]) {
+    dataViews = views;
+    const kept = views.some((v) => v.id === dataOpen) ? dataOpen : null;
+    dataOpen = kept ?? (editorMode === EditorMode.Data ? (views[0]?.id ?? null) : null);
+    dataOpen && !dataResults[dataOpen] && toHost({ kind: ToHost.DataRun, id: dataOpen });
+  }
+
   function openView(id: string) {
-    setEditorMode(EditorMode.Data);
     dataOpen = id;
-    dataNote = null;
+    dataOutcomes = {};
     dataBusy = true;
     toHost({ kind: ToHost.DataRun, id });
   }
 
-  const refreshView = () => dataOpen && ((dataBusy = true), (dataNote = null), toHost({ kind: ToHost.DataRun, id: dataOpen }));
+  const refreshView = () => dataOpen && ((dataBusy = true), toHost({ kind: ToHost.DataRun, id: dataOpen }));
 
-  function writeCell(key: Cell, column: string, value: Cell) {
-    dataOpen && ((dataNote = null), toHost({ kind: ToHost.DataWrite, id: dataOpen, key, column, value, confirmed: true }));
+  const moreRows = () => dataOpen && toHost({ kind: ToHost.DataRun, id: dataOpen, limit: (dataResults[dataOpen]?.rows.length ?? 0) + ROW_PAGE });
+
+  function saveCells(changes: DataChange[]) {
+    dataOutcomes = {};
+    dataOpen && changes.forEach((c) => toHost({ kind: ToHost.DataWrite, id: dataOpen!, key: c.key, column: c.column, value: c.value, confirmed: true }));
   }
 
   async function showRow(row: DataRow) {
     const open = dataOpen && dataResults[dataOpen];
     const selector = open ? highlightSelector(open, row) : null;
+    selector && setEditorMode(EditorMode.Design);
     const pick = selector ? await bridge.find(selector) : null;
     if (!pick) {
       return;
@@ -2215,12 +2227,12 @@
 <svelte:window onmessage={noteLoader} onkeydowncapture={noteEscape} onkeydown={onKey} onfocusout={fieldBlurred} />
 
 {#if rowShown}<TabBar tabs={rowTabsOf(project || VIEWS[ViewKind.Editor].title(''), viewTabs)} onselect={showView} onclose={closeView} bind:height={rowH} />{/if}
-<main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${bare ? 0 : leftPx}px minmax(0, 1fr) ${bare ? 0 : barPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing} class:bare>
+<main bind:clientWidth={viewW} class:phone data-pane={pane} data-sheet={sheet} style={`--shift: ${shiftOf(pane)}vw; --row: ${rowPx}px; grid-template-columns: ${bare ? 0 : leftPx}px minmax(0, 1fr) ${bare ? 0 : barPx}px; grid-template-rows: auto minmax(0, 1fr); --bar: ${barPx}px; --left: ${leftPx}px`} class:sizing={sizing || leftSizing} class:bare class:data={editorMode === EditorMode.Data}>
   <header class="toolbar" bind:clientHeight={toolbarH} data-testid="toolbar">
     <div class="tb-left">
     <FeegaMenu onconnect={() => (reopened = true)} {github} ongithub={openGithub} cloud={inCloud ? cloudState : null} oncloud={(action) => toHost({ kind: ToHost.CloudAction, action })} onsettings={settingsRouteOf(hostKind) === SettingsRoute.DesktopPage ? () => desktopShell?.openSettings() : undefined} commands={plugins.commands} oncommand={(plugin, command) => plugins.host.command(plugin, command)} onplugins={() => (pluginsOpen = true)} values={settings} {facts} {account} {support} {teams} onteam={(id) => toHost({ kind: ToHost.ChooseTeam, id })} onmanage={manageTeam} onaccount={accountAction} onsupport={external.support} onsetting={(key, value) => toHost({ kind: ToHost.Setting, key, value })} onlink={(link) => external.link(link)} />
     <button type="button" class="icon" class:on={!leftClosed} title="Layers (⇧⌘\)" aria-label="Toggle Layers" data-testid="left-toggle" onclick={() => ((leftClosed = !leftClosed), savePrefs())}><PanelLeft size={15} /></button>
-    <EditorModes mode={editorMode} views={dataViews} open={dataOpen} onmode={setEditorMode} onview={openView} onlink={(link) => external.link(link)} />
+    <EditorModes mode={editorMode} onmode={setEditorMode} />
     </div>
     <div class="tb-center">
     <div class="nav">
@@ -2409,7 +2421,6 @@
       </div>
     </div>
     {#if bottomPanel !== BottomPanel.None}{@const Panel = BOTTOM_PANELS[bottomPanel]}<Panel />{/if}
-    {#if editorMode === EditorMode.Data && dataOpen && dataResults[dataOpen]}<DataPanel result={dataResults[dataOpen]} busy={dataBusy} note={dataNote} onrefresh={refreshView} onclose={() => (dataOpen = null)} onwrite={writeCell} onrow={showRow} />{/if}
     <footer class="strip" data-testid="strip">
       <ModeSwitch {mode} onmode={setMode} />
       <button type="button" class="icon" title="Undo (⌘Z)" disabled={!canUndo} onclick={() => toHost({ kind: ToHost.Undo })}><Undo2 size={13} /></button>
@@ -2430,7 +2441,6 @@
     <Tabs.Root bind:value={tab} class="tabs">
       <ScrollTabs class="tab-list">
         {#if shows(Tab.Content)}<Tabs.Trigger value={Tab.Content} class="tab" data-testid="content-tab"><FileText size={14} />{TAB_LABEL[Tab.Content]}</Tabs.Trigger>{/if}
-        {#if shows(Tab.Data)}<Tabs.Trigger value={Tab.Data} class="tab" data-testid="data-tab"><Database size={14} />{TAB_LABEL[Tab.Data]}</Tabs.Trigger>{/if}
         <Tabs.Trigger value={Tab.Ai} class="tab" data-testid="ai-tab"><TabAi size={14} />{TAB_LABEL[Tab.Ai]}</Tabs.Trigger>
         {#if shows(Tab.Properties)}<Tabs.Trigger value={Tab.Properties} class="tab" data-testid="style-tab"><TabProperties size={14} />{TAB_LABEL[Tab.Properties]}</Tabs.Trigger>{/if}
         {#if shows(Tab.Tokens)}<Tabs.Trigger value={Tab.Tokens} class="tab" data-testid="tokens-tab"><TabDesign size={14} />{TAB_LABEL[Tab.Tokens]}</Tabs.Trigger>{/if}
@@ -2439,9 +2449,6 @@
       </ScrollTabs>
       <Tabs.Content value={Tab.Content}>
         <ContentPanel content={contentState} title="Content" drafts={contentDrafts} outcomes={contentOutcomes} active={contentActive} site={url ?? ''} note={contentNote} merge={contentState?.branch ? `git merge ${contentState.branch}` : ''} onfocus={(id) => (contentActive = id)} ondraft={(id, value) => (contentDrafts[id] = value)} oncommit={(id, value) => toHost({ kind: ToHost.ContentSet, id, value })} onnote={(value) => (contentNote = value)} onsend={() => toHost({ kind: ToHost.ContentSubmit, note: contentNote })} />
-      </Tabs.Content>
-      <Tabs.Content value={Tab.Data}>
-        <DataViewsList views={dataViews} open={dataOpen} onopen={openView} onask={() => (tab = Tab.Ai)} />
       </Tabs.Content>
       <Tabs.Content value={Tab.Properties}>
         {#if mount && viewing === View.Focus && mount.controls.length}
@@ -2512,6 +2519,20 @@
       </Tabs.Content>
     </Tabs.Root>
   </aside>
+  {#if editorMode === EditorMode.Data}
+    <div class="data-screen" data-testid="data-screen">
+      <aside class="data-list"><DataViewsList views={dataViews} open={dataOpen} onopen={openView} onlink={(link) => external.link(link)} /></aside>
+      <div class="data-main">
+        {#if dataOpen && dataResults[dataOpen]}
+          <DataPanel result={dataResults[dataOpen]} busy={dataBusy} outcomes={dataOutcomes} onrefresh={refreshView} onmore={moreRows} onsave={saveCells} onshow={dataResults[dataOpen].highlight ? showRow : null} />
+        {:else if dataViews.length}
+          <p class="data-hint" data-testid="data-pick">Pick a view on the left.</p>
+        {:else}
+          <DataEmpty onlink={(link) => external.link(link)} />
+        {/if}
+      </div>
+    </div>
+  {/if}
 </main>
 
 {#if sessionEnded}<SessionEnded />{/if}
@@ -2545,6 +2566,41 @@
 
   main.bare {
     --top-row: 0px;
+  }
+
+  main.data > .left,
+  main.data > .view,
+  main.data > .right,
+  main.data .tb-center,
+  main.data [data-testid='left-toggle'],
+  main.data [data-testid='bar-toggle'] {
+    display: none;
+  }
+
+  .data-screen {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    min-height: 0;
+    border-top: 1px solid var(--ui-divider);
+    background: var(--ui-panel);
+  }
+
+  .data-list {
+    flex: none;
+    width: 260px;
+    border-right: 1px solid var(--ui-divider);
+  }
+
+  .data-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .data-hint {
+    margin: 0;
+    padding: 24px;
+    color: var(--ui-text-3);
   }
 
   main.bare .left,
