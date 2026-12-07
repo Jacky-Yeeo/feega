@@ -1,3 +1,5 @@
+import { DOWNLOADS, NPX_COMMAND } from '$lib/desktop-downloads';
+
 export enum EmailKind {
   Welcome = 'welcome',
   OrgInvite = 'org_invite',
@@ -22,25 +24,28 @@ export type EmailData = {
   [EmailKind.SubscriptionEnding]: { plan: string; endsAt: Date; url: string };
 };
 
-export type RenderedEmail = { subject: string; html: string; text: string };
+export type RenderedEmail = { subject: string; html: string; text: string; headers: Record<string, string> };
 
 const LOGO_URL = 'https://www.feega.app/email/logo.png';
 const MANAGE_URL = 'https://oh.feega.app/app/settings/profile';
 const QUICK_START_URL = 'https://docs.feega.app/getting-started/quick-start/';
 const LOGO_SIZE_PX = 24;
 const CENTS_PER_UNIT = 100;
+const UNSUBSCRIBE_MAILTO = 'mailto:support@feega.app?subject=unsubscribe';
 
 type Item = { main: string; note?: string };
 
 type Block =
   | { kind: 'paragraph'; text: string }
   | { kind: 'list'; items: Item[] }
-  | { kind: 'link'; label: string; url: string };
+  | { kind: 'link'; label: string; url: string }
+  | { kind: 'links'; links: { label: string; url: string }[] };
 
 type Content = { subject: string; reason: string; blocks: Block[] };
 
 const paragraph = (text: string): Block => ({ kind: 'paragraph', text });
 const list = (items: Item[]): Block => ({ kind: 'list', items });
+const links = (items: { label: string; url: string }[]): Block => ({ kind: 'links', links: items });
 const link = (label: string, url: string): Block => ({ kind: 'link', label, url });
 
 function oneLine(value: string): string {
@@ -65,13 +70,10 @@ const CONTENT: { [K in EmailKind]: (data: EmailData[K]) => Content } = {
     reason: 'you signed in to Feega',
     blocks: [
       paragraph(name ? `Hi ${name},` : 'Hi,'),
-      paragraph('Feega lets you select an element in your running app, edit it, and the change lands in your source code.'),
-      paragraph('There are three ways to use it:'),
-      list([
-        { main: 'The VS Code extension' },
-        { main: 'npx feega, from any terminal' },
-        { main: 'The desktop app (beta)' }
-      ]),
+      paragraph('Feega lets you select an element in your running app, edit it, and the change lands in your code.'),
+      paragraph('Feega runs on your computer. Download the desktop app (beta):'),
+      links(DOWNLOADS.map(({ label, href }) => ({ label, url: href }))),
+      paragraph(`Or run ${NPX_COMMAND} in any project folder. It also works as a VS Code extension.`),
       link('Open the quick start', QUICK_START_URL)
     ]
   }),
@@ -156,13 +158,15 @@ const HTML_BLOCK: { [K in Block['kind']]: (block: Extract<Block, { kind: K }>) =
       .join('');
     return `<ul style="margin:0 0 16px;padding-left:20px;">${items}</ul>`;
   },
-  link: (b) => `<p style="${TEXT_STYLE}"><a href="${esc(b.url)}" style="${BUTTON_STYLE}">${esc(b.label)}</a></p>`
+  link: (b) => `<p style="${TEXT_STYLE}"><a href="${esc(b.url)}" style="${BUTTON_STYLE}">${esc(b.label)}</a></p>`,
+  links: (b) => `<p style="${TEXT_STYLE}">${b.links.map((l) => `<a href="${esc(l.url)}" style="${BUTTON_STYLE}margin:0 8px 8px 0;">${esc(l.label)}</a>`).join('')}</p>`
 };
 
 const TEXT_BLOCK: { [K in Block['kind']]: (block: Extract<Block, { kind: K }>) => string } = {
   paragraph: (b) => b.text,
   list: (b) => b.items.map((i) => `- ${i.main}${i.note ? `\n  ${i.note}` : ''}`).join('\n'),
-  link: (b) => `${b.label}: ${b.url}`
+  link: (b) => `${b.label}: ${b.url}`,
+  links: (b) => b.links.map((l) => `${l.label}: ${l.url}`).join('\n')
 };
 
 function renderBlock<R>(table: { [K in Block['kind']]: (block: Extract<Block, { kind: K }>) => R }, block: Block): R {
@@ -195,5 +199,5 @@ function toText(content: Content): string {
 export function renderEmail<K extends EmailKind>(kind: K, data: EmailData[K]): RenderedEmail {
   const content = CONTENT[kind](data);
 
-  return { subject: oneLine(content.subject), html: toHtml(content), text: toText(content) };
+  return { subject: oneLine(content.subject), html: toHtml(content), text: toText(content), headers: { 'List-Unsubscribe': `<${UNSUBSCRIBE_MAILTO}>, <${MANAGE_URL}>` } };
 }

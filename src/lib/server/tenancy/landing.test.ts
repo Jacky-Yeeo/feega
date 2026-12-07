@@ -15,7 +15,8 @@ const deps = {
   homePathFor: vi.fn(async () => '/app'),
   track: vi.fn(),
   onboardingPathFor: vi.fn(async () => null as string | null),
-  setActiveOrg: vi.fn()
+  setActiveOrg: vi.fn(),
+  sendWelcome: vi.fn(async () => undefined)
 };
 
 const cookies = { get: vi.fn(() => undefined), set: vi.fn() };
@@ -56,5 +57,32 @@ describe('landing after an invite link', () => {
 
     expect(await land('tok')).toBe('/onboarding?next=%2Fapp%2Fteam%3Fjoined%3Dnew');
     expect(deps.onboardingPathFor).toHaveBeenCalledWith(DB, USER, 'o1', '/app/team?joined=new');
+  });
+});
+
+describe('landing after the first sign-in', () => {
+  beforeEach(() => {
+    deps.ensureProfile.mockResolvedValueOnce({ termsAcceptedAt: null as never });
+  });
+
+  it('sends the welcome email once and opens the tour', async () => {
+    expect(await land(null)).toBe('/welcome');
+    expect(deps.sendWelcome).toHaveBeenCalledTimes(1);
+    expect(deps.sendWelcome).toHaveBeenCalledWith(USER);
+    expect(deps.onboardingPathFor).toHaveBeenCalledWith(DB, USER, null, '/welcome');
+  });
+
+  it('still lands when the email fails', async () => {
+    deps.sendWelcome.mockRejectedValueOnce(new Error('Resend 500'));
+
+    expect(await land(null)).toBe('/welcome');
+  });
+
+  it('sends nothing to someone who signed in before', async () => {
+    deps.ensureProfile.mockReset();
+    deps.ensureProfile.mockResolvedValue({ termsAcceptedAt: '2026-01-01' });
+
+    expect(await land(null)).toBe('/app');
+    expect(deps.sendWelcome).not.toHaveBeenCalled();
   });
 });

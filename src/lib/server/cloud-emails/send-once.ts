@@ -15,7 +15,7 @@ export type OnceStore = {
   release(userId: string, kind: EmailKind, refId: string): Promise<void>;
 };
 
-export type OutgoingEmail = RenderedEmail & { to: string };
+export type OutgoingEmail = Omit<RenderedEmail, 'headers'> & { to: string; headers?: Record<string, string> };
 
 const UNIQUE_VIOLATION = '23505';
 const TABLE = 'user_emails';
