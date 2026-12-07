@@ -298,6 +298,33 @@ describe('reading', () => {
     expect(content[0]).toMatchObject({ data: 'HEADLESS' });
   });
 
+  it('says the shot is a headless render when no editor answered', async () => {
+    live.ask.mockResolvedValue(landed({ png: 'HEADLESS' }));
+
+    const { content } = await call(await connect(), 'feega_screenshot', { project: 'traidue' });
+
+    expect(content[1]).toMatchObject({ type: 'text' });
+    expect(content[1].text).toMatch(/not the user's view/i);
+    expect(content[1].text).toMatch(/light/i);
+  });
+
+  it('says nothing extra when the shot is the editor view', async () => {
+    live.places.mockResolvedValue([PLACE, { surface: Surface.Cloud, seenAt: PLACE.seenAt, session: null }]);
+    live.ask.mockResolvedValue(landed({ png: 'EDITOR' }));
+
+    const { content } = await call(await connect(), 'feega_screenshot', { project: 'traidue' });
+
+    expect(content).toHaveLength(1);
+  });
+
+  it('does not call a route shot a fallback', async () => {
+    live.ask.mockResolvedValue(landed({ png: 'HEADLESS' }));
+
+    const { content } = await call(await connect(), 'feega_screenshot', { project: 'traidue', route: '/about' });
+
+    expect(content).toHaveLength(1);
+  });
+
   it('skips the open editor when a route is given', async () => {
     live.places.mockResolvedValue([PLACE, { surface: Surface.Cloud, seenAt: PLACE.seenAt, session: null }]);
     live.ask.mockResolvedValue(landed({ png: 'HEADLESS' }));
