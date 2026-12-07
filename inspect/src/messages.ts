@@ -1,3 +1,4 @@
+import type { Cell, DataResult, DataSummary } from './host/data/data-model';
 import type { ContentState } from './host/content/content-state';
 import type { ShareVisibility } from './host/share-port';
 import type { GithubMenu } from './host/github-account';
@@ -309,6 +310,9 @@ export enum ToHost {
   ContentSet = 'content-set',
   ContentSubmit = 'content-submit',
   ContentMake = 'content-make',
+  Data = 'data',
+  DataRun = 'data-run',
+  DataWrite = 'data-write',
   LibraryList = 'library-list',
   Routes = 'routes',
   Components = 'components',
@@ -518,6 +522,9 @@ export enum ToView {
   GitResult = 'git-result',
   ContentState = 'content-state',
   ContentSaved = 'content-saved',
+  DataList = 'data-list',
+  DataResult = 'data-result',
+  DataWritten = 'data-written',
   Routes = 'routes',
   Components = 'components',
   ComponentExamples = 'componentExamples',
@@ -651,6 +658,9 @@ export type HostMessage =
   | { kind: ToHost.ContentSet; id: string; value: string }
   | { kind: ToHost.ContentSubmit; note?: string }
   | { kind: ToHost.ContentMake; at: string; label?: string; group?: string }
+  | { kind: ToHost.Data }
+  | { kind: ToHost.DataRun; id: string }
+  | { kind: ToHost.DataWrite; id: string; key: Cell; column: string; value: Cell; confirmed: boolean }
   | { kind: ToHost.LibraryList }
   | { kind: ToHost.Routes }
   | { kind: ToHost.Components }
@@ -729,6 +739,9 @@ export type ViewMessage =
   | { kind: ToView.Library; items: LibraryEntry[] }
   | { kind: ToView.ContentState; state: ContentState }
   | { kind: ToView.ContentSaved; id: string; ok: boolean; reason?: string }
+  | { kind: ToView.DataList; views: DataSummary[] }
+  | { kind: ToView.DataResult; result: DataResult }
+  | { kind: ToView.DataWritten; id: string; ok: boolean; reason?: string }
   | { kind: ToView.Routes; routes: PageRoute[] }
   | { kind: ToView.Components; components: ComponentRow[] }
   | { kind: ToView.ComponentExamples; file: string; name: string; examples: ComponentExample[] }

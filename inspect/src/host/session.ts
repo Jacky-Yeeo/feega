@@ -6,6 +6,9 @@ import { basename, join, posix, relative, resolve } from 'node:path';
 import { appsIn } from '@feega/dev-run/run-plan';
 import { GIT_MISSING, gitPanel } from './git-panel';
 import { contentHost } from './content/content-host';
+import { dataHost } from './data/data-host';
+import { realPg } from './data/pg-port';
+import { realHttp } from './data/source-http';
 import { AddKind, type AddPlace } from '@feega/live-edit/add-node';
 import { inside, liveAtOf, reader } from '@feega/live-edit/live-ask';
 import { UNTRACKED_ELEMENT } from '@feega/live-edit/refusal';
@@ -591,6 +594,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
       today: () => new Date().toISOString().slice(0, DATE_CHARS),
       author: (by) => ({ name: by?.name ?? author?.name ?? CONTENT_AUTHOR, email: CONTENT_EMAIL })
     });
+  const dataNow = dataHost({ root: appRootNow, appUrl: () => running?.url ?? null, post, pg: realPg, http: realHttp });
   const agentSteps = agentLog({ post, now: Date.now });
   const agentFiles = contained(root, { read: (path) => reader(root)(path), write: (path, content) => agentWrote(path, content, REMOTE_AGENT) });
   const listed = async (folder: string) => ((await realInside(root, folder)) ? (await filesIn(root, folder)).filter((path) => !protectedPath(path, Access.Read)) : []);
@@ -1229,6 +1233,9 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.ContentSet]: (m) => contentNow().handle(m),
     [ToHost.ContentSubmit]: (m) => contentNow().handle(m),
     [ToHost.ContentMake]: (m) => contentNow().handle(m),
+    [ToHost.Data]: (m) => dataNow.handle(m),
+    [ToHost.DataRun]: (m) => dataNow.handle(m),
+    [ToHost.DataWrite]: (m) => dataNow.handle(m),
     [ToHost.LibraryList]: libraryShown,
     [ToHost.Routes]: routesShown,
     [ToHost.Components]: componentsShown,
