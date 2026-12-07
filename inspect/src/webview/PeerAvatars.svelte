@@ -20,7 +20,7 @@
       <button type="button" class="avatar" class:jump={!!(avatar.selection || avatar.view)} style={`--peer:${avatar.colour}`} data-tip={avatar.title} aria-label={avatar.title} data-testid="peer-avatar" onclick={() => pick(avatar)}>{#if avatar.image}<img src={avatar.image} alt="" referrerpolicy="no-referrer" />{:else}{avatar.initials}{/if}</button>
     {/each}
     {#if view.more}<span class="avatar more" data-testid="peer-more">+{view.more}</span>{/if}
-    {#if oninvite}<button type="button" class="avatar invite" data-tip="Invite people" aria-label="Invite people" data-testid="peer-invite" onclick={oninvite}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9" /></svg></button>{/if}
+    {#if oninvite}<button type="button" class="avatar invite" data-tip="Invite people" aria-label="Invite people" data-testid="peer-invite" onclick={oninvite}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2 6h8" /></svg></button>{/if}
   </div>
 
 <style>
@@ -69,8 +69,9 @@
   }
 
   .avatar.invite svg {
-    width: 11px;
-    height: 11px;
+    display: block;
+    width: 12px;
+    height: 12px;
     stroke: currentColor;
     stroke-width: 1.8;
     stroke-linecap: round;
