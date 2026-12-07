@@ -8,7 +8,7 @@ import { sandboxPortOf, type SandboxPortDeps } from './sandbox-port';
 const PROJECT: ProjectInfo = { id: 'p1', orgId: 'org', name: 'traidue', repo: 'acme/traidue', branch: 'main', lastEditedAt: null, lastEditedBy: null };
 const CALLER: Caller = { userId: 'u1', orgIds: ['org'], editOrgIds: ['org'] };
 const ACCOUNT = { emailConfirmed: true, createdAtMs: 0 };
-const ALLOWANCE = { concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false };
+const ALLOWANCE = { concurrentPerUser: 1, concurrentPerOrg: 2, dailyHoursPerUser: 4, skipsAccountAge: false, onCloudPlan: true };
 const ENGINE = {} as never;
 
 const statusOf = (state: SandboxState | null, over: Partial<Status> = {}): Status => ({ state, sid: null, deadlineMs: null, warnInMs: null, failedStage: null, failedReason: null, app: null, readiness: null, ...over });
@@ -144,6 +144,16 @@ describe('opening a sandbox', () => {
 
     expect(opening.ok).toBe(false);
     expect((opening as { reason: string }).reason.length).toBeGreaterThan(20);
+  });
+
+  it('tells Claude a free org needs Feega Cloud and can open the project on the computer', async () => {
+    const { port } = rig({ openSandbox: async () => ({ outcome: Outcome.Refused, why: Denial.NeedsPlan }) });
+
+    const { reason } = (await port.open(PROJECT, CALLER)) as { reason: string };
+
+    expect(reason).toMatch(/needs Feega Cloud/);
+    expect(reason).toMatch(/desktop app/);
+    expect(reason).toMatch(/npx feega/);
   });
 
   it('asks the user to open the project once in Feega when there is nothing to wake', async () => {
