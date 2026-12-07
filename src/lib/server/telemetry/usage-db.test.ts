@@ -63,6 +63,14 @@ describe('usage sink', () => {
     expect(insert.mock.calls[1][0].map((r: UsageRow) => r.event)).toEqual(['mcp_tool_call']);
   });
 
+  it('drops the mcp launch while the event kind is not accepted yet', async () => {
+    const insert = vi.fn().mockResolvedValueOnce({ error: { code: '23503' } }).mockResolvedValueOnce({ error: null });
+
+    await makeSink(insert)([row({ event: 'mcp_opened' }), row({ event: 'mcp_tool_call' })]);
+
+    expect(insert.mock.calls[1][0].map((r: UsageRow) => r.event)).toEqual(['mcp_tool_call']);
+  });
+
   it('retries without the funnel columns and new events when the table lacks them', async () => {
     const insert = vi.fn().mockResolvedValueOnce({ error: { code: 'PGRST204' } }).mockResolvedValueOnce({ error: null });
 

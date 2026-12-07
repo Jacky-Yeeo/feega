@@ -12,6 +12,7 @@ const row = (install: string, event: string, extra: Partial<SourceRow> = {}): So
   host: 'kiro',
   launched_by: null,
   agent: null,
+  session_id: null,
   ci: null,
   ...extra
 });

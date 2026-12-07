@@ -5,6 +5,7 @@ import { loadErrors } from './stats-errors';
 import { loadFunnel } from './stats-funnel';
 import { loadSources } from './stats-sources';
 import { memoizeSource } from './ttl-cache';
+import { liveTraffic } from './stats-live';
 import { usageRowsDb } from './usage-rows-db';
 
 const SOURCE_TTL_MS = 60_000;
@@ -17,7 +18,7 @@ type Event = { parent: () => Promise<{ range: StatsRange }>; url: URL };
 export const funnelPageLoad = async ({ parent, url }: Event) => {
   const { range } = await parent();
 
-  return cached(AdminPage.Funnel, range, url.search, () => loadFunnel(rows, range, url.searchParams));
+  return cached(AdminPage.Funnel, range, url.search, () => loadFunnel(rows, range, url.searchParams, liveTraffic, new Date()));
 };
 
 export const errorsPageLoad = async ({ parent, url }: Event) => {

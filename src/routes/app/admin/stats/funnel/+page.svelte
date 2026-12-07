@@ -2,6 +2,7 @@
   import FunnelDetails from '$lib/components/admin/FunnelDetails.svelte';
   import Sankey from '$lib/components/admin/Sankey.svelte';
   import Tile from '$lib/components/admin/Tile.svelte';
+  import VisitFunnel from '$lib/components/admin/VisitFunnel.svelte';
   import UsageFilters from '$lib/components/admin/UsageFilters.svelte';
   import { Step } from '$lib/admin/funnel-steps';
 
@@ -21,6 +22,10 @@
 
 <UsageFilters range={data.range} {fields} label="Funnel filters" />
 
+<h2>From site visit to a week later</h2>
+<VisitFunnel funnel={data.visitFunnel} />
+
+<h2>Where installs go</h2>
 <p class="measured">Installs whose first event falls in the range, followed through everything they did since. Height of a node is the number of installs.</p>
 
 <div class="tiles">
