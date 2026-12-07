@@ -45,7 +45,7 @@ export const SLIDES: Slide[] = [
     step: OnboardingStep.SignIn,
     icon: PixelIcon.SignIn,
     title: 'sign in',
-    body: 'Optional. Everything works without an account, and signing in connects Feega to your account.'
+    body: 'Sign in to share your projects and collaborate with your team. Optional.'
   },
   {
     step: OnboardingStep.LiveShare,
@@ -79,7 +79,7 @@ type SurfaceRule = { steps: OnboardingStep[]; copy: Partial<Record<OnboardingSte
 const SURFACES: Record<Surface, SurfaceRule> = {
   [Surface.Editor]: { steps: SLIDES.map((slide) => slide.step), copy: {} },
   [Surface.Desktop]: {
-    steps: [OnboardingStep.Welcome, OnboardingStep.OpenProject, OnboardingStep.LocalAgents, OnboardingStep.LiveShare, OnboardingStep.Relay, OnboardingStep.SignIn],
+    steps: [OnboardingStep.Welcome, OnboardingStep.LocalAgents, OnboardingStep.LiveShare, OnboardingStep.Relay, OnboardingStep.SignIn, OnboardingStep.Support],
     copy: {
       [OnboardingStep.Welcome]: { title: 'design in your codebase', body: 'Select an element in your running app, edit it, and the change lands in your code as a diff.' },
       [OnboardingStep.LocalAgents]: { title: 'your coding agents are already here', body: 'Feega finds the agents installed on this Mac and chats with them. Nothing to connect.' },
@@ -88,13 +88,9 @@ const SURFACES: Record<Surface, SurfaceRule> = {
   }
 };
 
-const OPEN_PROJECT_SLIDE: Slide = { step: OnboardingStep.OpenProject, icon: PixelIcon.Components, title: 'open a project', body: 'Choose Open project to pick a folder, or New project to start from a template. Both are on your home screen.' };
-
 export const slidesFor = (surface: Surface): Slide[] => {
   const { steps, copy } = SURFACES[surface];
-  const all = [...SLIDES, OPEN_PROJECT_SLIDE];
-
-  return steps.map((step) => ({ ...all.find((slide) => slide.step === step)!, ...copy[step] }));
+  return steps.map((step) => ({ ...SLIDES.find((slide) => slide.step === step)!, ...copy[step] }));
 };
 
 export const PEERS = [

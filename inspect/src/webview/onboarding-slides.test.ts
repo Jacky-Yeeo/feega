@@ -93,27 +93,18 @@ describe('slideIndexOf', () => {
 });
 
 describe('slidesFor', () => {
-  it('desktop: tells the app story with open project and no connect-agent slide', async () => {
+  it('desktop: tells the app story, ends with sign in then support, no connect-agent slide', async () => {
     const { slidesFor, Surface } = await import('./onboarding-slides');
     const { OnboardingStep } = await import('../messages');
 
     expect(slidesFor(Surface.Desktop).map((slide) => slide.step)).toEqual([
       OnboardingStep.Welcome,
-      OnboardingStep.OpenProject,
       OnboardingStep.LocalAgents,
       OnboardingStep.LiveShare,
       OnboardingStep.Relay,
-      OnboardingStep.SignIn
+      OnboardingStep.SignIn,
+      OnboardingStep.Support
     ]);
-  });
-
-  it('desktop: names the real home buttons', async () => {
-    const { slidesFor, Surface } = await import('./onboarding-slides');
-    const { OnboardingStep } = await import('../messages');
-    const open = slidesFor(Surface.Desktop).find((slide) => slide.step === OnboardingStep.OpenProject)!;
-
-    expect(open.body).toContain('Open project');
-    expect(open.body).toContain('New project');
   });
 
   it('editor: keeps the editor slides unchanged', async () => {

@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const SHOTS = process.env.SHOTS_DIR!;
-const STEPS = ['welcome', 'open-project', 'agents', 'live-share', 'relay', 'sign-in'];
+const STEPS = ['welcome', 'local-agents', 'live-share', 'relay', 'sign-in', 'support'];
 const SCHEMES = ['dark'] as const;
 const STYLES = ['../../packages/desktop-ui/tokens.css', '../src/renderer/fonts.css', '../../inspect/src/webview/tab-bar.css', '../src/renderer/style.css'];
 

@@ -1,5 +1,6 @@
 import { pixelSvg } from '@feega/pixel-icons/pixel';
 import { AgentId, OnboardingStep } from '../../../inspect/src/messages';
+import { SUPPORT_ITEMS, type SupportEntry, type SupportItem } from '../../../inspect/src/support';
 import { AGENT_LOGOS } from '../../../inspect/src/webview/agent-logos';
 import type { AcpAgent } from '../../../inspect/src/host/ai/acp-agents';
 import { Detection, overviewOf } from '../../../inspect/src/webview/onboarding-agents';
@@ -34,6 +35,7 @@ let local: AcpAgent[] | null = null;
 let detecting = false;
 let feedback: Feedback = { copied: null, snackbar: false };
 let feel: ((key: string) => void) | null = null;
+const ticked = new Set<SupportItem>();
 
 type Ctx = { state: ShellState; deps: OnboardingDeps };
 
@@ -125,20 +127,44 @@ const start = (deps: OnboardingDeps) => pill('Start designing', 'primary', () =>
 
 const signInBody = ({ state, deps }: Ctx) => {
   if (state.email) {
-    return [el('p', { class: 'onb-signed', text: `Signed in as ${state.email}` }), start(deps)];
+    return [el('p', { class: 'onb-signed', text: `Signed in as ${state.email}` }), pill('Continue', 'primary', () => go(index + 1, deps))];
   }
   if (state.signingIn) {
     return [pill('Waiting for the browser…', 'waiting', () => undefined), pill('cancel', 'ghost small', run(() => deps.cancelSignIn()))];
   }
-  return [pill('Sign in to Feega →', 'primary', run(() => deps.signIn())), el('button', { class: 'onb-skip', text: 'Skip & start designing', on: () => leave(deps) })];
+  return [pill('Sign in to Feega →', 'primary', run(() => deps.signIn())), el('button', { class: 'onb-skip', text: 'Skip', on: () => go(index + 1, deps) })];
 };
+
+const act = (item: SupportEntry, deps: OnboardingDeps) => {
+  ticked.add(item.id);
+  if (item.url) {
+    void deps.openUrl(item.url);
+  }
+  if (item.text) {
+    void deps.copy(item.text);
+  }
+  deps.changed();
+};
+
+const supportBody = ({ deps }: Ctx) => [
+  el(
+    'ul',
+    { class: 'onb-support' },
+    ...SUPPORT_ITEMS.map((item) => {
+      const done = ticked.has(item.id);
+      return el('li', {}, el('button', { class: `onb-item${done ? ' ticked' : ''}`, on: () => act(item, deps) }, el('span', { text: item.label }), el('span', { class: 'onb-karma', text: done ? '✓' : `+${item.karma}` })));
+    })
+  ),
+  start(deps)
+];
 
 const none = () => [];
 
 const STEP_BODIES: Partial<Record<OnboardingStep, (ctx: Ctx) => HTMLElement[]>> = {
   [OnboardingStep.LocalAgents]: localBody,
   [OnboardingStep.Agents]: agentsBody,
-  [OnboardingStep.SignIn]: signInBody
+  [OnboardingStep.SignIn]: signInBody,
+  [OnboardingStep.Support]: supportBody
 };
 
 const footer = (deps: OnboardingDeps) => {
