@@ -44,7 +44,7 @@ const text = (id: string) => page.locator(`[data-testid=${id}]`).textContent();
 const count = (id: string) => page.locator(`[data-testid=${id}]`).count();
 
 const order = (await page.locator('.tb-right button').allTextContents()).map((t) => t.trim());
-assert.ok(order.indexOf('Client Handoff') === order.indexOf('Share') + 1, `Client Handoff sits right of Share: ${order.join('|')}`);
+assert.ok(order.indexOf('Handoff') === order.indexOf('Share') + 1, `Handoff sits right of Share: ${order.join('|')}`);
 
 await account(AccountState.SignedOut);
 await open(null, 'missing');

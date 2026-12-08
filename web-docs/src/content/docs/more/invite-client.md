@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-In the editor, open **Client Handoff** in the top bar, right of **Share**, and fill two fields: **Live site address** (prefilled when Feega finds it, otherwise paste the public URL) and **Client email**. Press **Hand off to client** and Feega does the rest. The **CMS** tab has an **Invite client** button too.
+In the editor, open **Handoff** in the top bar, right of **Share**, and fill two fields: **Live site address** (prefilled when Feega finds it, otherwise paste the public URL) and **Client email**. Press **Hand off to client** and Feega does the rest. The **CMS** tab has an **Invite client** button too.
 
 ## What it does
 
@@ -40,9 +40,9 @@ If a header already sets another `frame-ancestors`, Feega leaves it alone and te
 
 `oh.feega.app/app/studios` lists each studio with its public site, status, the people invited and three actions: **Open**, **Invite** and **Settings**. The status is **Ready** once the live site serves the script and allows Studio to frame it, and **Waiting for the snippet to go live** until then. Press **Check again** after you deploy. Branch, keys and manual registration live under **Settings**.
 
-## The Client Handoff menu
+## The Handoff menu
 
-**Client Handoff** in the top bar, right of **Share**, lets your client edit the site's text and images, with no code and no access to your repo. It adds one line to your site and uses your team's GitHub. The client gets an email to sign in.
+**Handoff** in the top bar, right of **Share**, lets your client edit the site's text and images, with no code and no access to your repo. It adds one line to your site and uses your team's GitHub. The client gets an email to sign in.
 
 | State | What you see |
 |---|---|

@@ -70,7 +70,7 @@
         site = request?.site ?? m.state.site ?? '';
         email = request?.email ?? email;
         problem = m.problem ?? '';
-        if (request && canSubmit({ email, site }, m.state)) {
+        if (request && m.state && canSubmit({ email, site }, m.state)) {
           running = true;
           toHost({ kind: ToHost.InviteRun, email: email.trim(), site: site.trim(), uploadKeys: false });
         }
