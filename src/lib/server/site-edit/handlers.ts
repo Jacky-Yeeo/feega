@@ -17,7 +17,7 @@ export enum Http {
 
 export type Reply = { status: Http; body: Record<string, unknown> };
 
-export type Target = { repo: string; branch: string };
+export type Target = { repo: string; branch: string; root?: string };
 
 enum Need {
   Read = 'pull',
@@ -67,7 +67,7 @@ export async function readSources(hub: SiteHub | null, target: Target): Promise<
     return denied;
   }
 
-  return guarded(async () => ({ status: Http.Ok, body: { ok: true, ...(await snapshotOf(githubRepoPort(hub!, target.repo, target.branch))) } }));
+  return guarded(async () => ({ status: Http.Ok, body: { ok: true, ...(await snapshotOf(githubRepoPort(hub!, target))) } }));
 }
 
 export async function writeEdits(hub: SiteHub | null, target: Target, edits: Edit[], editor: Editor, surface: Surface = Surface.Studio): Promise<Reply> {
@@ -77,7 +77,7 @@ export async function writeEdits(hub: SiteHub | null, target: Target, edits: Edi
   }
 
   return guarded(async () => {
-    const out = await commitEdits(githubRepoPort(hub!, target.repo, target.branch), edits, editor, surface);
+    const out = await commitEdits(githubRepoPort(hub!, target), edits, editor, surface);
 
     return out.ok ? { status: Http.Ok, body: out } : fail(Http.Conflict, REFUSAL_COPY[out.refusal], { refusal: out.refusal, edit: out.edit });
   });

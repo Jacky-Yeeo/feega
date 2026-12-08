@@ -43,11 +43,11 @@ export const extractionOf = (path: string): Extraction | null => EXTRACTION_OF[e
 
 export const MAX_FILES = 800;
 export const MAX_FILE_BYTES = 200_000;
-const SKIPPED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'coverage', '.next', '.nuxt', '.svelte-kit', '.output', '.cache', '.astro', '.vercel']);
+const SKIPPED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'coverage', '.next', '.nuxt', '.svelte-kit', '.output', '.cache', '.astro', '.vercel', 'e2e', 'test', 'tests', '__tests__', 'scripts']);
 const SKIPPED_FILES = new Set(['package.json', 'package-lock.json', 'tsconfig.json', 'composer.json', 'manifest.json', 'vercel.json']);
 
 export function isTextBearing(path: string): boolean {
   const parts = path.split('/');
 
-  return extractionOf(path) !== null && !parts.slice(0, -1).some((dir) => SKIPPED_DIRS.has(dir)) && !SKIPPED_FILES.has(parts[parts.length - 1]) && !/\.min\.|\.d\.ts$/.test(path);
+  return extractionOf(path) !== null && !parts.slice(0, -1).some((dir) => SKIPPED_DIRS.has(dir)) && !SKIPPED_FILES.has(parts[parts.length - 1]) && !/\.min\.|\.d\.ts$|\.(?:test|spec)\./.test(path);
 }
