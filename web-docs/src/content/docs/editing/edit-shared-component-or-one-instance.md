@@ -5,9 +5,11 @@ sidebar:
   order: 10
 ---
 
-When you select an element that comes from a shared component, Feega tells you where the edit will land before you make it. You can see how many instances and files it reaches, and use Detach to change one usage only.
+Feega is a visual editor that works on your real code. It shows how many instances and files an edit to a shared component reaches before you make it, and lets you change one instance only with Detach.
 
-## See where the edit lands
+In Figma, a main component lives in a design file and instances follow it there. In Feega the component is the file in your repository, so the scope you see is the scope of the code change.
+
+## Where will my edit land?
 
 One line under the breadcrumb is the impact label. It updates when you select an element and when the scope, state, breakpoint or theme changes.
 
@@ -17,14 +19,14 @@ One line under the breadcrumb is the impact label. It updates when you select an
 
 Click the label to list the files that use the component. Click a file to open it at the usage. Tests and stories do not count.
 
-## Choose the scope
+## Can I edit this instance or every usage?
 
 The scope toggle sits below the impact label. It has two buttons:
 
 - **This element** edits the selected element. When the element has several instances, it reads **This element ×3**, with the instance count.
 - **All .card (14)** edits the rule of the first class of the element, for every element that has that class, with the count of those elements. It is disabled when the element has no class with a CSS rule, and in Tailwind projects. See [Classes](/editing/classes/).
 
-## Change one instance only
+## How do I change just one instance?
 
 To change a single usage of a shared component, click **Only this one** next to the impact label. The right-click menu of the selected element has the same action as **Detach instance**.
 

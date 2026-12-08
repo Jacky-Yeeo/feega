@@ -21,6 +21,9 @@
           <figcaption class="sr">{feature.alt}</figcaption>
         </figure>
         <p class="text">{lower(feature.text)}</p>
+        {#if feature.docs}
+          <a class="docs" data-docs-link href={feature.docs}>{lower('How scope and Detach work')}</a>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -132,6 +135,13 @@
   .text {
     text-align: center;
     opacity: 0.7;
+  }
+
+  .docs {
+    text-align: center;
+    color: inherit;
+    opacity: 0.7;
+    text-decoration: underline;
   }
 
   @media (min-width: 700px) {
