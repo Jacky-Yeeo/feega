@@ -20,7 +20,7 @@ role may use Studio. When several sites share the repository, the one registered
 branch wins, otherwise the first. A feature branch therefore still maps to its site. The answer
 is `{ origin, slug, orgId }` or `null`. Repository and branch of other teams never leave the server.
 
-The answer is cached for a minute per remote and branch.
+The answer is cached for a minute per project folder.
 
 ## Registered site and signed in: team mode
 
@@ -38,6 +38,13 @@ The answer is cached for a minute per remote and branch.
 
 The previous behaviour stays: edits write the working tree on a content branch. Nothing is
 published by Enter or blur. The button says "Publish". It commits the branch locally, as before.
+
+## Panel
+
+The panel polls the host every four seconds in team mode, so teammates' drafts appear without a
+reload. Publish and Schedule are explicit buttons. Enter and blur only save the draft. Both the
+client panel and the agency form use the same host messages: `content-set` for manifest fields,
+`content-draft` for any text on a page, `content-submit` to publish, `content-schedule` to schedule.
 
 ## Commits
 

@@ -29,7 +29,7 @@ const DEVELOPER_CONTROLS = [Part.Address, Part.Navigation, Part.DeviceSize, Part
 
 const FULL: Look = { hidden: [], saved: SavedNote.File, finish: null };
 const AGENCY_CMS: Look = { hidden: [...DEVELOPER_CONTROLS, Part.TopBar], saved: SavedNote.Plain, finish: 'Publish' };
-const CLIENT_CMS: Look = { hidden: [...DEVELOPER_CONTROLS, Part.TopBar, Part.Agent, Part.ModeSwitch], saved: SavedNote.Plain, finish: 'Send for review' };
+const CLIENT_CMS: Look = { hidden: [...DEVELOPER_CONTROLS, Part.TopBar, Part.Agent, Part.ModeSwitch], saved: SavedNote.Plain, finish: 'Publish' };
 
 const TABLE: Record<EditorMode, Record<Role, Look>> = {
   [EditorMode.Design]: { [Role.Agency]: FULL, [Role.Client]: CLIENT_CMS },

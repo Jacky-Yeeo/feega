@@ -3,6 +3,8 @@ import type { Source } from '../messages';
 import { PublishStatus, Review, type ContentState, type FieldView } from '../host/content/content-state';
 import { ChangeKind, type Decision, type PublishPolicy } from '../host/content/publish-policy';
 
+export const TEAM_POLL_MS = 4000;
+
 export enum SendState {
   Nothing = 'nothing',
   Ready = 'ready',

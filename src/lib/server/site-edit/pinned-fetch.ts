@@ -31,7 +31,7 @@ export function pinnedFetch(url: URL | string, { pin, headers, signal }: PinnedI
   const send = target.protocol === 'https:' ? httpsRequest : httpRequest;
 
   return new Promise((resolve, reject) => {
-    const outgoing = send(target, { headers: Object.fromEntries(new Headers(headers)), lookup: pinnedLookup(pin), signal }, (incoming) => {
+    const outgoing = send(target, { headers: Object.fromEntries(new Headers(headers)), lookup: pinnedLookup(pin), signal: signal ?? undefined }, (incoming) => {
       const chunks: Buffer[] = [];
       incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
       incoming.on('end', () => resolve(new Response(incoming.statusCode === 204 || incoming.statusCode === 304 || (incoming.statusCode ?? 0) < 200 ? null : Buffer.concat(chunks), { status: incoming.statusCode, headers: headersOf(incoming.headers) })));

@@ -47,6 +47,8 @@
   import { changeKey, type Change as DataChange, type Outcomes as DataOutcomes } from './data-edit';
   import { ROW_PAGE, type Cell, type DataResult, type DataSummary, type Row as DataRow } from '../host/data/data-model';
   import ContentEditor from './ContentEditor.svelte';
+  import ScheduleBox from './ScheduleBox.svelte';
+  import { overlayDrafts } from './team-overlay';
   import ContentSide from './ContentSide.svelte';
   import PageForm from './PageForm.svelte';
   import { Part, SavedNote, looksOf, roleOfVisitor, Role } from './content-chrome';
@@ -58,7 +60,7 @@
   import { pageOfFile } from '../host/page-route';
   import { imageRefusal } from '../host/image-rules';
   import { readAsBase64 } from './image-file.svelte';
-  import { sendState, SendState, sourceOf as sourceFrom } from './content-view';
+  import { sendState, SendState, sourceOf as sourceFrom, TEAM_POLL_MS } from './content-view';
   import { historyRows, pageDots, trailOf } from './page-trail';
   import { Input } from '../host/content/field-types';
   import EditorModes from './EditorModes.svelte';
@@ -599,13 +601,22 @@
     sectionsOf(
       role === Role.Client
         ? fieldItems(contentState?.fields ?? [], (file) => cmsAt.kind === CollectionKind.Pages && pageOfFile(file)?.route === cmsAt.route)
-        : formItems(outline, probed)
+        : overlayDrafts(formItems(outline, probed), contentState?.drafts ?? [])
     )
   );
   const finished = $derived(role === Role.Client && contentState !== null && sendState(contentState) === SendState.Sent);
 
+  $effect(() => {
+    if (!contentState?.team) {
+      return;
+    }
+    const timer = setInterval(() => toHost({ kind: ToHost.Content }), TEAM_POLL_MS);
+
+    return () => clearInterval(timer);
+  });
+
   function finishContent() {
-    toHost(role === Role.Client ? { kind: ToHost.ContentSubmit } : { kind: ToHost.SourceControl });
+    toHost(role === Role.Client || contentState?.team ? { kind: ToHost.ContentSubmit } : { kind: ToHost.SourceControl });
   }
 
   const pageDotsNow = $derived(contentState ? pageDots(contentState, (file) => pageOfFile(file)?.route ?? null) : {});
@@ -1364,7 +1375,7 @@
     [ToView.DataList]: (m) => takeViews(m.views),
     [ToView.DataResult]: (m) => ((dataResults = { ...dataResults, [m.result.id]: m.result }), (dataBusy = false)),
     [ToView.DataWritten]: (m) => (dataOutcomes = { ...dataOutcomes, [changeKey(m.key, m.column)]: { ok: m.ok, reason: m.reason } }, m.ok && noteWritten(m.id, m.column)),
-    [ToView.ContentSaved]: (m) => m.ok || (showToast(m.reason ?? ''), restorePreview(m.id)),
+    [ToView.ContentSaved]: (m) => (m.ok ? m.note && showToast(m.note) : (showToast(m.reason ?? ''), restorePreview(m.id))),
     [ToView.ContentProbed]: (m) => (probes.get(m.id)?.(m.probe), probes.delete(m.id)),
     [ToView.Motion]: (m) => (motion.model = m.model),
     [ToView.Wiring]: (m) => Object.assign(wiringState, { at: m.at, instance: m.instance, wiring: m.wiring }),
@@ -1414,7 +1425,12 @@
   }
 
   function setText(item: FormItem, value: string) {
-    item.field ? toHost({ kind: ToHost.ContentSet, id: item.field, value }) : toHost({ kind: ToHost.Edit, ask: { at: item.at, prop: LiveProp.Text, value, was: item.value } });
+    if (item.field) {
+      return toHost({ kind: ToHost.ContentSet, id: item.field, value });
+    }
+    const was = item.source ?? item.value;
+
+    return contentState?.team ? toHost({ kind: ToHost.ContentDraft, at: item.at, was, value }) : toHost({ kind: ToHost.Edit, ask: { at: item.at, prop: LiveProp.Text, value, was } });
   }
 
   function setSrc(item: FormItem, value: string) {
@@ -2702,7 +2718,8 @@
       <div class="cms-bar">
         <span class="spacer"></span>
         <button type="button" class="chip" class:on={changesOpen} aria-expanded={changesOpen} data-testid="changes-toggle" onclick={() => (changesOpen = !changesOpen)}>Changes{#if changeCount}<span class="chip-count">{changeCount}</span>{/if}</button>
-        {#if look.finish}<button type="button" class="publish" data-action="finish" data-testid="cms-finish" disabled={(role === Role.Client ? (contentState?.changed.length ?? 0) === 0 : entries.length === 0) || finished} onclick={finishContent}>{finished ? 'Sent for review' : look.finish}</button>{/if}
+        {#if contentState?.team}<ScheduleBox disabled={(contentState?.changed.length ?? 0) === 0} onschedule={(runAt) => toHost({ kind: ToHost.ContentSchedule, runAt })} />{/if}
+        {#if look.finish}<button type="button" class="publish" data-action="finish" data-testid="cms-finish" disabled={(role === Role.Client || contentState?.team ? (contentState?.changed.length ?? 0) === 0 : entries.length === 0) || finished} onclick={finishContent}>{finished ? 'Sent for review' : look.finish}</button>{/if}
       </div>
       <div class="cms-body">
         {#if cmsAt.kind === CollectionKind.Data}

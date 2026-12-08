@@ -4,6 +4,18 @@ Lezioni imparate lavorando a questo repo: problemi veri, il segnale che li fa ri
 
 ## Ambiente e worktree
 
+### Un `node_modules` collegato a un altro worktree risolve `@feega/*` nel worktree sbagliato
+Segnale: `Failed to load url @feega/site-text/kinds` in un worktree nuovo, con il pacchetto che nel
+tuo albero esiste; `ls -la node_modules/@feega` mostra link relativi o assoluti verso un altro
+worktree. Mossa: `node_modules` reale nel worktree, con un link per ogni voce del principale tranne
+`@feega`, e `@feega/*` ricreato con link ai `packages/*` del worktree stesso.
+
+### `vitest` risolve `svelte` per il server: i test dei componenti stanno in un progetto a parte
+Segnale: `mount is not a function` o `lifecycle_outside_component` montando un componente in jsdom.
+Mossa: i test `*.dom.test.ts` girano nel progetto `vitest.dom.config.ts` (condizione `browser`,
+jsdom), registrato in `vitest.workspace.ts`; mettere la condizione `browser` nel progetto principale
+rompe i test di rendering server.
+
 ### Un override d'ambiente per i timeout nasconde i timeout per tipo
 Segnale: il relay legge i tempi dalla tabella `AGENT_RULES`, ma un test con `ASK_TIMEOUT_MS` fisso
 passa lo stesso anche se tutti i tipi hanno lo stesso limite. Mossa: l'override è una scala

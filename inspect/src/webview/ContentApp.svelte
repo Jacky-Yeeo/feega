@@ -5,7 +5,7 @@
   import { Slot, ToHost, ToView, type Pick } from '../messages';
   import ContentOverlay from './ContentOverlay.svelte';
   import ContentPanel from './ContentPanel.svelte';
-  import { AREA_SLOT, sourceOf, type Outcome } from './content-view';
+  import { AREA_SLOT, TEAM_POLL_MS, sourceOf, type Outcome } from './content-view';
   import { fromHost, toHost } from './host';
   import { pageBridge } from './page-bridge';
 
@@ -78,6 +78,15 @@
   const send = () => toHost({ kind: ToHost.ContentSubmit, note });
 
   $effect(() => {
+    if (!content?.team) {
+      return;
+    }
+    const timer = setInterval(() => toHost({ kind: ToHost.Content }), TEAM_POLL_MS);
+
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => {
     if (!bridged) {
       return;
     }
@@ -98,6 +107,10 @@
       if (m.kind === ToView.ContentSaved && m.id) {
         outcomes[m.id] = m.ok ? { ok: true } : { ok: false, reason: m.reason ?? '' };
       }
+      if (m.kind === ToView.ContentSaved && !m.id) {
+        const text = m.ok ? m.note : m.reason;
+        text && tell(text);
+      }
     });
     toHost({ kind: ToHost.Ready });
   });
@@ -114,7 +127,7 @@
     </div>
   </div>
 
-  <ContentPanel {content} title="Edit your site" {drafts} {outcomes} {active} site={url ?? ''} {note} onfocus={select} ondraft={typing} oncommit={commit} onnote={(value) => (note = value)} onsend={send} onundo={(commit) => toHost({ kind: ToHost.ContentUndo, commit })} />
+  <ContentPanel {content} title="Edit your site" {drafts} {outcomes} {active} site={url ?? ''} {note} onfocus={select} ondraft={typing} oncommit={commit} onnote={(value) => (note = value)} onsend={send} onschedule={(runAt) => toHost({ kind: ToHost.ContentSchedule, runAt })} onundo={(commit) => toHost({ kind: ToHost.ContentUndo, commit })} />
 </div>
 
 <style>
