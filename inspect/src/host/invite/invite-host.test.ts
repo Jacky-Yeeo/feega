@@ -6,11 +6,11 @@ import { memoryFiles } from './memory-files';
 
 const FILES = { 'package.json': JSON.stringify({ dependencies: { astro: '1' }, homepage: 'https://client.com' }), 'src/layouts/Layout.astro': '<body></body>' };
 
-function setup(options: { github?: boolean[]; signedIn?: boolean; api?: boolean } = {}) {
+function setup(options: { github?: boolean[]; signedIn?: boolean; api?: boolean; status?: () => Promise<{ orgId: string; role: string; github: boolean }>; signedInCheck?: () => Promise<boolean> } = {}) {
   const log = { opened: [] as string[], steps: [] as StepReport[], prepared: [] as unknown[], done: [] as (string | null)[], written: [] as string[] };
   const statuses = [...(options.github ?? [true])];
   const api: InviteApi = {
-    status: async () => ({ orgId: 'o1', role: 'admin', github: statuses.length > 1 ? (statuses.shift() as boolean) : statuses[0] }),
+    status: options.status ?? (async () => ({ orgId: 'o1', role: 'admin', github: statuses.length > 1 ? (statuses.shift() as boolean) : statuses[0] })),
     askAdmin: async () => {},
     registerSite: async () => {},
     putKeys: async () => {},
@@ -21,7 +21,7 @@ function setup(options: { github?: boolean[]; signedIn?: boolean; api?: boolean 
   };
   const host = inviteHost({
     api: options.api === false ? undefined : api,
-    signedIn: async () => options.signedIn ?? true,
+    signedIn: options.signedInCheck ?? (async () => options.signedIn ?? true),
     feega: 'https://oh.feega.app',
     files: memoryFiles(FILES),
     git: { remote: async () => 'git@github.com:acme/site.git', remoteHead: async () => null, branch: async () => 'main' },
@@ -31,7 +31,8 @@ function setup(options: { github?: boolean[]; signedIn?: boolean; api?: boolean 
     step: (report) => void log.steps.push(report),
     done: (studio) => void log.done.push(studio),
     sleep: async () => {},
-    waitMs: 10_000
+    waitMs: 10_000,
+    stepMs: 20
   });
 
   return { host, log };
@@ -66,6 +67,28 @@ describe('inviteHost', () => {
     await host.run({ email: 'bea@client.com', uploadKeys: false });
 
     expect(log.steps.find((report) => report.step === Step.Github)?.result).toBe(Result.Waiting);
+    expect(log.done).toEqual([null]);
+  });
+
+  it('ends in a problem when the account never answers', async () => {
+    const { host, log } = setup({ status: () => new Promise(() => {}) });
+    await host.prepare();
+
+    expect(log.prepared).toEqual(['Feega did not answer. Check your connection and try again']);
+  });
+
+  it('ends in a problem when the sign-in check throws', async () => {
+    const { host, log } = setup({ signedInCheck: async () => Promise.reject(new Error('keychain locked')) });
+    await host.prepare();
+
+    expect(log.prepared).toEqual(['Could not read this project']);
+  });
+
+  it('ends the run with a failed step when Feega never answers', async () => {
+    const { host, log } = setup({ status: () => new Promise(() => {}) });
+    await host.run({ email: 'bea@client.com', uploadKeys: false });
+
+    expect(log.steps.at(-1)?.result).toBe(Result.Failed);
     expect(log.done).toEqual([null]);
   });
 });

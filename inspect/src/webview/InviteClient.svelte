@@ -5,7 +5,7 @@
   import Dialog from './Dialog.svelte';
   import { DialogSize } from './dialog';
   import { fromHost, toHost } from './host';
-  import { KEYS_COPY, RESULT_MARK, STEP_LABEL, canSubmit, withStep } from './invite-view';
+  import { KEYS_COPY, NO_REPLY, PREPARE_LIMIT_MS, RESULT_MARK, STEP_LABEL, canSubmit, withStep } from './invite-view';
 
   type Props = { open: boolean; onclose: () => void };
 
@@ -34,11 +34,24 @@
     uploadKeys = false;
   }
 
+  function ask() {
+    reset();
+    toHost({ kind: ToHost.InvitePrepare });
+  }
+
   $effect(() => {
     if (open) {
-      reset();
-      toHost({ kind: ToHost.InvitePrepare });
+      ask();
     }
+  });
+
+  $effect(() => {
+    if (!open || prepared || problem) {
+      return;
+    }
+    const timer = setTimeout(() => (problem = NO_REPLY), PREPARE_LIMIT_MS);
+
+    return () => clearTimeout(timer);
   });
 
   function submit(event: SubmitEvent) {
@@ -81,7 +94,7 @@
             <p>{one.text}</p>
           </li>
         {/each}
-        {#if running}<li class="running">Working</li>{/if}
+        {#if running}<li class="running" role="status"><span class="spinner" aria-hidden="true"></span>Working</li>{/if}
       </ol>
       {#if finished && studio && !failed}
         <button type="button" class="go" data-testid="invite-open-studio" onclick={() => toHost({ kind: ToHost.External, url: studio! })}>Open in Studio</button>
@@ -97,8 +110,11 @@
         {/if}
         <button type="submit" class="go" data-testid="invite-submit" disabled={!canSubmit({ email, site }, prepared)}>Invite client</button>
       </form>
+    {:else if problem}
+      <p data-testid="invite-problem">{problem}</p>
+      <button type="button" class="go" data-testid="invite-retry" onclick={ask}>Try again</button>
     {:else}
-      <p data-testid="invite-problem">{problem || 'Reading this project'}</p>
+      <p class="loading" role="status" data-testid="invite-loading"><span class="spinner" aria-hidden="true"></span>Reading this project</p>
     {/if}
   </Dialog>
 {/if}
@@ -171,6 +187,36 @@
 
   [data-result='failed'] .mark {
     color: #d63a3a;
+  }
+
+  .loading,
+  .steps li.running {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+  }
+
+  .spinner {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--ui-divider);
+    border-top-color: var(--ui-accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation-duration: 3s;
+    }
   }
 
   .go {
