@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { pinnedConfig } from './pg-port';
 
 describe('pinnedConfig', () => {
+  it('has no database when the address names none', () => {
+    expect(pinnedConfig('postgres://u:p@db.cliente.com', '93.184.216.34').database).toBeUndefined();
+  });
+
   it('dials the address and keeps the name for the certificate', () => {
     const config = pinnedConfig('postgres://u:p@db.cliente.com:6543/shop?sslmode=verify-full', '93.184.216.34');
 

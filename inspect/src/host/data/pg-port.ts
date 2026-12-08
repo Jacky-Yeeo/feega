@@ -11,10 +11,10 @@ export type PgResult = { rows: Record<string, unknown>[]; count: number };
 export type PgPort = { run: (url: string, sql: string, params: unknown[], mode: ViewMode) => Promise<PgResult> };
 
 export function pinnedConfig(url: string, address: string): pg.ClientConfig {
-  const { host, ssl, port, ...rest } = parse(url);
+  const { host, ssl, port, database, ...rest } = parse(url);
   const encrypted = ssl ? { ssl: { ...(typeof ssl === 'object' ? ssl : {}), servername: host ?? undefined } } : {};
 
-  return { ...rest, host: address, port: port ? Number(port) : undefined, ...encrypted };
+  return { ...rest, database: database ?? undefined, host: address, port: port ? Number(port) : undefined, ...encrypted };
 }
 
 const limits = { connectionTimeoutMillis: CONNECT_TIMEOUT_MS, statement_timeout: STATEMENT_TIMEOUT_MS };
