@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-In the editor, open the **CMS** tab and press **Invite client**. Type the client's email and Feega does the rest.
+In the editor, open **Client Handoff** in the top bar, right of **Share**, and choose **Set up and invite client**. The **CMS** tab has the same button. Type the client's email and Feega does the rest.
 
 ## What it does
 
@@ -39,3 +39,15 @@ If a header already sets another `frame-ancestors`, Feega leaves it alone and te
 ## The Studios page
 
 `oh.feega.app/app/studios` lists each studio with its public site, status, the people invited and three actions: **Open**, **Invite** and **Settings**. The status is **Ready** once the live site serves the script and allows Studio to frame it, and **Waiting for the snippet to go live** until then. Press **Check again** after you deploy. Branch, keys and manual registration live under **Settings**.
+
+## The Client Handoff menu
+
+**Client Handoff** in the top bar, right of **Share**, shows the live site address and the state of the client version:
+
+| State | Meaning |
+|---|---|
+| Not set up | The site is not registered as a Studio yet. **Set up and invite client** runs the steps above. |
+| Waiting for the snippet | The site is registered but the Feega script is not in your code yet. Ship the edits listed in **Changes**, or run **Finish setup** again. |
+| Ready | The site is registered and the script is in place. **Invite client** sends another invite. |
+
+**Open in Studio** shows once the site is registered. Setup and invites are for owners and admins. Signed out, the menu asks you to sign in. The editor works without an account.

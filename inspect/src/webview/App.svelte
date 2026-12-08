@@ -43,6 +43,9 @@
   import DataPanel from './DataPanel.svelte';
   import CollectionsBar from './CollectionsBar.svelte';
   import InviteClient from './InviteClient.svelte';
+  import HandoffMenu from './HandoffMenu.svelte';
+  import { menuOf } from './handoff-menu';
+  import type { HandoffFacts } from '../host/handoff-facts';
   import DataEmpty from './DataEmpty.svelte';
   import { highlightSelector } from './data-view';
   import { changeKey, type Change as DataChange, type Outcomes as DataOutcomes } from './data-edit';
@@ -589,6 +592,8 @@
   let previewChoice = $state<PreviewChoice>({});
   let cmsLeftClosed = $state(false);
   let inviteOpen = $state(false);
+  let handoffFacts = $state<HandoffFacts | null>(null);
+  const handoffMenu = $derived(menuOf({ account: account.state, visitor: role, facts: handoffFacts }));
   let previewWidth = $state(0);
   let previewSizing = $state<{ x: number; width: number } | null>(null);
   let changesOpen = $state(false);
@@ -1380,6 +1385,7 @@
     [ToView.InvitePrepared]: () => undefined,
     [ToView.InviteStep]: () => undefined,
     [ToView.InviteDone]: () => undefined,
+    [ToView.HandoffFacts]: (m) => (handoffFacts = m.facts),
     [ToView.ContentSaved]: (m) => (m.ok ? m.note && showToast(m.note) : (showToast(m.reason ?? ''), restorePreview(m.id))),
     [ToView.ContentProbed]: (m) => (probes.get(m.id)?.(m.probe), probes.delete(m.id)),
     [ToView.Motion]: (m) => (motion.model = m.model),
@@ -2445,6 +2451,7 @@
     <div class="tb-right">
     <PeerAvatars {peers} me={selfAvatar(account.email)} onjump={jumpToPeer} oninvite={canShare(account) ? () => shareMenu?.reveal() : undefined} />
     {#if canShare(account)}<SharePopover bind:this={shareMenu} {...sharePopover} />{/if}
+    {#if !account.visitor}<HandoffMenu menu={handoffMenu} onshow={() => toHost({ kind: ToHost.HandoffFacts })} onsignin={() => toHost({ kind: ToHost.SignIn })} oninvite={() => (inviteOpen = true)} onstudio={() => handoffFacts?.studio && external.link(handoffFacts.studio)} onsite={(url) => external.link(url)} />{/if}
     <button type="button" class="icon" class:on={cms ? showPreview : !barClosed} disabled={cms && !canTogglePreview(cmsAt)} title={cms ? 'Preview' : 'Sidebar (⌘\\)'} onclick={() => (cms ? ((previewChoice = togglePreview(cmsAt, previewChoice)), savePrefs()) : toggleBar())} data-testid="bar-toggle"><PanelRight size={15} /></button>
     </div>
   </header>
