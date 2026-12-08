@@ -47,7 +47,7 @@ export async function requestGithub(who: Asker, body: { repo?: unknown; origin?:
   if (made.error) {
     throw new Error(`access request: ${made.error.message}`);
   }
-  const text = `A teammate asked you to connect GitHub to Feega so ${body.repo} can be edited from Studio. Connect it at /app/sites.`;
+  const text = `A teammate asked you to connect GitHub to Feega so ${body.repo} can be edited from Studio. Connect it at /app/studios.`;
   await Promise.all((await notify.admins()).map((to) => notify.mail(to, text).catch(() => undefined)));
 
   return reply(Http.Ok, { ok: true });

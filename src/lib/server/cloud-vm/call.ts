@@ -44,8 +44,8 @@ const NO_OAUTH = 'sign in unavailable, set GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIE
 
 type Handler = (call: CloudCall, url: URL, body: Record<string, unknown>) => Response | Promise<Response>;
 
-const SITES_PATH = '/app/sites';
-const RETURN_PATHS = new Set([GITHUB_SETTINGS_PATH, SITES_PATH]);
+const STUDIOS_PATH = '/app/studios';
+const RETURN_PATHS = new Set([GITHUB_SETTINGS_PATH, STUDIOS_PATH]);
 
 export function returnOf(next: string | null): string {
   return next && (RETURN_PATHS.has(next) || isSandboxPath(next)) ? next : projectReturnOf(next);

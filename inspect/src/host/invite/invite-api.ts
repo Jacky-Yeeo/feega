@@ -13,7 +13,7 @@ export type InviteApi = {
   studioUrl: (origin: string) => string;
 };
 
-const CONNECT_PATH = '/api/cloud/github?next=%2Fapp%2Fsites';
+const CONNECT_PATH = '/api/cloud/github?next=%2Fapp%2Fstudios';
 const CONTENT_EDITOR = 'content_editor';
 const ALREADY = new Set(['already_invited', 'already_member']);
 

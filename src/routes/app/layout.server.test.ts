@@ -84,7 +84,7 @@ describe('app layout Studio gate', () => {
     onboardingPathFor.mockResolvedValue(null);
     sendsToStudio.mockResolvedValue(true);
 
-    for (const path of ['/app', '/app/p/acme--shop', '/app/links', '/app/sites']) {
+    for (const path of ['/app', '/app/p/acme--shop', '/app/links', '/app/studios']) {
       await expect(target(path, { id: 'u1' })).resolves.toBe('/studio');
     }
   });

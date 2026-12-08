@@ -35,7 +35,7 @@
   const ICONS: Record<NavItem, Component<{ size?: number }>> = {
     [NavItem.Projects]: FolderIcon,
     [NavItem.Links]: LinkIcon,
-    [NavItem.Sites]: GlobeIcon,
+    [NavItem.Studios]: GlobeIcon,
     [NavItem.Team]: UsersIcon,
     [NavItem.Settings]: SettingsIcon,
     [NavItem.Download]: DownloadIcon

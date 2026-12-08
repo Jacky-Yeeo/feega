@@ -27,7 +27,7 @@ async function where(path: string, role: OrgRole): Promise<string | null> {
 beforeEach(() => void (team.memberships = 0));
 
 describe('the dashboard for a content editor', () => {
-  it.each(['/app', '/app/sites', '/app/settings/profile'])('sends a content editor from %s to Studio, with the real role table', async (path) => {
+  it.each(['/app', '/app/studios', '/app/settings/profile'])('sends a content editor from %s to Studio, with the real role table', async (path) => {
     expect(await where(path, 'content_editor' as OrgRole)).toBe('/studio');
     expect(team.memberships).toBe(1);
   });
