@@ -1,5 +1,9 @@
 import { Result, Step, type Prepared, type StepReport } from '../host/invite/invite-types';
 
+export const PREPARE_LIMIT_MS = 30_000;
+
+export const NO_REPLY = 'The editor did not answer. Reload the window and try again';
+
 export const KEYS_COPY = 'These keys are uploaded encrypted. Your client will never see them.';
 
 export const STEP_LABEL: Record<Step, string> = {

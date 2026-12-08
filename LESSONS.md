@@ -1828,3 +1828,7 @@ Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppu
 ## The editor webview breaks on a message kind its handler table lacks
 
 **Signal:** a new `ToView` kind makes every later handler silently stop in the browser, and the dialog waits forever. **Move:** `handlers` in `App.svelte` is a table over every `ToView` kind: add a row for each new kind, even when another component listens.
+
+## The invite dialog waits forever when a host call never answers
+
+**Signal:** "Invite client" stays on "Reading this project" with no error. **Move:** every account call in `invite-host.ts` goes through `within(stepMs, ...)` and every failure posts a problem or a failed step; the dialog also gives up after `PREPARE_LIMIT_MS` and offers Try again. A new host step that awaits the network needs the same guard.
