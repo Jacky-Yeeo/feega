@@ -23,12 +23,24 @@ try {
   const site = await ctx.newPage();
   await site.goto(`http://127.0.0.1:${SITE_PORT}/`);
   const tabId = await worker.evaluate(async () => (await chrome.tabs.query({ url: 'http://127.0.0.1/*' }))[0]?.id ?? (await chrome.tabs.query({}))[0].id);
+  await worker.evaluate(() => {
+    globalThis.launched = [];
+    chrome.identity.launchWebAuthFlow = async ({ url }) => (globalThis.launched.push(url), undefined);
+    return chrome.storage.local.set({ 'feega-site-editor': { target: 'http://127.0.0.1:4822', key: '' } });
+  });
   const panel = await ctx.newPage();
   panel.on('pageerror', (error) => errors.push(error.message));
   panel.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   await panel.goto(`chrome-extension://${extId}/sidepanel.html?tab=${tabId}`);
   await panel.waitForSelector('body *', { timeout: 10000 });
   await panel.waitForTimeout(1500);
+  const launched = await worker.evaluate(() => globalThis.launched);
+  if (launched.length !== 1 || !launched[0].startsWith('http://127.0.0.1:4822/cli/callback?') || !launched[0].includes('cli_state=ext.')) {
+    errors.push(`signed-out panel did not go straight to the sign-in page: ${JSON.stringify(launched)}`);
+  }
+  if ((await panel.locator('[data-testid="sign-in"]').count()) > 0) {
+    errors.push('signed-out explainer is still shown');
+  }
   console.log(`panel text: ${(await panel.innerText('body')).slice(0, 120).replace(/\n/g, ' | ')}`);
 } finally {
   await ctx.close();

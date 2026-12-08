@@ -22,13 +22,11 @@ export function loginPathFor(url: URL): string {
   return `/login?${query}`;
 }
 
-const DASHBOARD_PREFIX = '/app';
+const GATED_PREFIXES = ['/app', '/studio'];
 
 export function dashboardGateFor(url: URL): string | null {
   const path = url.pathname;
-  if (path !== DASHBOARD_PREFIX && !path.startsWith(`${DASHBOARD_PREFIX}/`)) {
-    return null;
-  }
+  const gated = GATED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 
-  return loginPathFor(url);
+  return gated ? loginPathFor(url) : null;
 }

@@ -429,6 +429,18 @@
     border-bottom: 1px solid var(--ui-divider);
   }
 
+  [data-layout='narrow'] .cms-bar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 44px;
+    padding: 6px 14px;
+  }
+
+  [data-layout='narrow'] .msg {
+    order: -1;
+    flex: 1 0 100%;
+  }
+
   .spacer {
     flex: 1;
   }
