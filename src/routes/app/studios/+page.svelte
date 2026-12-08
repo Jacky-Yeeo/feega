@@ -5,6 +5,8 @@
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import * as Dialog from '$lib/components/ui/dialog';
+  import { Field } from '$lib/components/ui/field';
+  import { Input } from '$lib/components/ui/input';
   import AppHead from '$lib/components/app/AppHead.svelte';
   import { apiCall } from '$lib/api/client';
   import { dotenvOf, varsFor } from '$lib/studio/dotenv';
@@ -199,7 +201,7 @@
     {#if !loaded}
       <div class="grid" aria-busy="true">
         {#each SKELETONS as one (one)}
-          <div class="card skeleton"><div class="preview"></div><div class="body"></div></div>
+          <div class="card skeleton"><div class="body"></div></div>
         {/each}
       </div>
     {:else if sites.length === 0}
@@ -220,12 +222,6 @@
           {@const state = typeof status === 'object' ? status.state : 'checking'}
           {@const team = people[site.orgId] ?? []}
           <article class="card" data-testid="site-row">
-            <a class="preview" href={`/studio/${site.slug}`} tabindex="-1" aria-hidden="true">
-              <span class="thumb">
-                <img src={`${site.origin}/favicon.ico`} alt="" loading="lazy" onerror={(event) => ((event.currentTarget as HTMLElement).style.display = 'none')} />
-                <span class="host">{hostOf(site)}</span>
-              </span>
-            </a>
             <div class="body">
               <h2 title={hostOf(site)}>{hostOf(site)}</h2>
               <a class="origin" href={site.origin} target="_blank" rel="noreferrer">{site.origin}</a>
@@ -310,7 +306,7 @@
         <Dialog.Description>{hostOf(site)}</Dialog.Description>
       </div>
       <form class="stack" onsubmit={(event) => void invite(event, site)} data-testid="invite-form">
-        <label>Client email<input type="email" required bind:value={inviteEmail} /></label>
+        <Field label="Client email" for="studio-email-1"><Input id="studio-email-1" type="email" required bind:value={inviteEmail} /></Field>
         <button type="submit" class="primary">Send invite</button>
         {#if inviteNote}<p class="note" data-testid="invite-note">{inviteNote}</p>{/if}
       </form>
@@ -322,10 +318,10 @@
       </div>
       {#if site.repo !== undefined}
         <form class="stack" onsubmit={(event) => void saveSettings(event, site)} data-testid="settings-form">
-          <label>Site address<input name="origin" type="text" inputmode="url" required placeholder="client.com" bind:value={edit.origin} /></label>
-          <label>Repository<input name="repo" required placeholder="owner/repository" bind:value={edit.repo} /></label>
-          <label>Branch<input name="branch" required bind:value={edit.branch} /></label>
-          <label>Folder (optional)<input name="root" placeholder="landing" bind:value={edit.root} /><span class="hint">For repos with several apps.</span></label>
+          <Field label="Site address" for="studio-origin-2"><Input id="studio-origin-2" name="origin" type="text" inputmode="url" required placeholder="client.com" bind:value={edit.origin} /></Field>
+          <Field label="Repository" for="studio-repo-3"><Input id="studio-repo-3" name="repo" required placeholder="owner/repository" bind:value={edit.repo} /></Field>
+          <Field label="Branch" for="studio-branch-4"><Input id="studio-branch-4" name="branch" required bind:value={edit.branch} /></Field>
+          <Field label="Folder (optional)" for="studio-root-5" hint="For repos with several apps."><Input id="studio-root-5" name="root" placeholder="landing" bind:value={edit.root} /></Field>
           <button type="submit" class="primary" data-testid="settings-save">Save</button>
           {#if editNote}<p class="error" data-testid="settings-error">{editNote}</p>{/if}
         </form>
@@ -355,10 +351,10 @@
         <Dialog.Description>Handoff in the editor does this automatically.</Dialog.Description>
       </div>
       <form class="stack" onsubmit={register} data-testid="site-form">
-        <label>Site address<input name="origin" type="text" inputmode="url" required placeholder="client.com" bind:value={origin} /></label>
-        <label>Repository<input name="repo" required placeholder="owner/repository" bind:value={repo} /></label>
-        <label>Branch<input name="branch" required bind:value={branch} /></label>
-        <label>Folder (optional)<input name="root" placeholder="landing" bind:value={root} /><span class="hint">For repos with several apps.</span></label>
+        <Field label="Site address" for="studio-origin-6"><Input id="studio-origin-6" name="origin" type="text" inputmode="url" required placeholder="client.com" bind:value={origin} /></Field>
+        <Field label="Repository" for="studio-repo-7"><Input id="studio-repo-7" name="repo" required placeholder="owner/repository" bind:value={repo} /></Field>
+        <Field label="Branch" for="studio-branch-8"><Input id="studio-branch-8" name="branch" required bind:value={branch} /></Field>
+        <Field label="Folder (optional)" for="studio-root-9" hint="For repos with several apps."><Input id="studio-root-9" name="root" placeholder="landing" bind:value={root} /></Field>
         <button type="submit" class="primary">Create studio</button>
         {#if error}<p class="error" data-testid="site-error">{error}</p>{/if}
       </form>
@@ -385,7 +381,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 160px;
+    min-height: 192px;
     border-style: dashed;
     color: var(--sx-ink-2);
     font: inherit;
@@ -442,7 +438,7 @@
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
     gap: 14px;
   }
 
@@ -450,46 +446,11 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+    min-height: 192px;
     overflow: hidden;
     border: 1px solid var(--sx-line);
     border-radius: var(--sx-radius-xl);
     background: var(--fd-card);
-  }
-
-  .preview {
-    display: block;
-    aspect-ratio: 16 / 9;
-    border-bottom: 1px solid var(--sx-line);
-    background: linear-gradient(135deg, var(--sx-tint-blue), var(--sx-tint-accent));
-    color: #fff;
-    text-decoration: none;
-  }
-
-  .thumb {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    height: 100%;
-    padding: 0 16px;
-  }
-
-  .thumb img {
-    width: 40px;
-    height: 40px;
-    border-radius: var(--sx-radius-md);
-    object-fit: contain;
-  }
-
-  .host {
-    max-width: 100%;
-    overflow: hidden;
-    font-family: var(--sx-mono);
-    font-size: 13px;
-    color: var(--sx-ink-2);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .body {
@@ -498,15 +459,15 @@
     flex-direction: column;
     gap: 10px;
     min-width: 0;
-    padding: 16px;
+    padding: 24px;
   }
 
   .card h2 {
     overflow: hidden;
-    font-size: 22px;
+    font-size: 26px;
     font-weight: var(--sx-w-body);
     letter-spacing: var(--sx-track-title);
-    line-height: 1.1;
+    line-height: 1.05;
     text-overflow: ellipsis;
     text-transform: lowercase;
     white-space: nowrap;
@@ -621,16 +582,14 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 40px;
+    min-height: 30px;
     padding: 0 14px;
     border: 1px solid rgb(255 255 255 / 0.3);
     border-radius: 999px;
     background: none;
     color: #fff;
     font: inherit;
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-size: 13px;
     text-decoration: none;
     text-transform: lowercase;
     white-space: nowrap;
@@ -656,7 +615,7 @@
   }
 
   .actions :global(.more) {
-    width: 40px;
+    width: 30px;
     margin-left: auto;
     padding: 0;
   }
@@ -674,10 +633,6 @@
     display: block;
     color: inherit;
     text-transform: lowercase;
-  }
-
-  .skeleton .preview {
-    background: var(--sx-pill);
   }
 
   .skeleton .body {
@@ -790,7 +745,6 @@
     color: var(--sx-ink-2);
   }
 
-  input,
   textarea {
     box-sizing: border-box;
     width: 100%;
@@ -803,7 +757,6 @@
     font: inherit;
   }
 
-  input:focus-visible,
   textarea:focus-visible {
     outline: 2px solid var(--sx-accent);
     outline-offset: 1px;
