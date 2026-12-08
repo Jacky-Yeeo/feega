@@ -2,7 +2,7 @@
   import { AGENCIES_VIDEO } from './index';
 </script>
 
-<figure class="demo">
+<figure class="demo" data-hides-ask-ai>
   {#if AGENCIES_VIDEO}
     <video src={AGENCIES_VIDEO.src} poster={AGENCIES_VIDEO.poster} autoplay muted loop playsinline aria-label="A client edits a headline in Feega Studio and publishes it"></video>
   {:else}
