@@ -1,4 +1,4 @@
-import { OrgRoleName, type OrgRole } from '$lib/org-roles';
+import { OrgRoleName, type OrgRole } from '../org-roles';
 
 export enum Role {
   Developer = 'developer',
