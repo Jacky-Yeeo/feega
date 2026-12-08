@@ -5,7 +5,7 @@ import { ToolRefusal, type FileEdit, type RepoPort, type RepoTarget } from './po
 type Send = typeof fetch;
 type Payload = any;
 
-type Options = { appId: string; privateKey: string; installUrl: string; settingsUrl: string; installationsOf: (userId: string) => Promise<number[]>; send?: Send; now?: () => number };
+type Options = { appId: string; privateKey: string; installUrl: string; settingsUrl: string; installationsOf: (orgId: string) => Promise<number[]>; send?: Send; now?: () => number };
 
 const API = 'https://api.github.com';
 const RS256 = 'RS256';
@@ -61,9 +61,9 @@ export function githubAppRepo({ appId, privateKey, installUrl, settingsUrl, inst
     }
 
     const { id } = await found.json();
-    const connected = await installationsOf(target.userId);
+    const connected = await installationsOf(target.orgId);
     if (!connected.includes(id)) {
-      throw new ToolRefusal(`Your Feega account is not connected to ${target.repo} on GitHub. Connect GitHub, or refresh it, in your account settings: ${settingsUrl}`);
+      throw new ToolRefusal(`Your team's GitHub connection does not cover ${target.repo}. An admin connects or refreshes GitHub in the team settings: ${settingsUrl}`);
     }
 
     const minted = await call('POST', `/app/installations/${id}/access_tokens`, jwt);

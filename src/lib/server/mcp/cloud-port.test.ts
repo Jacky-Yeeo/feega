@@ -13,7 +13,7 @@ const port = (facts: { role: string; plan: Plan } | null) => cloudPortOf({ origi
 
 describe('cloudPortOf', () => {
   it('links the project of a member on a plan that allows Cloud, on its branch', async () => {
-    expect(await port({ role: 'member', plan: plan(PlanState.SoloFree) }).link(project, caller)).toEqual({ ok: true, url: 'https://oh.feega.app/app/p/acme--landing?ref=main' });
+    expect(await port({ role: 'developer', plan: plan(PlanState.SoloFree) }).link(project, caller)).toEqual({ ok: true, url: 'https://oh.feega.app/app/p/acme--landing?ref=main' });
   });
 
   it('defaults the branch to main', async () => {
@@ -23,7 +23,7 @@ describe('cloudPortOf', () => {
   });
 
   it('refuses a team with several editors and no paid plan, to a member', async () => {
-    const link = await port({ role: 'member', plan: plan(PlanState.TeamUnpaid) }).link(project, caller);
+    const link = await port({ role: 'developer', plan: plan(PlanState.TeamUnpaid) }).link(project, caller);
 
     expect(link).toMatchObject({ ok: false, reason: expect.stringContaining('paid') });
   });

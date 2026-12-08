@@ -10,7 +10,7 @@
   import Table2 from '@lucide/svelte/icons/table-2';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { Shape, type DataSummary } from '../host/data/data-model';
-  import { CollectionKind, pagesMatching, type CmsSelection } from './cms';
+  import { CollectionKind, DataSection, pagesMatching, type CmsSelection } from './cms';
   import type { PageEntry } from './content-pages';
   import { groupViews } from './data-edit';
   import { DATA_VIEWS_DOCS_URL, copyPrompt } from './data-views';
@@ -19,9 +19,9 @@
 
   const ICON = { [Shape.Table]: Table2, [Shape.Cards]: LayoutGrid, [Shape.List]: List, [Shape.Number]: Hash, [Shape.Chart]: ChartColumn };
 
-  type Props = { pages: PageEntry[]; views: DataSummary[]; dots?: Record<string, PageStatus>; selection: CmsSelection; onpage: (route: string) => void; onview: (id: string) => void; onlink: (url: string) => void };
+  type Props = { pages: PageEntry[]; views: DataSummary[]; dots?: Record<string, PageStatus>; selection: CmsSelection; data?: DataSection; onpage: (route: string) => void; onview: (id: string) => void; onlink: (url: string) => void };
 
-  let { pages, views, dots = {}, selection, onpage, onview, onlink }: Props = $props();
+  let { pages, views, dots = {}, selection, data = DataSection.Shown, onpage, onview, onlink }: Props = $props();
 
   let query = $state('');
   let copied = $state(CopyState.Idle);
@@ -72,7 +72,7 @@
       </section>
     {/each}
 
-    {#if !views.length}
+    {#if !views.length && data === DataSection.Shown}
       <section data-collection="empty">
         <h3>Data</h3>
         <p class="none" data-testid="data-none">No data yet. Copy the prompt below and ask your agent to connect your database, an API or files.</p>
@@ -80,10 +80,12 @@
     {/if}
   </div>
 
-  <footer>
-    <button type="button" data-testid="data-copy-prompt" data-copy={copied} onclick={copy}><Copy size={13} />{copied === CopyState.Copied ? 'Copied' : 'Copy prompt for your agent'}</button>
-    <button type="button" data-testid="data-docs" onclick={() => onlink(DATA_VIEWS_DOCS_URL)}><BookOpen size={13} />Read the docs</button>
-  </footer>
+  {#if data === DataSection.Shown}
+    <footer>
+      <button type="button" data-testid="data-copy-prompt" data-copy={copied} onclick={copy}><Copy size={13} />{copied === CopyState.Copied ? 'Copied' : 'Copy prompt for your agent'}</button>
+      <button type="button" data-testid="data-docs" onclick={() => onlink(DATA_VIEWS_DOCS_URL)}><BookOpen size={13} />Read the docs</button>
+    </footer>
+  {/if}
 </nav>
 
 <style>

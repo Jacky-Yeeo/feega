@@ -98,6 +98,7 @@ export function fakeDb(seed: Record<string, Row[]> = {}, options: Options = {}):
       in: (column: string, values: unknown[]) => (predicates.push((row) => values.includes(row[column])), builder),
       is: (column: string, value: unknown) => (predicates.push((row) => (row[column] ?? null) === value), builder),
       gte: (column: string, value: string) => (predicates.push((row) => String(row[column]) >= value), builder),
+      lte: (column: string, value: string) => (predicates.push((row) => String(row[column]) <= value), builder),
       lt: (column: string, value: string) => (predicates.push((row) => String(row[column]) < value), builder),
       order: (column: string, opts?: { ascending?: boolean }) => ((orderBy = { column, ascending: opts?.ascending ?? true }), builder),
       limit: (count: number) => ((max = count), builder),

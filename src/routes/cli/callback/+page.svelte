@@ -18,7 +18,8 @@
   const LINKS_OF: Record<CliClient, { label: string; href: string }[]> = {
     [CliClient.Terminal]: [],
     [CliClient.App]: editorLinks(session),
-    [CliClient.Desktop]: [desktopLink(session)]
+    [CliClient.Desktop]: [desktopLink(session)],
+    [CliClient.Extension]: []
   };
   const links = LINKS_OF[client];
   const MESSAGE_OF: Partial<Record<Status, string>> = { [Status.Unreachable]: copy.unreachable, [Status.Rejected]: copy.rejected };

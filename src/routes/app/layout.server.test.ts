@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isRedirect } from '@sveltejs/kit';
 
 const onboardingPathFor = vi.fn();
+const sendsToStudio = vi.fn();
+vi.mock('$lib/server/org-access', () => ({ sendsToStudio: (...args: unknown[]) => sendsToStudio(...args) }));
 vi.mock('$lib/server/onboarding/onboarding', async (orig) => ({
   ...(await orig<object>()),
   onboardingPathFor: (...args: unknown[]) => onboardingPathFor(...args)
@@ -34,7 +36,10 @@ async function target(path: string, user: object | null, status: string | null =
   return null;
 }
 
-beforeEach(() => onboardingPathFor.mockReset());
+beforeEach(() => {
+  onboardingPathFor.mockReset();
+  sendsToStudio.mockReset().mockResolvedValue(false);
+});
 
 describe('app layout onboarding gate', () => {
   it('sends a user who still needs onboarding there, keeping the path', async () => {
@@ -71,5 +76,16 @@ describe('app layout onboarding gate', () => {
     onboardingPathFor.mockResolvedValueOnce('/onboarding?next=%2Fapp');
 
     await expect(target('/app', { id: 'u1' }, null)).resolves.toBe('/onboarding?next=%2Fapp');
+  });
+});
+
+describe('app layout Studio gate', () => {
+  it('sends a content editor to Studio from the dashboard, a project and the links page', async () => {
+    onboardingPathFor.mockResolvedValue(null);
+    sendsToStudio.mockResolvedValue(true);
+
+    for (const path of ['/app', '/app/p/acme--shop', '/app/links', '/app/sites']) {
+      await expect(target(path, { id: 'u1' })).resolves.toBe('/studio');
+    }
   });
 });

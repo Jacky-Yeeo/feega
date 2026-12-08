@@ -19,6 +19,7 @@ const SESSION = { access_token: 'a', refresh_token: 'r', expires_at: 1 };
 const VERIFIER = 'cli-verifier';
 const CHALLENGE = createHash('sha256').update(VERIFIER).digest('base64url');
 const SECRET = 'relay-secret';
+const EXTENSION_ID = 'abcdefghijklmnopabcdefghijklmnop';
 
 function run(state = 's1', port = '4000') {
   const url = new URL(`https://oh.feega.app/cli/callback?cli_port=${encodeURIComponent(port)}&cli_state=${state}`);
@@ -77,5 +78,26 @@ describe('cli callback load', () => {
     env.RELAY_SIGNING_SECRET = SECRET;
 
     await expect(run(`app.s1.${CHALLENGE}`, '80@evil.example')).resolves.toMatchObject({ handoffUrl: null });
+  });
+
+  it('hands an extension sign-in to its chromiumapp.org redirect, carrying a code only the extension can open', async () => {
+    onboardingPathFor.mockResolvedValueOnce(null);
+    env.RELAY_SIGNING_SECRET = SECRET;
+    const state = `ext.${EXTENSION_ID}.${CHALLENGE}`;
+
+    const { handoffUrl } = await run(state, '0');
+    const link = new URL(handoffUrl);
+    const now = Math.floor(Date.now() / 1000);
+
+    expect(`${link.origin}${link.pathname}`).toBe(`https://${EXTENSION_ID}.chromiumapp.org/callback`);
+    expect(link.searchParams.get('state')).toBe(state);
+    expect(await openHandoff({ code: link.searchParams.get('code')!, verifier: VERIFIER, secret: SECRET, now })).toMatchObject({ check: HandoffCheck.Valid, session: SESSION });
+  });
+
+  it('never redirects an extension sign-in to a host that is not a chromiumapp.org extension id', async () => {
+    onboardingPathFor.mockResolvedValueOnce(null);
+    env.RELAY_SIGNING_SECRET = SECRET;
+
+    await expect(run(`ext.evil.example.${CHALLENGE}`, '0')).resolves.toMatchObject({ handoffUrl: null });
   });
 });

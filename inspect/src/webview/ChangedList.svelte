@@ -10,7 +10,7 @@
 <ul class="changes" data-testid="content-changes">
   {#each changed as change (change.id)}
     <li data-change={change.id}>
-      <span class="where">{change.group} · {change.label}</span>
+      <span class="where">{change.group} · {change.label}{#if change.by} · {change.by}{#if change.time}, {new Date(change.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}{/if}{/if}</span>
       <span class="was">{shown(change, change.was)}</span>
       <span class="now">{shown(change, change.now)}</span>
     </li>

@@ -1,0 +1,22 @@
+:root {
+  --ui-accent: #ff5a1f;
+  --ui-accent-ink: #ffffff;
+  --ui-orange: #ff9f0a;
+  --ui-panel: #ffffff;
+  --ui-text: #161616;
+  --ui-text-2: color-mix(in srgb, var(--ui-text) 62%, transparent);
+  --ui-text-3: color-mix(in srgb, var(--ui-text) 42%, transparent);
+  --ui-divider: color-mix(in srgb, var(--ui-text) 12%, transparent);
+  --ui-input: color-mix(in srgb, var(--ui-text) 6%, var(--ui-panel));
+  --ui-input-hover: color-mix(in srgb, var(--ui-text) 12%, transparent);
+  --ui-field-border: color-mix(in srgb, var(--ui-text) 16%, transparent);
+  --ui-radius-sm: 6px;
+  --ui-radius-md: 8px;
+  --ui-radius-full: 9999px;
+  --ui-text-xs: 11px;
+  --ui-text-sm: 12.5px;
+  --ui-text-md: 13.5px;
+  --ui-success: #2a9d4a;
+  --ui-warning: #d9a400;
+  color-scheme: light;
+}

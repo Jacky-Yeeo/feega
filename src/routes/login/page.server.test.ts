@@ -93,4 +93,24 @@ describe('login action', () => {
 
     expect(isRedirect(error) && error.location).toBe('/app/cloud/open?repo=a/b');
   });
+
+  it('keeps the invite when the new session is not readable yet, so the invite is accepted on the next page', async () => {
+    const body = new FormData();
+    body.set('email', 'client@esempio.it');
+    body.set('password', 'secret');
+    body.set('invite_token', 'tok-1');
+    const event = {
+      request: new Request(`${ORIGIN}/login?/login`, { method: 'POST', body }),
+      cookies: { get: () => undefined, delete: () => undefined },
+      locals: {
+        supabase: { auth: { signInWithPassword: async () => ({ error: null }) } },
+        safeGetSession: async () => ({ session: null, user: null }),
+        db: async () => null
+      }
+    };
+
+    const error = await Promise.resolve((actions.login as any)(event)).catch((e: unknown) => e);
+
+    expect(isRedirect(error) && error.location).toBe('/login?invite_token=tok-1');
+  });
 });

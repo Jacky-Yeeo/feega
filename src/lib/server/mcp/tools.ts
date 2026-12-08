@@ -20,12 +20,12 @@ const LANDED_ON: Record<Surface, string> = {
 
 type FileInput = { path: string; content?: string; old_text?: string; new_text?: string };
 
-function targetOf({ repo, branch }: ProjectInfo, { userId }: Caller): RepoTarget {
+function targetOf({ repo, branch, orgId }: ProjectInfo): RepoTarget {
   if (!repo) {
     throw new ToolRefusal('This project has no GitHub repo. Push it to GitHub from Feega first.');
   }
 
-  return { repo, branch: branch ?? 'main', userId };
+  return { repo, branch: branch ?? 'main', orgId };
 }
 
 function snippetOf({ old_text, new_text }: FileInput): { oldText: string; newText: string } {
@@ -132,7 +132,7 @@ const TOOLS: Tool[] = [
       const path = pathOf(input.path, Access.Read);
       const found = await projectOf(ports, caller, input.project);
       const live = await liveFile(ports, caller, found, AskKind.ReadFile, { path });
-      const content = live ? (live.text ?? '') : await ports.repo.read(targetOf(found, caller), path);
+      const content = live ? (live.text ?? '') : await ports.repo.read(targetOf(found), path);
 
       return text(content.length > MAX_READ_CHARS ? `${content.slice(0, MAX_READ_CHARS)}\n[truncated]` : content);
     }
@@ -160,7 +160,7 @@ const TOOLS: Tool[] = [
         return inSession;
       }
 
-      const target = targetOf(found, caller);
+      const target = targetOf(found);
       const content = await contentOf(ports, target, file);
       const { commitUrl } = await ports.repo.edit(target, { path: file.path, content, message: `${COMMIT_PREFIX}${input.summary}` });
 

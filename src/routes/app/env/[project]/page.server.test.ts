@@ -24,7 +24,7 @@ describe('/app/env/[project] load', () => {
     expect(await run({ role })).toEqual({ project: PROJECT, name: 'shop', editor: true });
   });
 
-  it.each(['member', 'viewer'])('shows a %s the page without the means to change anything', async (role) => {
+  it.each(['developer', 'viewer'])('shows a %s the page without the means to change anything', async (role) => {
     expect(await run({ role })).toEqual({ project: PROJECT, name: 'shop', editor: false });
   });
 
@@ -41,10 +41,10 @@ describe('/app/env/[project] load', () => {
   });
 
   it('finds the project by its repo slug and goes to its page, for the Cloud editor menu', async () => {
-    await expect(run({ role: 'member', project: 'ada--shop' })).rejects.toMatchObject({ status: 303, location: `/app/env/${PROJECT}` });
+    await expect(run({ role: 'developer', project: 'ada--shop' })).rejects.toMatchObject({ status: 303, location: `/app/env/${PROJECT}` });
   });
 
   it('does not resolve a repo slug nobody on the team has', async () => {
-    await expect(run({ role: 'member', project: 'ada--other' })).rejects.toMatchObject({ status: 404 });
+    await expect(run({ role: 'developer', project: 'ada--other' })).rejects.toMatchObject({ status: 404 });
   });
 });

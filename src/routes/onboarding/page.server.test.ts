@@ -150,7 +150,7 @@ describe('onboarding save action', () => {
   });
 
   it('does not rename an org the user does not own', async () => {
-    memberships = [{ org: { id: 'org1', name: 'ada', slug: 'ada-1' }, role: 'member' }];
+    memberships = [{ org: { id: 'org1', name: 'ada', slug: 'ada-1' }, role: 'developer' }];
     await redirected(() =>
       (actions.save as any)(event('/onboarding', googleUser, fakeDb({ name: null }).db, { first: 'Ada', last: 'Lovelace', orgName: 'Analytical' }))
     );

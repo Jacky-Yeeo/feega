@@ -54,7 +54,7 @@ describe('rename team', () => {
     expect(repo.setOrgName).toHaveBeenCalledWith({ tag: 'writer' }, { orgId: 'o1', name: 'Acme Design' });
   });
 
-  it.each([OrgRoleName.Admin, OrgRoleName.Member, OrgRoleName.Viewer])('refuses %s', async (role) => {
+  it.each([OrgRoleName.Admin, OrgRoleName.Developer, OrgRoleName.Viewer])('refuses %s', async (role) => {
     repo.memberRole.mockResolvedValue(role);
 
     const result = await runTeamOp(ctx, { op: TeamOp.Rename, name: 'Acme' });

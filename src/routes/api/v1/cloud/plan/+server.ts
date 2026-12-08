@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { Http, orgRoleOf, reject } from '$lib/server/cloud/access';
 import { allows, CloudAction, planOf } from '$lib/server/cloud/plan';
 import { openOrg } from '$lib/server/cli-auth';
+import { Endpoint, refuseUnless } from '$lib/server/org-access';
 
 export const GET: RequestHandler = async ({ request }) => {
   const opened = await openOrg(request);
@@ -14,6 +15,11 @@ export const GET: RequestHandler = async ({ request }) => {
   const role = await orgRoleOf(supabase, orgId, user.id);
   if (!role) {
     return reject('not_a_member', Http.Forbidden);
+  }
+
+  const refusal = await refuseUnless(opened.call, Endpoint.CloudPlan);
+  if (refusal) {
+    return refusal;
   }
 
   const plan = await planOf(supabase, orgId);

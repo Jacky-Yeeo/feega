@@ -7,6 +7,7 @@ vi.mock('$lib/server/cli-auth', () => ({
   openOrg: async () => (mocks.call ? { call: mocks.call } : { error: json({ error: 'Missing or invalid Authorization header' }, { status: 401 }) })
 }));
 
+import { can, ORG_ROLES, OrgAction } from '$lib/org-roles';
 import { fakeDb, type FakeDb } from '$lib/server/cloud/testing/fake-db';
 import { GET } from './+server';
 import { POST as seen } from './seen/+server';
@@ -20,6 +21,10 @@ function seed(over: Record<string, unknown[]> = {}): FakeDb {
   return fakeDb(
     {
       profiles: [{ id: 'ada', name: 'Ada', email: 'ada@acme.test' }],
+      orgs_members: [
+        { org_id: ORG, user_id: 'ada', role: 'developer' },
+        { org_id: 'org-2', user_id: 'ada', role: 'developer' }
+      ],
       team_projects: [{ id: PROJECT, org_id: ORG, name: 'shop', repo: 'acme/shop', created_by: 'ada', last_opened_at: new Date().toISOString() }],
       ...over
     },
@@ -143,4 +148,18 @@ describe('GET /api/v1/projects', () => {
     expect(body.projects[0]).toMatchObject({ id: PROJECT, name: 'shop' });
     expect(body.projects[0].presence).toHaveLength(1);
   });
+});
+
+describe('the projects API per role, as the table says', () => {
+  for (const role of ORG_ROLES) {
+    it(`${role} ${can(role, OrgAction.View) ? 'lists, marks seen and beats presence' : 'gets 403 on all three'}`, async () => {
+      const db = seed({ orgs_members: [{ org_id: ORG, user_id: 'ada', role }] });
+      as('ada', db);
+      const expected = can(role, OrgAction.View);
+
+      expect((await GET({ request: new Request('https://oh.feega.app') } as never)).status === 403).toBe(!expected);
+      expect((await markSeen({ name: 'shop', repo: 'acme/shop' })).status === 403).toBe(!expected);
+      expect((await beat({ surface: 'cloud', edited: true })).status === 403).toBe(!expected);
+    });
+  }
 });

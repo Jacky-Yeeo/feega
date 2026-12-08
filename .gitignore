@@ -121,3 +121,4 @@ perf-results/
 /static/vendor/yarn-pack.bin
 /static/vendor/corepack-pack.bin
 /static/vendor/.packs-ref
+dist-tools/

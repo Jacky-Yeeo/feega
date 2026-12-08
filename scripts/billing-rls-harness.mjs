@@ -81,7 +81,7 @@ const SEED = `
   insert into public.orgs (id, name, slug) values ('${ORG}', 'Acme', 'acme'), ('${OTHER_ORG}', 'Other', 'other');
   insert into public.orgs_members (org_id, user_id, role) values
     ('${ORG}', '${User.Owner}', 'owner'), ('${ORG}', '${User.Admin}', 'admin'),
-    ('${ORG}', '${User.Member}', 'member'), ('${ORG}', '${User.Viewer}', 'viewer'),
+    ('${ORG}', '${User.Member}', 'developer'), ('${ORG}', '${User.Viewer}', 'viewer'),
     ('${OTHER_ORG}', '${User.Stranger}', 'owner');
   insert into public.orgs_invites (id, org_id, email, role, token, expires_at) values ('${INVITE}', '${ORG}', 'new@acme.test', 'viewer', 'hash', now() + interval '7 days');
   insert into public.projects (id, org_id, name, slug) values ('${PROJECT}', '${ORG}', 'P', 'p');
@@ -122,7 +122,7 @@ const PROBES_BY_TABLE = [
   { name: 'orgs: a viewer reads her org', user: User.Viewer, sql: `select id from public.orgs where id = '${ORG}'`, want: Want.Lands },
   { name: 'orgs: another org cannot read it', user: User.Stranger, sql: `select id from public.orgs where id = '${ORG}'`, want: Want.Refused },
 
-  { name: 'orgs_members: an admin cannot promote a viewer directly', user: User.Admin, sql: `update public.orgs_members set role = 'member' where user_id = '${User.Viewer}'`, want: Want.Refused },
+  { name: 'orgs_members: an admin cannot promote a viewer directly', user: User.Admin, sql: `update public.orgs_members set role = 'developer' where user_id = '${User.Viewer}'`, want: Want.Refused },
   { name: 'orgs_members: the owner cannot change a role directly', user: User.Owner, sql: `update public.orgs_members set role = 'admin' where user_id = '${User.Member}'`, want: Want.Refused },
   { name: 'orgs_members: a member cannot add someone', user: User.Member, sql: `insert into public.orgs_members (org_id, user_id, role) values ('${ORG}', '${User.Stranger}', 'admin')`, want: Want.Refused },
   { name: 'orgs_members: an outsider cannot join', user: User.Stranger, sql: `insert into public.orgs_members (org_id, user_id, role) values ('${ORG}', '${User.Stranger}', 'owner')`, want: Want.Refused },
@@ -132,7 +132,7 @@ const PROBES_BY_TABLE = [
   { name: 'orgs_members: a viewer reads the team', user: User.Viewer, sql: `select user_id from public.orgs_members where org_id = '${ORG}'`, want: Want.Lands },
   { name: 'orgs_members: an admin cannot take ownership', user: User.Admin, sql: `select public.transfer_org_ownership('${ORG}', '${User.Admin}')`, want: Want.Refused },
 
-  { name: 'orgs_invites: an admin cannot invite an editor directly', user: User.Admin, sql: `insert into public.orgs_invites (org_id, email, role, token, expires_at) values ('${ORG}', 'x@y.z', 'member', 't', now() + interval '1 day')`, want: Want.Refused },
+  { name: 'orgs_invites: an admin cannot invite an editor directly', user: User.Admin, sql: `insert into public.orgs_invites (org_id, email, role, token, expires_at) values ('${ORG}', 'x@y.z', 'developer', 't', now() + interval '1 day')`, want: Want.Refused },
   { name: 'orgs_invites: an admin cannot raise a pending invite', user: User.Admin, sql: `update public.orgs_invites set role = 'admin' where id = '${INVITE}'`, want: Want.Refused },
   { name: 'orgs_invites: an admin still lists invites', user: User.Admin, sql: `select id from public.orgs_invites where org_id = '${ORG}'`, want: Want.Lands },
   { name: 'orgs_invites: an admin still revokes an invite', user: User.Admin, sql: `delete from public.orgs_invites where id = '${INVITE}'`, want: Want.Lands },
@@ -215,6 +215,8 @@ const UNAPPLIED_SIBLINGS = ['20261112_credits_never_expire.sql', '20261113_edito
 const DEFINERS_A_SESSION_CALLS = {
   'auth_admin_org_ids()': 'reads only the caller rows',
   'auth_editor_org_ids()': 'reads only the caller rows',
+  'auth_client_org_ids()': 'reads only the caller rows',
+  'auth_studio_org_ids()': 'reads only the caller rows',
   'auth_org_ids()': 'reads only the caller rows',
   'auth_project_ids()': 'reads only the caller rows',
   'billing_grants_ready()': 'reads trigger names, no tenant data',

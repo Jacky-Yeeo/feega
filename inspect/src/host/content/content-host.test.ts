@@ -51,6 +51,18 @@ describe('contentHost', () => {
     expect(state().fields.find((f) => f.id === 'hero.title')?.value).toBe('Ship before lunch');
   });
 
+  it('saving a field is a draft: it never commits and never moves the deploy branch', async () => {
+    const { host, root } = setup();
+    const deploy = git(root, 'rev-parse', 'main');
+
+    await host.handle({ kind: ToHost.ContentSet, id: 'hero.title', value: 'Ship before lunch' });
+    await host.handle({ kind: ToHost.ContentSet, id: 'hero.title', value: 'Ship before dinner' });
+
+    expect(git(root, 'rev-parse', 'main')).toBe(deploy);
+    expect(git(root, 'rev-parse', 'HEAD')).toBe(deploy);
+    expect(git(root, 'status', '--porcelain')).toContain('index.html');
+  });
+
   it('refuses an undeclared field without touching the source or the branch', async () => {
     const { host, saved, html, root } = setup();
     const before = html();

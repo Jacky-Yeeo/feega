@@ -5,6 +5,11 @@ export enum CollectionKind {
   Data = 'data'
 }
 
+export enum DataSection {
+  Shown = 'shown',
+  Hidden = 'hidden'
+}
+
 export type CmsSelection = { kind: CollectionKind.Pages; route: string } | { kind: CollectionKind.Data; id: string };
 
 export type PreviewChoice = Partial<Record<CollectionKind, boolean>>;

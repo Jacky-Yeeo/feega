@@ -3,6 +3,7 @@ import type { PageServerLoad } from './$types';
 import { HOME_PATH } from '$lib/home-path';
 import { ORG_COOKIE } from '$lib/server/tenancy/context';
 import { env } from '$env/dynamic/private';
+import { clientOf, CliClient } from '$lib/cli-client';
 import { challengeOfState, sealHandoff, type HandoffSession } from '$lib/server/cli-handoff';
 import { onboardingPathFor } from '$lib/server/onboarding/onboarding';
 
@@ -10,16 +11,30 @@ const LOOPBACK_ORIGIN = 'http://127.0.0.1';
 const HANDOFF_PATH = '/callback';
 const MS_PER_SECOND = 1000;
 const PORT_PATTERN = /^\d{1,5}$/;
+const EXTENSION_ID = /^[a-p]{32}$/;
+const EXTENSION_STATE_ID_PART = 1;
+const EXTENSION_HOST_SUFFIX = 'chromiumapp.org';
+
+function handoffBaseOf(port: string, state: string): string | null {
+  if (clientOf(state) === CliClient.Extension) {
+    const id = state.split('.')[EXTENSION_STATE_ID_PART];
+
+    return EXTENSION_ID.test(id) ? `https://${id}.${EXTENSION_HOST_SUFFIX}${HANDOFF_PATH}` : null;
+  }
+
+  return PORT_PATTERN.test(port) ? `${LOOPBACK_ORIGIN}:${port}${HANDOFF_PATH}` : null;
+}
 
 async function handoffUrlOf(port: string, state: string, session: HandoffSession): Promise<string | null> {
   const secret = env.RELAY_SIGNING_SECRET;
-  if (!secret || !PORT_PATTERN.test(port) || !challengeOfState(state)) {
+  const base = handoffBaseOf(port, state);
+  if (!secret || !base || !challengeOfState(state)) {
     return null;
   }
 
   const code = await sealHandoff({ session, state, secret, now: Math.floor(Date.now() / MS_PER_SECOND) });
 
-  return `${LOOPBACK_ORIGIN}:${port}${HANDOFF_PATH}?${new URLSearchParams({ code, state })}`;
+  return `${base}?${new URLSearchParams({ code, state })}`;
 }
 
 export const load: PageServerLoad = async ({ url, cookies, locals: { safeGetSession, db } }) => {

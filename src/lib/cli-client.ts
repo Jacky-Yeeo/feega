@@ -1,17 +1,22 @@
 export enum CliClient {
   Terminal = 'terminal',
   App = 'app',
-  Desktop = 'desktop'
+  Desktop = 'desktop',
+  Extension = 'extension'
 }
 
 const APP_STATE_PREFIX = 'app.';
 const DESKTOP_STATE_PREFIX = 'desktop.';
+const EXTENSION_STATE_PREFIX = 'ext.';
 
 export const appState = (id: string) => `${APP_STATE_PREFIX}${id}`;
 
 export const desktopState = (id: string) => `${DESKTOP_STATE_PREFIX}${id}`;
 
 export const clientOf = (state: string): CliClient => {
+  if (state.startsWith(EXTENSION_STATE_PREFIX)) {
+    return CliClient.Extension;
+  }
   if (state.startsWith(DESKTOP_STATE_PREFIX)) {
     return CliClient.Desktop;
   }
@@ -54,5 +59,13 @@ export const CLIENT_COPY: Readonly<Record<CliClient, Copy>> = {
     done: 'You can go back to the Feega app.',
     unreachable: `Your browser could not reach the Feega app. ${LOCAL_NETWORK_HINT} Or open it with the button below.`,
     rejected: 'The Feega app refused this sign-in, or it expired. Start the sign-in again from the app.'
+  },
+  [CliClient.Extension]: {
+    title: 'Sign in to Feega',
+    heading: 'Sign in to the Feega site editor',
+    description: (email) => `The Chrome extension will be signed in as ${email}.`,
+    done: 'You can go back to the page you are editing.',
+    unreachable: 'Chrome could not hand the sign-in to the extension. Start the sign-in again from the extension.',
+    rejected: 'The extension refused this sign-in, or it expired. Start the sign-in again from the extension.'
   }
 };

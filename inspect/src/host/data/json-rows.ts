@@ -22,7 +22,7 @@ export function at(value: unknown, path: string | undefined): unknown {
 const nested = (v: unknown) => v !== null && typeof v === 'object';
 
 function entriesOf(record: Record<string, unknown>): Row[] {
-  return Object.entries(record).map(([key, value]) => (Array.isArray(value) ? { key, value: value.map(String).join(', ') } : { key, ...Object.fromEntries(Object.entries(value as object).map(([k, v]) => [k, cellOf(v)])) }));
+  return Object.entries(record).map(([key, value]): Row => (Array.isArray(value) ? { key, value: value.map(String).join(', ') } : { key, ...Object.fromEntries(Object.entries(value as object).map(([k, v]) => [k, cellOf(v)])) }));
 }
 
 export function rowsOf(value: unknown): Row[] {

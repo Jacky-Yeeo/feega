@@ -86,6 +86,7 @@
     "nav": {
       "projects": "Projects",
       "links": "Links",
+      "sites": "Sites",
       "team": "Team",
       "settings": "Settings",
       "download": "Download"
@@ -175,8 +176,9 @@
       },
       "github": {
         "title": "GitHub",
-        "subtitle": "Connect GitHub once. Feega Cloud, the desktop app, the editor and MCP all use it.",
-        "account": "Account",
+        "subtitle": "Your team connects GitHub once. Feega Cloud, the desktop app, the editor, Studio and MCP all use it.",
+        "account": "Team connection",
+        "askAdmin": "Ask an admin to connect GitHub for the team.",
         "connectedAs": "Connected as @{login}",
         "notConnected": "Not connected",
         "unavailable": "GitHub sign-in is not set up on this server.",
@@ -403,12 +405,13 @@
       "role": {
         "owner": "Owner",
         "admin": "Admin",
-        "member": "Editor",
+        "developer": "Developer",
+        "content_editor": "Content editor",
         "viewer": "Viewer"
       },
       "invite": {
         "title": "Invite by email",
-        "hint": "Viewers are free. Editors count towards the Team plan.",
+        "hint": "Viewers and content editors are free. Admins and developers count towards the Team plan. A content editor only edits the content of your registered sites in Studio.",
         "email": "Email",
         "emailPlaceholder": "name@company.com",
         "role": "Role",

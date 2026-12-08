@@ -12,11 +12,11 @@ const children = createRawSnippet(() => ({ render: () => '<p data-testid="page">
 const shell = (pathname: string, workspaces = WORKSPACES) => render(AppShell, { props: { profile: PROFILE, org: ORG, workspaces, pathname, children } }).body;
 
 describe('app shell', () => {
-  it('links Projects, Links, Team, Settings and Download in one nav, the sidebar on a desktop and the bottom bar on a phone', () => {
+  it('links Projects, Links, Sites, Team, Settings and Download in one nav, the sidebar on a desktop and the bottom bar on a phone', () => {
     const nav = shell('/app').match(/<nav[^>]*data-testid="app-nav"[\s\S]*?<\/nav>/)?.[0] ?? '';
 
-    expect([...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(['/app', '/app/links', '/app/team', '/app/settings/profile', 'https://www.feega.app/download']);
-    expect([...nav.matchAll(/<span class="nav-text[^"]*">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(['Projects', 'Links', 'Team', 'Settings', 'Download']);
+    expect([...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(['/app', '/app/links', '/app/sites', '/app/team', '/app/settings/profile', 'https://www.feega.app/download']);
+    expect([...nav.matchAll(/<span class="nav-text[^"]*">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(['Projects', 'Links', 'Sites', 'Team', 'Settings', 'Download']);
   });
 
   it('marks only the current section', () => {

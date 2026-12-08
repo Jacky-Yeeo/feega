@@ -5,7 +5,7 @@ const USER = { id: 'u1', email: 'ada@x.it', created_at: '2020-01-01T00:00:00Z' }
 
 const listMemberships = vi.fn(async () => [
   { org: { id: 'org-a', name: 'A', slug: 'a' }, role: 'owner' },
-  { org: { id: 'org-b', name: 'B', slug: 'b' }, role: 'member' }
+  { org: { id: 'org-b', name: 'B', slug: 'b' }, role: 'developer' }
 ]);
 const getUser = vi.fn(async () => ({ data: { user: USER }, error: null }));
 

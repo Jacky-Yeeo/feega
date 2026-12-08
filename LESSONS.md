@@ -1791,3 +1791,20 @@ Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppu
 
 **Signal:** a test imports `@feega/<pkg>/...` and ignores your edit in `packages/<pkg>` in a worktree whose `node_modules` is a symlink to another checkout. **Move:** keep the new code in the layer that uses it (`inspect/src/host/guess-refusal.ts`), or install in the worktree; CI installs its own, so it only bites locally.
 
+
+## A new workspace package is invisible until it is linked and locked
+
+**Signal:** `Could not resolve "@feega/<new-pkg>/..."` in esbuild or vitest right after creating `packages/<new-pkg>`, in a worktree with a symlinked `node_modules`. **Move:** add the `node_modules/@feega/<new-pkg>` link entry and the `packages/<new-pkg>` entry to `package-lock.json` (so `npm ci` stays in sync) and symlink the package into the shared `node_modules/@feega/` locally; esbuild entries outside `npm ci` can use an `alias` to `packages/<new-pkg>/src`.
+
+## A text edited in a test repo no longer matches the built site
+
+**Signal:** the e2e fails on `h1[data-feega]` or the click-to-field step on a second run, while the first passed.
+**Move:** the built site is static and the sandbox repo moved on. Reset the sandbox branch to its baseline commit before each phase (`resetRepo` in `site-extension/test/e2e.mjs`).
+
+## A rebuilt tool still runs the old server code
+
+**Signal:** an e2e fails on behavior you just changed in `src/lib/server`, while the unit tests pass. **Move:** `site-extension/dist-tools/local-target.mjs` bundles the handlers; run `node site-extension/build.mjs` before every e2e.
+
+## Another person's publish leaves your fields on the old text
+
+**Signal:** after a teammate publishes, your next edit of the same field is refused as not publishable. **Move:** a publish keeps the draft row as `published`, and every open panel rebases the field to that text (`publishedBy` in `packages/cms-ui/src/model.ts`).

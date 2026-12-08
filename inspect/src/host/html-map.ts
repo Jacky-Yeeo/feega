@@ -1,5 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { flatDecoded } from '@feega/site-text/flat';
 import type { Stamp } from './dev-proxy';
 
 export type SourceFile = { path: string; text: string };
@@ -19,10 +20,9 @@ const MAX_DEPTH = 6;
 const INDEX_TTL_MS = 1500;
 const OPENING_TAG = /<([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|\{[^}]*\}|[^<>"'{}])*)>/g;
 const RAW_BLOCK = /<(script|style)\b[^>]*>[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi;
-const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
 const NOT_LITERAL = /[{}]/;
 
-const flat = (text: string) => text.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => ENTITIES[entity]).replace(/\s+/g, ' ').trim();
+const flat = flatDecoded;
 
 const attrOf = (attrs: string, names: string[]): string | null => {
   const found = new RegExp(`(?:^|\\s)(?:${names.join('|')})\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(attrs);

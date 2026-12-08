@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const orgBillingById = vi.fn();
-const isOrgOwner = vi.fn();
+const mayBill = vi.fn();
 const ensureOrgCustomer = vi.fn();
 const createOneTimeCreditCheckout = vi.fn();
 const billingGrantsReady = vi.fn();
@@ -12,7 +12,7 @@ vi.mock('$lib/server/cli-auth', () => ({
 }));
 vi.mock('$lib/server/org-billing', () => ({
 	orgBillingById: (...args: unknown[]) => orgBillingById(...args),
-	isOrgOwner: (...args: unknown[]) => isOrgOwner(...args)
+	mayBill: (...args: unknown[]) => mayBill(...args)
 }));
 vi.mock('$lib/server/stripe', () => ({
 	ensureOrgCustomer: (...args: unknown[]) => ensureOrgCustomer(...args),
@@ -56,7 +56,7 @@ beforeEach(() => {
 		call: { supabase: {}, user: { id: 'user-1', email: 'ana@example.com' }, orgId: 'org-1', apiKey: undefined }
 	} as never);
 	vi.mocked(checkApiKeyWriteAccess).mockReturnValue(undefined);
-	isOrgOwner.mockResolvedValue(true);
+	mayBill.mockResolvedValue(true);
 	orgBillingById.mockResolvedValue(ORG_BILLING);
 	ensureOrgCustomer.mockResolvedValue('cus_org');
 	createOneTimeCreditCheckout.mockResolvedValue(CHECKOUT_URL);
@@ -112,11 +112,11 @@ describe('POST /api/v1/org/billing/checkout/one-time', () => {
 
 	it('checks the owner against the org of the caller', async () => {
 		await call({ credits: 2000 });
-		expect(isOrgOwner).toHaveBeenCalledWith(expect.anything(), 'org-1', 'user-1');
+		expect(mayBill).toHaveBeenCalledWith(expect.anything(), 'org-1', 'user-1');
 	});
 
 	it('refuses a caller who does not own the org billing', async () => {
-		isOrgOwner.mockResolvedValue(false);
+		mayBill.mockResolvedValue(false);
 
 		const { res, body } = await call({ credits: 2000 });
 

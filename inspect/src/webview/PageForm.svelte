@@ -8,6 +8,7 @@
 
   type Props = {
     title: string;
+    lead?: string;
     sections: FormSection[];
     base: string;
     ready: boolean;
@@ -24,7 +25,7 @@
     onpicture?: (item: FormItem, src: string) => void;
   };
 
-  let { title, sections, base, ready, uploads, onset, onsrc, onalt, onupload, trailOf = () => null, peers = [], agents = [], now = Date.now(), ontyping = () => undefined, onpicture = () => undefined }: Props = $props();
+  let { title, lead = 'Edit the text and pictures of this page. Changes save as you go.', sections, base, ready, uploads, onset, onsrc, onalt, onupload, trailOf = () => null, peers = [], agents = [], now = Date.now(), ontyping = () => undefined, onpicture = () => undefined }: Props = $props();
 
   let drafts = $state<Record<string, string>>({});
   let choosing = $state<string | null>(null);
@@ -76,7 +77,7 @@
 <div class="form" data-testid="page-form">
   <header>
     <h2>{title}</h2>
-    <p>Edit the text and pictures of this page. Changes save as you go.</p>
+    <p>{lead}</p>
   </header>
 
   {#each sections as section (section.title)}

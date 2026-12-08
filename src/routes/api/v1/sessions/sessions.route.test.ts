@@ -51,7 +51,7 @@ function seedDb(extra: Record<string, Record<string, unknown>[]> = {}): FakeDb {
     {
       orgs_members: [
         { org_id: ORG, user_id: 'host-1', role: 'owner' },
-        { org_id: ORG, user_id: 'ada', role: 'member' },
+        { org_id: ORG, user_id: 'ada', role: 'developer' },
         { org_id: ORG, user_id: 'vera', role: 'viewer' }
       ],
       profiles: [
@@ -319,7 +319,7 @@ describe('POST /api/v1/sessions', () => {
 
       expect(response.status).toBe(201);
       expect(db.tables.share_sessions.find((row) => row.id === body.id)?.team_project_id ?? null).toBeNull();
-      expect(mocks.access).toHaveBeenCalledWith('host-1', 'acme/shop');
+      expect(mocks.access).toHaveBeenCalledWith(ORG, 'acme/shop');
     });
 
     it('asks GitHub nothing for a project without a repo', async () => {

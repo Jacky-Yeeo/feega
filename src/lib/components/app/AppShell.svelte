@@ -5,6 +5,7 @@
   import FolderIcon from '@lucide/svelte/icons/folder';
   import LinkIcon from '@lucide/svelte/icons/link-2';
   import UsersIcon from '@lucide/svelte/icons/users';
+  import GlobeIcon from '@lucide/svelte/icons/globe';
   import SettingsIcon from '@lucide/svelte/icons/settings';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
@@ -34,6 +35,7 @@
   const ICONS: Record<NavItem, Component<{ size?: number }>> = {
     [NavItem.Projects]: FolderIcon,
     [NavItem.Links]: LinkIcon,
+    [NavItem.Sites]: GlobeIcon,
     [NavItem.Team]: UsersIcon,
     [NavItem.Settings]: SettingsIcon,
     [NavItem.Download]: DownloadIcon

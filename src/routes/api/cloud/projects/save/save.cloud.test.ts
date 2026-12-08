@@ -33,7 +33,7 @@ function fakeHub(over: object = {}) {
 }
 
 beforeEach(() => {
-  mocks.db = fakeDb({ profiles: [{ id: 'ada', name: 'Ada', email: 'a@x.co' }] }, { unique: UNIQUE });
+  mocks.db = fakeDb({ profiles: [{ id: 'ada', name: 'Ada', email: 'a@x.co' }], orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'developer' }] }, { unique: UNIQUE });
 });
 
 describe('POST /api/cloud/projects/save', () => {

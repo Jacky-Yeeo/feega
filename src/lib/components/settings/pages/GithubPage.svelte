@@ -7,7 +7,7 @@
   import { Notice } from '$lib/components/ui/notice';
   import { DISCONNECT_PATH, GithubBusy as Busy, GithubState, type GithubStatus } from '$lib/github-account/status';
 
-  let { data }: { data: GithubStatus } = $props();
+  let { data }: { data: GithubStatus & { canManage: boolean } } = $props();
 
   let busy = $state(Busy.Idle);
   let justDisconnected = $state(false);
@@ -34,10 +34,14 @@
     <Field label={connected ? $_('app.settings.github.connectedAs', { values: { login: data.login } }) : $_('app.settings.github.notConnected')} layout={FieldLayout.Row}>
       <div class="actions">
         {#if connected}
-          <a class={buttonVariants({ variant: 'secondary' })} href={data.connectPath} data-testid="github-refresh">{$_('app.settings.github.refresh')}</a>
-          <Button variant="ghost" type="button" disabled={busy === Busy.Disconnecting} onclick={disconnect} data-testid="github-disconnect">{$_('app.settings.github.disconnect')}</Button>
-        {:else}
+          {#if data.canManage}
+            <a class={buttonVariants({ variant: 'secondary' })} href={data.connectPath} data-testid="github-refresh">{$_('app.settings.github.refresh')}</a>
+            <Button variant="ghost" type="button" disabled={busy === Busy.Disconnecting} onclick={disconnect} data-testid="github-disconnect">{$_('app.settings.github.disconnect')}</Button>
+          {/if}
+        {:else if data.canManage}
           <a class={buttonVariants({ variant: 'primary' })} href={data.connectPath} data-testid="github-connect">{$_('app.settings.github.connect')}</a>
+        {:else}
+          <span data-testid="github-ask-admin">{$_('app.settings.github.askAdmin')}</span>
         {/if}
       </div>
     </Field>

@@ -14,7 +14,7 @@ vi.mock('$lib/server/cloud/plan', async (original) => ({ ...(await original<obje
 const { load } = await import('./+page.server');
 
 const OWNER = { org: { id: 'org-1' }, role: OrgRoleName.Owner };
-const MEMBER = { org: { id: 'org-1' }, role: OrgRoleName.Member };
+const MEMBER = { org: { id: 'org-1' }, role: OrgRoleName.Developer };
 const VIEWER = { org: { id: 'org-1' }, role: OrgRoleName.Viewer };
 
 const run = (user: { id: string } | null, project = 'a--b') =>

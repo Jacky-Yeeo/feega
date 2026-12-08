@@ -38,7 +38,7 @@ describe('landing after an invite link', () => {
   });
 
   it('tells a member who clicks again that they were already in', async () => {
-    deps.acceptInvite.mockResolvedValue({ outcome: 'accepted', orgId: 'o1', role: 'member', already: true });
+    deps.acceptInvite.mockResolvedValue({ outcome: 'accepted', orgId: 'o1', role: 'developer', already: true });
 
     expect(await land('tok')).toBe('/app/team?joined=already');
   });

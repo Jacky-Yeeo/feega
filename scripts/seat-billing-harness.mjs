@@ -7,6 +7,7 @@ const migration = (file) => readFileSync(join(fileURLToPath(new URL('..', import
 
 const BEFORE_SEATS = ['20260924_credit_balance_service_role.sql', '20260929_feega_plan_grants.sql', '20261112_credits_never_expire.sql'];
 const SEATS = '20261113_editor_seats.sql';
+const ROLES_FUNCTIONS = 'supabase/migrations/20261208130100_team_roles_functions.sql';
 
 const PAID = '11111111-1111-4111-8111-111111111111';
 const CROWDED_FREE = '22222222-2222-4222-8222-222222222222';
@@ -80,6 +81,8 @@ async function world() {
     { id: 'sub_paid', status: 'active', metadata: meta(PAID), items: { data: [{ quantity: 3, current_period_end: PERIOD_END, price: { lookup_key: 'feega_monthly_9' } }] } }
   ]);
   await db.exec(migration(SEATS));
+  await db.exec(readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), ROLES_FUNCTIONS), 'utf8'));
+  await db.exec("update public.orgs_members set role = 'developer' where role = 'member'");
   return db;
 }
 
@@ -207,7 +210,7 @@ const journey = async (statuses) => {
 
 {
   const got = await journey(['active', 'past_due', 'active']);
-  report(got.roles['p-admin'] === 'admin' && got.roles['p-member'] === 'member' && got.linked === 'sub_paid', `a past-due payment that recovers demotes nobody: got ${JSON.stringify(got)}`);
+  report(got.roles['p-admin'] === 'admin' && got.roles['p-member'] === 'developer' && got.linked === 'sub_paid', `a past-due payment that recovers demotes nobody: got ${JSON.stringify(got)}`);
 }
 
 {

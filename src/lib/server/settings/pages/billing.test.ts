@@ -34,7 +34,7 @@ function run(role: string, org: OrgRow, memberRoles: string[]) {
 
 const FREE: OrgRow = { stripe_subscription_id: null, seats_paid: null, seats_paid_until: null };
 const CLOUD: OrgRow = { stripe_subscription_id: 'sub_1', seats_paid: 3, seats_paid_until: '2026-12-21T00:00:00.000Z' };
-const ROLES = ['owner', 'admin', 'member', 'viewer', 'viewer', 'viewer'];
+const ROLES = ['owner', 'admin', 'developer', 'viewer', 'viewer', 'viewer'];
 
 beforeEach(() => {
   seatSubscription.mockReset();
@@ -65,10 +65,11 @@ describe('billing settings page load', () => {
     expect(data).toMatchObject({ endsAt: '2027-01-01T00:00:00.000Z', pastDue: true });
   });
 
-  it('lets only the owner act', async () => {
+  it('lets only the owner and admins act', async () => {
     expect((await run('owner', FREE, ROLES)).canManage).toBe(true);
-    expect((await run('admin', FREE, ROLES)).canManage).toBe(false);
-    expect((await run('member', FREE, ROLES)).canManage).toBe(false);
+    expect((await run('admin', FREE, ROLES)).canManage).toBe(true);
+    expect((await run('content_editor', FREE, ROLES)).canManage).toBe(false);
+    expect((await run('developer', FREE, ROLES)).canManage).toBe(false);
     expect((await run('viewer', FREE, ROLES)).canManage).toBe(false);
   });
 

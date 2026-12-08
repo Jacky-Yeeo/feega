@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS, NavItem, activeNav } from './nav';
 
 describe('app navigation', () => {
-  it('lists Projects, Links, Team, Settings and Download, in that order', () => {
-    expect(NAV_ITEMS.map((item) => item.id)).toEqual([NavItem.Projects, NavItem.Links, NavItem.Team, NavItem.Settings, NavItem.Download]);
+  it('lists Projects, Links, Sites, Team, Settings and Download, in that order', () => {
+    expect(NAV_ITEMS.map((item) => item.id)).toEqual([NavItem.Projects, NavItem.Links, NavItem.Sites, NavItem.Team, NavItem.Settings, NavItem.Download]);
   });
 
   it('sends Download to the landing download page', () => {
@@ -15,6 +15,7 @@ describe('app navigation', () => {
     ['/app/', NavItem.Projects],
     ['/app/p/ada--site', NavItem.Projects],
     ['/app/links', NavItem.Links],
+    ['/app/sites', NavItem.Sites],
     ['/app/team', NavItem.Team],
     ['/app/settings/profile', NavItem.Settings],
     ['/app/settings/billing', NavItem.Settings]

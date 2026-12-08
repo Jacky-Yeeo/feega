@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { openOrg } from '$lib/server/cli-auth';
+import { Endpoint, refuseUnless } from '$lib/server/org-access';
 import { orgHasCloud } from '$lib/server/library/cloud-entitlement';
 import { ProFetch, proFiles } from '$lib/server/library/pro-library';
 import { storageStore } from '$lib/server/library/storage-store';
@@ -27,6 +28,11 @@ export const GET: RequestHandler = async ({ request, params, url }) => {
   }
 
   const { supabase, orgId } = opened.call;
+  const refusal = await refuseUnless(opened.call, Endpoint.LibraryPro);
+  if (refusal) {
+    return refusal;
+  }
+
   const result = await proFiles(storageStore(), () => orgHasCloud(supabase, orgId), params.id, url.searchParams.get('framework') ?? '');
   if (result.kind === ProFetch.Served) {
     return json({ id: result.id, version: result.version, framework: result.framework, files: result.files });

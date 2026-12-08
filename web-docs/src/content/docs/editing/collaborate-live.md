@@ -25,13 +25,13 @@ Opening the popover again while the session is live shows the same link: nothing
 
 ## Plans and editors
 
-Live share and real-time collaboration are part of Feega Cloud: €15 per editor per month, €12 on the annual plan, a seat for every editor who shares. Viewers are always free and unlimited, so guests who open a link never cost a seat.
+Live share and real-time collaboration are part of Feega Cloud: €15 per editor per month, €12 on the annual plan, a seat for every editor who shares. Content editors and viewers are always free and unlimited, so guests who open a link never cost a seat.
 
 - Without a subscription, nobody on the team can start a Live link, alone or in a team. The editor keeps working on your computer.
 - With a subscription, every editor shares by link or with collaborators only.
 - A Live link that was already running when a subscription ends keeps running until it ends. Feega does not close it or delete anything.
 
-The owner adds editors from the team page. Adding an editor raises the subscription by one seat, and removing one lowers it. Promoting a viewer to editor takes a seat too. On a team without a subscription, inviting an editor is refused, and an editor invite sent earlier joins as a viewer.
+An admin adds developers from the team page. Adding a developer raises the subscription by one seat, and removing one lowers it. Promoting a viewer to developer takes a seat too. On a team without a subscription, inviting a developer is refused, and a developer invite sent earlier joins as a viewer.
 
 The session ends when you stop sharing, after 30 minutes with nobody in it, or at its time limit.
 

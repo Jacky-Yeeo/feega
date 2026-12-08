@@ -11,7 +11,7 @@ export type SandboxPortDeps = {
   account: (userId: string) => Promise<Account>;
   allowance: (orgId: string) => Promise<Allowance>;
   nameOf: (projectId: string) => Promise<string>;
-  github: (userId: string) => Promise<Github | null>;
+  github: (orgId: string) => Promise<Github | null>;
   statusOf: (deps: Deps, input: { projectId: string }) => Promise<Status>;
   openSandbox: (deps: Deps, input: OpenInput) => Promise<Opened>;
   switchApp: (deps: Deps, input: SwitchInput) => Promise<Switched>;
@@ -87,7 +87,7 @@ export function sandboxPortOf({ engine, cloud, account, allowance, nameOf, githu
         return { ok: false, reason: link.reason };
       }
 
-      const facts = await githubFactsOf(await github(caller.userId), project.repo);
+      const facts = await githubFactsOf(await github(project.orgId), project.repo);
       if (!facts) {
         return { ok: false, reason: NO_GITHUB };
       }
