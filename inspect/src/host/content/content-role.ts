@@ -34,6 +34,7 @@ const TABLE: Partial<Record<string, Rule>> = {
   [ToHost.Content]: ALWAYS,
   [ToHost.ContentSet]: declared,
   [ToHost.ContentSubmit]: ALWAYS,
+  [ToHost.ContentSchedule]: ALWAYS,
   [ToHost.ContentUndo]: ALWAYS,
   [ToHost.Data]: ALWAYS,
   [ToHost.DataRun]: ALWAYS,

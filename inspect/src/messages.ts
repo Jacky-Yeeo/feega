@@ -315,6 +315,8 @@ export enum ToHost {
   Content = 'content',
   ContentSet = 'content-set',
   ContentSubmit = 'content-submit',
+  ContentSchedule = 'content-schedule',
+  ContentDraft = 'content-draft',
   ContentMake = 'content-make',
   ContentUndo = 'content-undo',
   ContentApprove = 'content-approve',
@@ -675,6 +677,8 @@ export type HostMessage =
   | { kind: ToHost.Content }
   | { kind: ToHost.ContentSet; id: string; value: string }
   | { kind: ToHost.ContentSubmit; note?: string }
+  | { kind: ToHost.ContentSchedule; runAt: string }
+  | { kind: ToHost.ContentDraft; at: string; was: string; value: string }
   | { kind: ToHost.ContentMake; at: string; label?: string; group?: string }
   | { kind: ToHost.ContentUndo; commit: string }
   | { kind: ToHost.ContentApprove; branch: string }
@@ -767,7 +771,7 @@ export type ViewMessage =
   | { kind: ToView.Share; state: ShareState; available: boolean; name: string; visibility: ShareVisibility; orgSharing: boolean; linkSharing: boolean; teamUrl: string; upgradeUrl: string; url?: string; expiresAt?: string; visitors: Present[]; notice: boolean; error?: string; cloudProject?: string }
   | { kind: ToView.Library; items: LibraryEntry[] }
   | { kind: ToView.ContentState; state: ContentState }
-  | { kind: ToView.ContentSaved; id: string; ok: boolean; reason?: string }
+  | { kind: ToView.ContentSaved; id: string; ok: boolean; reason?: string; note?: string }
   | { kind: ToView.DataList; views: DataSummary[] }
   | { kind: ToView.DataResult; result: DataResult }
   | { kind: ToView.DataWritten; id: string; key: Cell; column: string; ok: boolean; reason?: string; audience: Audience }

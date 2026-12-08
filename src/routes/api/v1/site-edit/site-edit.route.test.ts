@@ -19,6 +19,7 @@ import { GET as sources } from './sources/+server';
 import { GET as pages } from './pages/+server';
 import { POST as pageFields } from './page/+server';
 import { GET as sites, PUT as register } from './sites/+server';
+import { GET as matchSite } from './sites/match/+server';
 
 const REPO = 'acme/site';
 const ORIGIN = 'https://cliente.com';
@@ -205,3 +206,42 @@ describe('/api/v1/site-edit/sites', () => {
   });
 });
 
+
+describe('/api/v1/site-edit/sites/match', () => {
+  const match = (repo: string, branch = 'main') => matchSite({ request: new Request('https://oh.feega.app'), url: new URL(`https://oh.feega.app/x?repo=${encodeURIComponent(repo)}&branch=${encodeURIComponent(branch)}`) } as never);
+  const found = async (repo: string, branch?: string) => (await (await match(repo, branch)).json()).site;
+
+  it('finds the registered site of a local repository, whatever the case', async () => {
+    as('dev');
+
+    expect(await found('Acme/Site')).toEqual({ origin: ORIGIN, slug: 'cliente.com', orgId: 'org-1' });
+  });
+
+  it('finds nothing for a repository nobody registered, or one of another team', async () => {
+    as('dev');
+
+    expect(await found('acme/unknown')).toBeNull();
+    expect(await found('x/y')).toBeNull();
+  });
+
+  it('finds nothing for a role that cannot use Studio', async () => {
+    as('vic');
+
+    expect(await found(REPO)).toBeNull();
+  });
+
+  it('prefers the site registered on the branch the project is on', async () => {
+    as('dev');
+    mocks.db.tables.org_sites.push({ org_id: 'org-1', origin: 'https://staging.cliente.com', repo: REPO, branch: 'staging' });
+
+    expect((await found(REPO, 'staging')).origin).toBe('https://staging.cliente.com');
+    expect((await found(REPO, 'main')).origin).toBe(ORIGIN);
+    expect((await found(REPO, 'feature/x')).origin).toBe(ORIGIN);
+  });
+
+  it('answers 401 without credentials', async () => {
+    mocks.signedIn = false;
+
+    expect((await match(REPO)).status).toBe(401);
+  });
+});
