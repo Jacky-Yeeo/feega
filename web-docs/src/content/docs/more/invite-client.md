@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-In the editor, open the **CMS** tab and press **Invite client**. Type the client's email and Feega does the rest.
+In the editor, open **Publish** in the top bar, right of **Share**, and choose **Invite client**. The **CMS** tab has the same button. Type the client's email and Feega does the rest.
 
 ## What it does
 
@@ -39,3 +39,14 @@ If a header already sets another `frame-ancestors`, Feega leaves it alone and te
 ## The Studios page
 
 `oh.feega.app/app/studios` lists each studio with its public site, status, the people invited and three actions: **Open**, **Invite** and **Settings**. The status is **Ready** once the live site serves the script and allows Studio to frame it, and **Waiting for the snippet to go live** until then. Press **Check again** after you deploy. Branch, keys and manual registration live under **Settings**.
+
+## The Publish menu
+
+**Publish** in the top bar shows the live site address and whether the site is a Studio. It also holds:
+
+| Item | When |
+|---|---|
+| **Publish changes** | Signed in, site is a Studio and drafts are pending. The count shows how many. With nothing pending it is off and says so. **Schedule** sits under it. |
+| **Invite client** | Owners and admins. |
+| **Open in Studio** | The site is a Studio and your role can use Studio. |
+| **Sign in** | Signed out. Publishing needs an account. The editor works without one. |

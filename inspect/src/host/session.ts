@@ -110,6 +110,7 @@ import { CLOUD_BASE } from './cloud-api';
 import { diskFiles } from './invite/disk-files';
 import { gitFacts } from './invite/git-facts';
 import { inviteHost } from './invite/invite-host';
+import { publishFacts } from './publish-facts';
 import { answerEmail, noticesFor } from './whats-new';
 
 const ADAPTER_DIR = 'feega-adapters';
@@ -628,6 +629,21 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     step: (report) => post({ kind: ToView.InviteStep, report }),
     done: (studio) => post({ kind: ToView.InviteDone, studio })
   });
+  const publishNow = async () => {
+    const teams = platform.teams;
+    const git = async (args: string[]) => (platform.git ? platform.git(root)(args) : { code: GIT_MISSING, out: '', err: '' });
+
+    return publishFacts({
+      signedIn: async () => Boolean(await platform.account.read()),
+      files: diskFiles(root),
+      studio: async () => {
+        const found = teams?.siteEdit && teams.invite ? await teamMode({ api: teams.siteEdit, git, root }).site() : null;
+
+        return found && teams?.invite ? teams.invite.studioUrl(found.origin) : null;
+      },
+      role: async () => (teams?.invite ? (await teams.invite.status()).role : null)
+    });
+  };
   const comments = commentsHost(platform.cloud, post, () => edits.history());
   const contentNow = () =>
     contentHost({
@@ -1306,6 +1322,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.ShareKick]: (m) => sharing.kick(m.userId),
     [ToHost.ShareRole]: (m) => sharing.setRole(m.userId, m.role),
     [ToHost.InvitePrepare]: invite.prepare,
+    [ToHost.PublishFacts]: async () => post({ kind: ToView.PublishFacts, facts: await publishNow() }),
     [ToHost.InviteRun]: (m) => invite.run({ email: m.email, site: m.site, uploadKeys: m.uploadKeys }),
     [ToHost.Content]: (m) => contentNow().handle(m),
     [ToHost.ContentSet]: (m) => contentNow().handle(m),
