@@ -9,9 +9,9 @@ Feega Studio lets a content editor change the copy of a site that is already liv
 
 ## Set it up
 
-1. An admin opens **Sites** at `oh.feega.app/app/sites` and clicks **Connect GitHub**. The connection belongs to the team: content editors never connect GitHub, and commits are made with it. See [Team GitHub](/more/team-github/).
+1. An admin opens **Studios** at `oh.feega.app/app/studios` and clicks **Connect GitHub**. The connection belongs to the team: content editors never connect GitHub, and commits are made with it. See [Team GitHub](/more/team-github/).
 2. Register the site: its address, the repository (`owner/name`) and the branch.
-3. Add the script to every page of the site, once: `<script src="https://oh.feega.app/feega-site.js" defer></script>`. The Sites page shows it with a **Copy** button. The script does nothing unless Studio frames the page.
+3. Add the script to every page of the site, once: `<script src="https://oh.feega.app/feega-site.js" defer></script>`. The Studios page shows it with a **Copy** button. The script does nothing unless Studio frames the page.
 4. Let Studio frame the site by sending the header `Content-Security-Policy: frame-ancestors https://oh.feega.app`.
 5. Invite the client from **Team** with the **Content editor** role. They sign in and only see Studio, on the sites you registered.
 
@@ -41,7 +41,7 @@ A site can declare data views in `.feega/views/*.json` (see [Data views](/editin
 
 A view with `"audience": "client"` is shown to content editors. A view without it is for the team only, and a content editor cannot read it. Views are read-only in Studio.
 
-The keys a view uses are environment variable names such as `SUPABASE_ANON_KEY`. An owner, admin or developer publishes them once: on **Sites**, open **Data view keys** for the site. Feega lists exactly the names the views use. Paste the matching lines of your local `.env` and choose **Upload to Feega (encrypted)**. Keys are published to Feega, stored encrypted, and readable by your team only. Content editors never see them. If a key is missing, a content editor sees "Ask your developer to publish this view's keys". Views that read a folder are not available in Studio yet.
+The keys a view uses are environment variable names such as `SUPABASE_ANON_KEY`. An owner, admin or developer publishes them once: on **Studios**, open **Data view keys** for the site. Feega lists exactly the names the views use. Paste the matching lines of your local `.env` and choose **Upload to Feega (encrypted)**. Keys are published to Feega, stored encrypted, and readable by your team only. Content editors never see them. If a key is missing, a content editor sees "Ask your developer to publish this view's keys". Views that read a folder are not available in Studio yet.
 
 ## The Chrome extension
 
@@ -60,7 +60,7 @@ Before it commits, Feega reads the branch again. If a text changed in the reposi
 ## Roles and access
 
 - **Admin** connects GitHub, registers sites and invites people.
-- **Developer** works in the editor and Cloud, and can **Preview as editor** from the Sites page.
+- **Developer** works in the editor and Cloud, and can **Preview as editor** from the Studios page.
 - **Content editor** can only use Studio and the extension, on the registered sites, and read client views. Content editors are free and do not use a seat.
 - **Viewer** cannot edit.
 

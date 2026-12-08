@@ -34,7 +34,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
     return refusal(Http.Forbidden, 'Not a member of this team');
   }
   const admins = async () => (await listMembers(supabase as never, orgId)).filter((member) => ADMIN_ROLES.includes(member.role)).map((member) => member.email);
-  const mail = (to: string, text: string) => sendEmail({ to, subject: SUBJECT, text: `${text}\n${url.origin}/app/sites`, html: `<p>${text}</p><p><a href="${url.origin}/app/sites">Open Sites</a></p>` });
+  const mail = (to: string, text: string) => sendEmail({ to, subject: SUBJECT, text: `${text}\n${url.origin}/app/studios`, html: `<p>${text}</p><p><a href="${url.origin}/app/studios">Open Studios</a></p>` });
   const out = await requestGithub({ db: supabase, userId: user.id, orgId, role }, (await bodyOf(request)) ?? {}, { admins, mail });
 
   return json(out.body, { status: out.status });

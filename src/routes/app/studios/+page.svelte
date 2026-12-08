@@ -120,10 +120,10 @@
   onMount(load);
 </script>
 
-<svelte:head><title>Sites · Feega</title></svelte:head>
+<svelte:head><title>Studios · Feega</title></svelte:head>
 
 <div class="page">
-  <h1>Sites</h1>
+  <h1>Studios</h1>
   <p class="lead">Invite a client from your editor: open the CMS tab and press Invite client. Feega sets the site up and sends the invite.</p>
 
   {#each requests as one (one.id)}
@@ -134,21 +134,22 @@
     {#if !loaded}
       <p>Loading</p>
     {:else if sites.length === 0}
-      <p>No sites yet.</p>
+      <p>No studios yet.</p>
     {:else}
       <ul class="sites">
-        <li class="head"><span>Site</span><span>Status</span><span>People</span><span>Actions</span></li>
+        <li class="head"><span>Studio</span><span>Public site</span><span>Status</span><span>People</span><span>Actions</span></li>
         {#each sites as site (site.origin)}
           {@const status = statuses[site.origin]}
           <li data-testid="site-row">
-            <span class="origin">{site.origin}</span>
+            <span class="studio">{new URL(site.origin).host}</span>
+            <a class="origin" href={site.origin} target="_blank" rel="noreferrer">{site.origin}</a>
             <span class="status" data-testid="site-status" data-state={typeof status === 'object' ? status.state : 'checking'}>
               {#if !status || status === 'checking'}Checking{:else}{STATUS_TEXT[status.state]}{/if}
               {#if status && status !== 'checking' && status.state !== 'ready'}<button type="button" class="link" data-testid="recheck" onclick={() => void check(site)}>Check again</button>{/if}
             </span>
             <span data-testid="site-people">{people[site.orgId] ?? 0}</span>
             <span class="actions">
-              <a href={`/studio/${site.slug}`} data-testid="preview-as-editor">Open in Studio</a>
+              <a href={`/studio/${site.slug}`} data-testid="preview-as-editor">Open</a>
               <button type="button" data-testid="invite-toggle" onclick={() => ((inviting = inviting === site.origin ? null : site.origin), (inviteNote = ''))}>Invite</button>
               <button type="button" data-testid="settings-toggle" onclick={() => void openSettings(site)}>Settings</button>
             </span>
@@ -198,7 +199,7 @@
           <p data-testid="github-missing">Your team has not connected GitHub yet. Ask an owner or admin to connect it.</p>
         {:else}
           <p>Connect GitHub once for your whole team. Content editors never connect their own.</p>
-          <a class="primary" href="/api/cloud/github?next=%2Fapp%2Fsites" data-testid="connect-github">Connect GitHub</a>
+          <a class="primary" href="/api/cloud/github?next=%2Fapp%2Fstudios" data-testid="connect-github">Connect GitHub</a>
         {/if}
       </section>
 
@@ -225,7 +226,7 @@
 
 <style>
   .page {
-    max-width: 720px;
+    max-width: 960px;
     padding: 32px 24px;
   }
 
@@ -252,7 +253,7 @@
 
   .sites > li {
     display: grid;
-    grid-template-columns: 2fr 2fr 0.6fr auto;
+    grid-template-columns: 1.4fr 2fr 2fr 0.6fr auto;
     align-items: center;
     gap: 12px;
     padding: 10px 0;

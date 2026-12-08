@@ -36,6 +36,6 @@ Feega looks, in order, at `package.json` (`homepage`), the Astro `site` option, 
 
 If a header already sets another `frame-ancestors`, Feega leaves it alone and tells you the value to add.
 
-## The Sites page
+## The Studios page
 
-`oh.feega.app/app/sites` lists each site with its status, the people invited and three actions: **Open in Studio**, **Invite** and **Settings**. The status is **Ready** once the live site serves the script and allows Studio to frame it, and **Waiting for the snippet to go live** until then. Press **Check again** after you deploy. Branch, keys and manual registration live under **Settings**.
+`oh.feega.app/app/studios` lists each studio with its public site, status, the people invited and three actions: **Open**, **Invite** and **Settings**. The status is **Ready** once the live site serves the script and allows Studio to frame it, and **Waiting for the snippet to go live** until then. Press **Check again** after you deploy. Branch, keys and manual registration live under **Settings**.

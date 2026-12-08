@@ -19,7 +19,7 @@ A team has four roles. The team owner is an admin who also renames the team, tra
 ## What each role sees
 
 - A content editor who opens a project, a Cloud link or a live link lands in Studio, never on an error page.
-- A developer or admin sees **Preview as editor** next to each site on the **Sites** page, which opens Studio as a content editor sees it.
+- A developer or admin sees **Preview as editor** next to each site on the **Studios** page, which opens Studio as a content editor sees it.
 - A viewer opens the same links read only.
 
 ## Inviting and changing roles
