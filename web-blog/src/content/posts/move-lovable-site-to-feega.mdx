@@ -1,0 +1,32 @@
+---
+title: "Move a Lovable site to Feega"
+description: Keep the code Lovable wrote, edit it visually instead of re-prompting, and hand it to the client. Why it works and where it stops.
+date: 2026-12-08
+cover: /covers/move-lovable-site-to-feega.png
+coverAlt: "Cover: Move a Lovable site to Feega"
+tags: [guide, lovable]
+---
+
+Lovable gets you a working site fast. Then the small changes start. The spacing is off. The headline is too long. The client wants the photo swapped. Each one is a new prompt, and each prompt can change something you liked.
+
+The site is code. You can keep that code and change it another way.
+
+## Why move
+
+- **Keep the code.** Lovable can sync a project to a GitHub repository. From then on the code is yours, in your Git history.
+- **Edit instead of re-prompting.** Feega opens the project, you click an element and change it, and the change is written to the component. You see the diff before you keep it.
+- **Hand it to the client.** With Feega Studio the client edits copy on the live site. Publishing commits to your repo.
+- **No lock-in.** It stays a normal React project. Deploy it on Vercel, Netlify or anywhere else.
+
+## How it goes
+
+Sync the project to GitHub from Lovable, clone it, and run `npx feega` in the folder. For a Vite app there is no setup step. Edit, commit, push, deploy. The full steps are in the guide: [Move a Lovable site to Feega](https://docs.feega.app/getting-started/move-from-lovable/).
+
+## Where it stops
+
+- Lovable says new apps use TanStack Start and older ones React with Vite. Feega is tested on React with Vite. TanStack Start is not on our supported list, so we do not promise edits for it.
+- The database stays where it is, in Lovable's backend or your Supabase project. Feega edits the front end.
+- Lovable syncs one branch. Push to that branch if you want Lovable to see your changes, and pull before you edit if you keep using Lovable.
+- Text that comes from the database stays locked in Studio.
+
+Lovable's own words on sync, branches and the stack are in its [GitHub docs](https://docs.lovable.dev/integrations/github) and [FAQ](https://docs.lovable.dev/introduction/faq).

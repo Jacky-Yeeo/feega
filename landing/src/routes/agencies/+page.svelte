@@ -1,5 +1,6 @@
 <script lang="ts">
   import { AGENCIES_COMPARE, AGENCIES_CTA, AGENCIES_FAQ, AGENCIES_HERO, AGENCIES_META, AGENCIES_PRICING, AGENCIES_PROBLEM, AGENCIES_ROLES, AGENCIES_STEPS } from '$lib/site/agencies';
+  import { HEADLESS_PATH } from '$lib/site/headless';
   import { APP_URL, DOWNLOAD_PATH } from '$lib/site/links';
   import { faqJsonLd } from '$lib/site/structured-data';
   import { eventAttrs } from '$lib/site/analytics/attrs';
@@ -89,6 +90,8 @@
       <p>{AGENCIES_PRICING}</p>
       <a href="/pricing">see pricing →</a>
     </section>
+
+    <p class="more">Building storefronts? <a href={HEADLESS_PATH}>Feega for headless commerce →</a></p>
 
     <PricingFaq items={AGENCIES_FAQ} heading="questions agencies ask" />
 
@@ -329,6 +332,11 @@
     font-size: 28px;
     font-weight: 600;
     letter-spacing: -0.04em;
+  }
+
+  .more {
+    margin: 40px 0 0;
+    opacity: 0.75;
   }
 
   .cta {

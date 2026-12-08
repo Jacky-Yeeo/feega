@@ -55,7 +55,8 @@ const covers = [
   { file: 'public/covers/feega-with-dusk-bot.png', scene: 'sunset', lines: ['Give your dusk.bot agents', 'a designer\'s eye'], kicker: 'Feega with dusk.bot' },
   { file: 'public/covers/figma-vs-penpot.png', scene: 'forge', lines: ['Figma or Penpot?', 'Or your code.'], kicker: 'Design tools in 2026' },
   { file: 'public/covers/lovable-vs-claude-design-vs-feega.png', scene: 'dusk', lines: ['Beyond Lovable', 'and Claude Design.'], kicker: 'Tools for vibe coders' },
-  { file: 'public/covers/juice-taste-model-review.png', scene: 'sunset', lines: ['Juice, the model', 'trained on taste.'], kicker: 'A product review' }
+  { file: 'public/covers/juice-taste-model-review.png', scene: 'sunset', lines: ['Juice, the model', 'trained on taste.'], kicker: 'A product review' },
+  { file: 'public/covers/move-lovable-site-to-feega.png', scene: 'windows', lines: ['Keep the code', 'Lovable wrote.'], kicker: 'Guide: from Lovable to Feega' }
 ];
 
 const CURSOR = [
