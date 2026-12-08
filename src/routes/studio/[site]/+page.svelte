@@ -2,9 +2,10 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
   import { onMount } from 'svelte';
+  import StudioBar from '@feega/cms-ui/StudioBar.svelte';
   import CmsSite from '@feega/cms-ui/CmsSite.svelte';
   import { Layout, type SitePort } from '@feega/cms-ui/port';
-  import { apiCall } from '$lib/api/client';
+  import { apiCall, viewerSession } from '$lib/api/client';
   import { webPort } from '$lib/studio/web-port';
 
   type Site = { origin: string; slug: string };
@@ -16,8 +17,12 @@
   let webPortRef: ReturnType<typeof webPort> | null = null;
   let missing = $state(false);
   let frame = $state<HTMLIFrameElement>();
+  let email = $state<string>();
+  let pagesOpen = $state(true);
+  let previewOpen = $state(true);
 
   onMount(async () => {
+    void viewerSession().then((session) => (email = session?.user.email));
     const { status, body } = await apiCall<{ sites: Site[] }>('/api/v1/site-edit/sites');
     if (status === UNAUTHORIZED) {
       await goto('/login');
@@ -46,63 +51,56 @@
   });
 </script>
 
-<header>
-  <a href="/studio" class="back">Feega Studio</a>
-  <span class="site" data-testid="studio-site-name">{$page.params.site}</span>
-</header>
+<StudioBar site={$page.params.site} {email} {pagesOpen} {previewOpen} ontogglepages={() => (pagesOpen = !pagesOpen)} ontogglepreview={() => (previewOpen = !previewOpen)} />
 
 {#if missing}
   <main><h1>Site not found</h1><p>This site is not registered for your team.</p></main>
 {:else}
-  <div class="body">
+  <div class="body" class:preview={previewOpen}>
     <section class="panel">
-      {#if port}<CmsSite {port} layout={Layout.Wide} />{:else}<p class="loading">Loading</p>{/if}
+      {#if port}<CmsSite {port} layout={Layout.Wide} {pagesOpen} />{:else}<p class="loading">Loading</p>{/if}
     </section>
-    <section class="preview" data-testid="preview">
-      {#if previewUrl}
-        <iframe bind:this={frame} title="Live site" src={previewUrl} onload={() => webPortRef?.loaded()} data-testid="preview-frame"></iframe>
-      {/if}
-    </section>
+    {#if previewOpen}
+      <section class="preview" data-testid="preview">
+        <div class="page">
+          {#if previewUrl}
+            <iframe bind:this={frame} title="Live site" src={previewUrl} onload={() => webPortRef?.loaded()} data-testid="preview-frame"></iframe>
+          {/if}
+        </div>
+      </section>
+    {/if}
   </div>
 {/if}
 
 <style>
-  header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 20px;
-    border-bottom: 1px solid var(--ui-divider);
-  }
-
-  .back {
-    color: inherit;
-    font-weight: 700;
-    text-decoration: none;
-  }
-
-  .site {
-    color: var(--ui-text-3);
-  }
-
   .body {
     display: grid;
-    grid-template-columns: minmax(540px, 620px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     flex: 1;
     min-height: 0;
   }
 
+  .body.preview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
+  }
+
   .panel {
     min-height: 0;
-    border-right: 1px solid var(--ui-divider);
+    min-width: 0;
   }
 
   .preview {
     min-height: 0;
-    background: color-mix(in srgb, var(--ui-text) 5%, #fff);
+    border-left: 1px solid var(--ui-divider);
+    background: #fff;
+  }
+
+  .page {
+    height: 100%;
   }
 
   iframe {
+    display: block;
     width: 100%;
     height: 100%;
     border: 0;

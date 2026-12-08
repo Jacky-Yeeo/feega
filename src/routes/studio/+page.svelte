@@ -1,15 +1,18 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
-  import { apiCall } from '$lib/api/client';
+  import StudioBar from '@feega/cms-ui/StudioBar.svelte';
+  import { apiCall, viewerSession } from '$lib/api/client';
 
   type Site = { origin: string; slug: string };
 
   const UNAUTHORIZED = 401;
 
   let sites = $state<Site[] | null>(null);
+  let email = $state<string>();
 
   onMount(async () => {
+    void viewerSession().then((session) => (email = session?.user.email));
     const { status, body } = await apiCall<{ sites: Site[] }>('/api/v1/site-edit/sites');
     if (status === UNAUTHORIZED) {
       await goto('/login');
@@ -22,7 +25,7 @@
   });
 </script>
 
-<header><strong>Feega Studio</strong></header>
+<StudioBar {email} />
 
 <main>
   {#if sites === null}
@@ -41,21 +44,25 @@
 </main>
 
 <style>
-  header {
-    padding: 14px 20px;
-    border-bottom: 1px solid var(--ui-divider);
-  }
-
   main {
+    flex: 1;
+    width: 100%;
     max-width: 560px;
-    margin: 64px auto;
-    padding: 0 20px;
+    margin: 0 auto;
+    padding: 64px 20px;
+    box-sizing: border-box;
+    overflow: auto;
   }
 
   h1 {
     margin: 0 0 12px;
-    font-size: 22px;
-    letter-spacing: -0.02em;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    color: var(--ui-text-2);
   }
 
   ul {
@@ -66,14 +73,14 @@
   a {
     display: block;
     margin-bottom: 8px;
-    padding: 12px 14px;
-    border: 1px solid var(--ui-divider);
+    padding: 10px 14px;
     border-radius: var(--ui-radius-md);
-    color: inherit;
+    background: var(--ui-input);
+    color: var(--ui-text);
     text-decoration: none;
   }
 
   a:hover {
-    border-color: var(--ui-accent);
+    background: var(--ui-input-hover);
   }
 </style>
