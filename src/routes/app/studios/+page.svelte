@@ -9,7 +9,7 @@
   import { apiCall } from '$lib/api/client';
   import { dotenvOf, varsFor } from '$lib/studio/dotenv';
 
-  type Site = { origin: string; slug: string; orgId: string; repo?: string; branch?: string };
+  type Site = { origin: string; slug: string; orgId: string; repo?: string; branch?: string; root?: string };
   type Team = { orgId: string; canManage: boolean; github: { login: string } | null };
   type Status = { state: 'ready' | 'waiting' | 'unreachable'; snippet: boolean; framing: boolean } | 'checking';
   type Request = { id: string; repo: string; origin: string };
@@ -17,10 +17,11 @@
   type Member = { role: string; name?: string | null; email: string; avatarUrl?: string | null };
   type Invite = { role: string; email: string };
   type Person = { label: string; avatar: string | null };
-  type Panel = { kind: 'invite' | 'settings'; site: Site };
+  type Panel = { kind: 'invite' | 'settings' | 'remove'; site: Site } | { kind: 'create' };
 
   const DEFAULT_BRANCH = 'main';
   const OK = 200;
+  const SITES_PATH = '/api/v1/site-edit/sites';
   const KEYS_PATH = '/api/v1/site-edit/keys';
   const CONTENT_EDITOR = 'content_editor';
   const STATUS_TEXT = { ready: 'Ready', waiting: 'Waiting for the snippet', unreachable: 'Not set up' };
@@ -43,6 +44,9 @@
   let origin = $state('');
   let repo = $state('');
   let branch = $state(DEFAULT_BRANCH);
+  let root = $state('');
+  let edit = $state({ origin: '', repo: '', branch: '', root: '' });
+  let editNote = $state('');
   let error = $state('');
   let keys = $state<KeyState[]>([]);
   let pasted = $state('');
@@ -66,7 +70,7 @@
   }
 
   async function load() {
-    const { body } = await apiCall<{ sites: Site[]; teams: Team[] }>('/api/v1/site-edit/sites');
+    const { body } = await apiCall<{ sites: Site[]; teams: Team[] }>(SITES_PATH);
     sites = body.sites ?? [];
     teams = body.teams ?? [];
     loaded = true;
@@ -92,12 +96,38 @@
 
   async function openSettings(site: Site) {
     keyMessage = '';
+    editNote = '';
     pasted = '';
     keys = [];
+    edit = { origin: site.origin, repo: site.repo ?? '', branch: site.branch ?? DEFAULT_BRANCH, root: site.root ?? '' };
     panel = { kind: 'settings', site };
     const { body } = await apiCall<{ keys?: KeyState[]; error?: string }>(`${KEYS_PATH}?origin=${encodeURIComponent(site.origin)}`);
     keys = body.keys ?? [];
     keyMessage = body.error ?? '';
+  }
+
+  async function saveSettings(event: SubmitEvent, site: Site) {
+    event.preventDefault();
+    editNote = '';
+    const body = { origin: edit.origin.trim(), repo: edit.repo.trim(), branch: edit.branch.trim(), root: edit.root.trim(), previous: site.origin };
+    const { status, body: reply } = await apiCall<{ error?: string }>(SITES_PATH, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (status !== OK) {
+      editNote = reply.error ?? 'Could not save the settings';
+      return;
+    }
+    panel = null;
+    await load();
+  }
+
+  async function removeStudio(site: Site) {
+    const { status, body } = await apiCall<{ error?: string }>(SITES_PATH, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ origin: site.origin }) });
+    if (status !== OK) {
+      editNote = body.error ?? 'Could not remove the studio';
+      panel = { kind: 'settings', site };
+      return;
+    }
+    panel = null;
+    await load();
   }
 
   function hostOf(site: Site) {
@@ -120,16 +150,23 @@
     keyMessage = status === OK ? `${vars.length} published to Feega, encrypted` : (body.error ?? 'Could not publish the keys');
   }
 
+  function openCreate() {
+    error = '';
+    panel = { kind: 'create' };
+  }
+
   async function register(event: SubmitEvent) {
     event.preventDefault();
     error = '';
-    const { status, body } = await apiCall<{ error?: string }>('/api/v1/site-edit/sites', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ origin: origin.trim().replace(/\/$/, ''), repo: repo.trim(), branch: branch.trim() }) });
+    const { status, body } = await apiCall<{ error?: string }>(SITES_PATH, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ origin: origin.trim(), repo: repo.trim(), branch: branch.trim(), root: root.trim() }) });
     if (status !== OK) {
       error = body.error ?? 'Could not register the site';
       return;
     }
     origin = '';
     repo = '';
+    root = '';
+    panel = null;
     await load();
   }
 
@@ -148,7 +185,11 @@
 <svelte:head><title>Studios · Feega</title></svelte:head>
 
 <div class="page" data-testid="studios">
-  <AppHead title="Studios" lead="Sites your clients edit without touching code." />
+  <AppHead title="Studios" lead="Sites your clients edit without touching code.">
+    {#snippet actions()}
+      {#if admin}<button type="button" class="primary new" data-testid="new-studio" onclick={openCreate}>New studio</button>{/if}
+    {/snippet}
+  </AppHead>
 
   {#each requests as one (one.id)}
     <p class="request" data-testid="admin-request">A teammate asked you to connect GitHub for <strong>{one.repo}</strong>.</p>
@@ -221,6 +262,12 @@
             </div>
           </article>
         {/each}
+        {#if admin}
+          <button type="button" class="card add" data-testid="new-studio-card" onclick={openCreate}>
+            <span class="plus">+</span>
+            <span>New studio</span>
+          </button>
+        {/if}
       </div>
     {/if}
   </section>
@@ -242,17 +289,6 @@
           <p>Connect GitHub once for your whole team. Content editors never connect their own.</p>
           <a class="primary" href="/api/cloud/github?next=%2Fapp%2Fstudios" data-testid="connect-github">Connect GitHub</a>
         {/if}
-      </section>
-
-      <section>
-        <h2>Add a site by hand</h2>
-        <form class="register" onsubmit={register} data-testid="site-form">
-          <label>Site address<input name="origin" type="url" required placeholder="https://client.com" bind:value={origin} /></label>
-          <label>Repository<input name="repo" required placeholder="owner/repository" bind:value={repo} /></label>
-          <label>Branch<input name="branch" required bind:value={branch} /></label>
-          <button type="submit" class="primary">Register site</button>
-          {#if error}<p class="error" data-testid="site-error">{error}</p>{/if}
-        </form>
       </section>
 
       <section data-testid="site-snippet">
@@ -282,12 +318,21 @@
       {@const site = panel.site}
       <div class="dialog-head">
         <Dialog.Title>Settings</Dialog.Title>
-        <Dialog.Description>{hostOf(site)}{#if site.repo} · {site.repo} · {site.branch}{/if}</Dialog.Description>
+        <Dialog.Description>{hostOf(site)}</Dialog.Description>
       </div>
-      <div class="stack" data-testid="keys">
-        {#if keys.length === 0}
-          <p>No data view of this site uses a key.</p>
-        {:else}
+      {#if site.repo !== undefined}
+        <form class="stack" onsubmit={(event) => void saveSettings(event, site)} data-testid="settings-form">
+          <label>Site address<input name="origin" type="text" inputmode="url" required placeholder="client.com" bind:value={edit.origin} /></label>
+          <label>Repository<input name="repo" required placeholder="owner/repository" bind:value={edit.repo} /></label>
+          <label>Branch<input name="branch" required bind:value={edit.branch} /></label>
+          <label>Folder (optional)<input name="root" placeholder="landing" bind:value={edit.root} /><span class="hint">For repos with several apps.</span></label>
+          <button type="submit" class="primary" data-testid="settings-save">Save</button>
+          {#if editNote}<p class="error" data-testid="settings-error">{editNote}</p>{/if}
+        </form>
+      {/if}
+      {#if keys.length > 0}
+        <div class="stack" data-testid="keys">
+          <h3>Keys</h3>
           <ul class="keylist">
             {#each keys as one (one.name)}
               <li data-testid="key-row" data-published={one.published}><code>{one.name}</code> {one.published ? 'published' : 'missing'}</li>
@@ -296,14 +341,89 @@
           <label>Paste the matching lines of your local .env<textarea rows="4" data-testid="keys-paste" bind:value={pasted}></textarea></label>
           <button type="button" class="primary" data-testid="keys-upload" disabled={!pasted.trim()} onclick={() => void uploadKeys(site)}>Upload to Feega (encrypted)</button>
           <p class="hint">These keys are uploaded encrypted. Your client will never see them.</p>
-        {/if}
-        {#if keyMessage}<p class="note" data-testid="keys-message">{keyMessage}</p>{/if}
+        </div>
+      {/if}
+      {#if keyMessage}<p class="note" data-testid="keys-message">{keyMessage}</p>{/if}
+      {#if site.repo !== undefined}
+        <div class="danger">
+          <button type="button" class="remove" data-testid="remove-studio" onclick={() => (panel = { kind: 'remove', site })}>Remove studio</button>
+        </div>
+      {/if}
+    {:else if panel?.kind === 'create'}
+      <div class="dialog-head">
+        <Dialog.Title>New studio</Dialog.Title>
+        <Dialog.Description>Handoff in the editor does this automatically.</Dialog.Description>
+      </div>
+      <form class="stack" onsubmit={register} data-testid="site-form">
+        <label>Site address<input name="origin" type="text" inputmode="url" required placeholder="client.com" bind:value={origin} /></label>
+        <label>Repository<input name="repo" required placeholder="owner/repository" bind:value={repo} /></label>
+        <label>Branch<input name="branch" required bind:value={branch} /></label>
+        <label>Folder (optional)<input name="root" placeholder="landing" bind:value={root} /><span class="hint">For repos with several apps.</span></label>
+        <button type="submit" class="primary">Create studio</button>
+        {#if error}<p class="error" data-testid="site-error">{error}</p>{/if}
+      </form>
+    {:else if panel?.kind === 'remove'}
+      {@const site = panel.site}
+      <div class="dialog-head">
+        <Dialog.Title>Remove {hostOf(site)}?</Dialog.Title>
+        <Dialog.Description>Your client loses access to this site in Studio. Its unpublished drafts and scheduled publishes are removed. The content in the repository stays as it is.</Dialog.Description>
+      </div>
+      <div class="confirm">
+        <button type="button" class="ghost" onclick={() => (panel = { kind: 'settings', site })}>Cancel</button>
+        <button type="button" class="remove solid" data-testid="remove-confirm" onclick={() => void removeStudio(site)}>Remove studio</button>
       </div>
     {/if}
   </Dialog.Content>
 </Dialog.Root>
 
 <style>
+  .new {
+    white-space: nowrap;
+  }
+
+  .add {
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 160px;
+    border-style: dashed;
+    color: var(--sx-ink-2);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .plus {
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  .danger {
+    padding-top: 12px;
+    border-top: 1px solid var(--sx-line);
+  }
+
+  .remove {
+    padding: 8px 14px;
+    border: 1px solid var(--fd-danger, #d33);
+    border-radius: var(--sx-radius-md);
+    background: transparent;
+    color: var(--fd-danger, #d33);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .remove.solid {
+    background: var(--fd-danger, #d33);
+    color: #fff;
+  }
+
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
   .page {
     min-width: 0;
   }
@@ -633,12 +753,6 @@
 
   code {
     overflow-wrap: anywhere;
-  }
-
-  .register {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-    gap: 12px;
   }
 
   .stack {

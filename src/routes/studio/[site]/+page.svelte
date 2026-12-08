@@ -5,6 +5,7 @@
   import Studio from '@feega/cms-ui/Studio.svelte';
   import type { SitePort } from '@feega/cms-ui/port';
   import { apiCall, viewerSession } from '$lib/api/client';
+  import { alternatesOf, sameSite } from '@feega/site-text/address';
   import { loginPathFor } from '$lib/return-path';
   import { webPort } from '$lib/studio/web-port';
 
@@ -36,9 +37,9 @@
     const made = webPort({
       origin: site.origin,
       call: apiCall,
-      post: (message) => frame?.contentWindow?.postMessage(message, site.origin),
+      post: (message) => alternatesOf(site.origin).forEach((target) => frame?.contentWindow?.postMessage(message, target)),
       listen: (handler) => {
-        const hear = (event: MessageEvent) => event.source === frame?.contentWindow && event.origin === site.origin && handler(event.data);
+        const hear = (event: MessageEvent) => event.source === frame?.contentWindow && sameSite(event.origin, site.origin) && handler(event.data);
         window.addEventListener('message', hear);
 
         return () => window.removeEventListener('message', hear);

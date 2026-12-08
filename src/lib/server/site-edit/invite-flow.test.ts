@@ -64,7 +64,7 @@ describe('requestGithub', () => {
 
     expect((await requestGithub({ ...who, role: 'content_editor' }, { repo: 'acme/site', origin: 'https://client.com' }, { admins, mail })).status).toBe(Http.Forbidden);
     expect((await requestGithub({ ...who, role: 'developer' }, { repo: 'nope', origin: 'https://client.com' }, { admins, mail })).status).toBe(Http.BadRequest);
-    expect((await requestGithub({ ...who, role: 'developer' }, { repo: 'acme/site', origin: 'client.com/path' }, { admins, mail })).status).toBe(Http.BadRequest);
+    expect((await requestGithub({ ...who, role: 'developer' }, { repo: 'acme/site', origin: 'not a site' }, { admins, mail })).status).toBe(Http.BadRequest);
   });
 
   it('still succeeds when the email cannot be sent', async () => {

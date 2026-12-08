@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { originOfAddress } from '@feega/site-text/address';
 import { can, OrgAction, type OrgRole } from '$lib/org-roles';
 import { orgConnectionOf } from '$lib/server/repos/github-connections';
 import type { Studio } from './access';
@@ -8,8 +9,6 @@ import { projectOf, publishKeys } from './view-keys';
 import { membershipsOf } from './access';
 
 const REQUESTS = 'org_access_requests';
-const ORIGIN = /^https?:\/\/[^/]+$/;
-const MAX_ORIGIN = 255;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 const KIND_GITHUB = 'github';
@@ -36,14 +35,15 @@ export async function requestGithub(who: Asker, body: { repo?: unknown; origin?:
   if (!can(who.role as OrgRole, OrgAction.UseGithub)) {
     return reply(Http.Forbidden, { ok: false, error: 'Only your team can ask for this' });
   }
-  if (typeof body.repo !== 'string' || !REPO.test(body.repo) || typeof body.origin !== 'string' || !ORIGIN.test(body.origin) || body.origin.length > MAX_ORIGIN) {
+  const origin = originOfAddress(body.origin);
+  if (typeof body.repo !== 'string' || !REPO.test(body.repo) || !origin) {
     return bad('repo and origin are required');
   }
   const open = await who.db.from(REQUESTS).select('id').eq('org_id', who.orgId).eq('kind', KIND_GITHUB).eq('repo', body.repo).is('resolved_at', null).maybeSingle();
   if (open.data) {
     return reply(Http.Ok, { ok: true, already: true });
   }
-  const made = await who.db.from(REQUESTS).insert({ org_id: who.orgId, requested_by: who.userId, kind: KIND_GITHUB, repo: body.repo, origin: body.origin });
+  const made = await who.db.from(REQUESTS).insert({ org_id: who.orgId, requested_by: who.userId, kind: KIND_GITHUB, repo: body.repo, origin });
   if (made.error) {
     throw new Error(`access request: ${made.error.message}`);
   }
