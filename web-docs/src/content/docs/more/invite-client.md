@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-In the editor, open **Publish** in the top bar, right of **Share**, and choose **Invite client**. The **CMS** tab has the same button. Type the client's email and Feega does the rest.
+In the editor, open **Client Handoff** in the top bar, right of **Share**, and choose **Set up and invite client**. The **CMS** tab has the same button. Type the client's email and Feega does the rest.
 
 ## What it does
 
@@ -40,13 +40,14 @@ If a header already sets another `frame-ancestors`, Feega leaves it alone and te
 
 `oh.feega.app/app/studios` lists each studio with its public site, status, the people invited and three actions: **Open**, **Invite** and **Settings**. The status is **Ready** once the live site serves the script and allows Studio to frame it, and **Waiting for the snippet to go live** until then. Press **Check again** after you deploy. Branch, keys and manual registration live under **Settings**.
 
-## The Publish menu
+## The Client Handoff menu
 
-**Publish** in the top bar shows the live site address and whether the site is a Studio. It also holds:
+**Client Handoff** in the top bar, right of **Share**, shows the live site address and the state of the client version:
 
-| Item | When |
+| State | Meaning |
 |---|---|
-| **Publish changes** | Signed in, site is a Studio and drafts are pending. The count shows how many. With nothing pending it is off and says so. **Schedule** sits under it. |
-| **Invite client** | Owners and admins. |
-| **Open in Studio** | The site is a Studio and your role can use Studio. |
-| **Sign in** | Signed out. Publishing needs an account. The editor works without one. |
+| Not set up | The site is not registered as a Studio yet. **Set up and invite client** runs the steps above. |
+| Waiting for the snippet | The site is registered but the Feega script is not in your code yet. Ship the edits listed in **Changes**, or run **Finish setup** again. |
+| Ready | The site is registered and the script is in place. **Invite client** sends another invite. |
+
+**Open in Studio** shows once the site is registered. Setup and invites are for owners and admins. Signed out, the menu asks you to sign in. The editor works without an account.

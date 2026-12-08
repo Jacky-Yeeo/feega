@@ -1,6 +1,6 @@
 import type { StartCause } from './host/start-cause';
 import type { Prepared, StepReport } from './host/invite/invite-types';
-import type { PublishFacts } from './host/publish-facts';
+import type { HandoffFacts } from './host/handoff-facts';
 import type { AppOffer } from './host/app-offers';
 import type { Audience, Cell, DataResult, DataSummary } from './host/data/data-model';
 import type { MediaAttribute, Placement, Probe } from './host/content/agency-types';
@@ -322,7 +322,7 @@ export enum ToHost {
   ContentMake = 'content-make',
   InvitePrepare = 'invite-prepare',
   InviteRun = 'invite-run',
-  PublishFacts = 'publish-facts',
+  HandoffFacts = 'handoff-facts',
   ContentUndo = 'content-undo',
   ContentApprove = 'content-approve',
   ContentReject = 'content-reject',
@@ -549,7 +549,7 @@ export enum ToView {
   InvitePrepared = 'invite-prepared',
   InviteStep = 'invite-step',
   InviteDone = 'invite-done',
-  PublishFacts = 'publish-facts',
+  HandoffFacts = 'handoff-facts',
   DataList = 'data-list',
   DataResult = 'data-result',
   DataWritten = 'data-written',
@@ -690,7 +690,7 @@ export type HostMessage =
   | { kind: ToHost.ContentDraft; at: string; was: string; value: string }
   | { kind: ToHost.ContentMake; at: string; label?: string; group?: string }
   | { kind: ToHost.InvitePrepare }
-  | { kind: ToHost.PublishFacts }
+  | { kind: ToHost.HandoffFacts }
   | { kind: ToHost.InviteRun; email: string; site?: string; uploadKeys: boolean }
   | { kind: ToHost.ContentUndo; commit: string }
   | { kind: ToHost.ContentApprove; branch: string }
@@ -786,7 +786,7 @@ export type ViewMessage =
   | { kind: ToView.InvitePrepared; state: Prepared | null; problem?: string }
   | { kind: ToView.InviteStep; report: StepReport }
   | { kind: ToView.InviteDone; studio: string | null }
-  | { kind: ToView.PublishFacts; facts: PublishFacts }
+  | { kind: ToView.HandoffFacts; facts: HandoffFacts }
   | { kind: ToView.ContentSaved; id: string; ok: boolean; reason?: string; note?: string }
   | { kind: ToView.DataList; views: DataSummary[] }
   | { kind: ToView.DataResult; result: DataResult }
