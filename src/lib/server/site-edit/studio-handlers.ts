@@ -1,4 +1,5 @@
 import { Decision } from '@feega/cms-ui/port';
+import { surfaceOf } from '@feega/site-text/service';
 import { can, OrgAction } from '$lib/org-roles';
 import type { Studio } from './access';
 import { draftsOf, DraftKind, DraftStatus, markAs, saveDraft, type Change, type Draft } from './drafts';
@@ -60,7 +61,7 @@ export async function putDraft(studio: Studio, body: Body): Promise<Reply> {
 export async function publish(studio: Studio, body: Body): Promise<Reply> {
   const drafts = await chosen(studio, body?.routes);
 
-  return publishChanges({ db: studio.db, hub: studio.hub, scope: scopeOf(studio), editor: studio.editor }, drafts.map(changeOf));
+  return publishChanges({ db: studio.db, hub: studio.hub, scope: scopeOf(studio), editor: studio.editor, surface: surfaceOf(body?.surface) }, drafts.map(changeOf));
 }
 
 export async function reviewPending(studio: Studio, body: Body): Promise<Reply> {
@@ -80,7 +81,7 @@ export async function reviewPending(studio: Studio, body: Body): Promise<Reply> 
     return reply(Http.Ok, { ok: true, rejected: waiting.length });
   }
 
-  return publishChanges({ db: studio.db, hub: studio.hub, scope: scopeOf(studio), editor: studio.editor }, waiting, Approval.Granted);
+  return publishChanges({ db: studio.db, hub: studio.hub, scope: scopeOf(studio), editor: studio.editor, surface: surfaceOf(body.surface) }, waiting, Approval.Granted);
 }
 
 function timeOf(value: unknown): string | null {
@@ -98,7 +99,7 @@ export async function schedule(studio: Studio, body: Body): Promise<Reply> {
   if (drafts.length === 0) {
     return bad('There is nothing to schedule');
   }
-  await createSchedule(studio.db, scopeOf(studio), { ...whoOf(studio), email: studio.editor.email }, runAt, drafts.map(changeOf));
+  await createSchedule(studio.db, scopeOf(studio), { ...whoOf(studio), email: studio.editor.email }, surfaceOf(body?.surface), runAt, drafts.map(changeOf));
 
   return reply(Http.Ok, { ok: true });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMIT_TRAILER, commitEdits, type RepoPort } from './service';
+import { commitEdits, Surface, trailerOf, type RepoPort } from './service';
 import { Refusal } from './apply';
 
 function memoryPort(initial: Record<string, string>) {
@@ -30,7 +30,19 @@ describe('commitEdits', () => {
     expect(out).toEqual({ ok: true, sha: 'sha1', changed: ['a.html'] });
     expect(state.commits).toHaveLength(1);
     expect(state.commits[0]).toMatchObject({ parent: 'sha0', files: { 'a.html': '<p>Hi</p>' } });
-    expect(state.commits[0].message).toContain(COMMIT_TRAILER);
+    expect(state.commits[0].message).toContain(trailerOf(Surface.Studio));
+  });
+
+  it.each([
+    [Surface.Studio, 'Edited-with: Feega Studio'],
+    [Surface.Chrome, 'Edited-with: Feega Chrome extension'],
+    [Surface.Editor, 'Edited-with: Feega editor']
+  ])('names the surface %s that made the commit', async (surface, line) => {
+    const { port, state } = memoryPort({ 'a.html': '<p>Hello</p>' });
+
+    await commitEdits(port, [EDIT], undefined, surface);
+
+    expect(state.commits[0].message.split('\n')).toContain(line);
   });
 
   it('names the Feega user who made the edit in a trailer', async () => {

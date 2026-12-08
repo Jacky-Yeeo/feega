@@ -1,28 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { CHANNEL, Msg } from '@feega/site-overlay/messages';
 import { Verdict } from '@feega/site-text/match';
+import { Surface } from '@feega/site-text/service';
 import { Decision, Preview } from '@feega/cms-ui/port';
 import { webPort } from './web-port';
 
 const ORIGIN = 'https://cliente.com';
 const FIELD = { id: 'f0', text: 'Hi', verdict: Verdict.Editable, places: [{ file: 'a.html', occurrence: 0 }], note: '' };
 
-function setup(answers: Record<string, unknown>) {
+function setup(answers: Record<string, unknown>, surface?: Surface) {
+  const bodies: Record<string, unknown>[] = [];
   const posted: Record<string, unknown>[] = [];
   const handlers: ((data: unknown) => void)[] = [];
   const previews: string[] = [];
   const calls: string[] = [];
   const port = webPort({
     origin: ORIGIN,
-    call: async (path, init) => (calls.push(`${init?.method ?? 'GET'} ${path}`), { status: 200, body: answers[path.split('?')[0]] as never }),
+    call: async (path, init) => (calls.push(`${init?.method ?? 'GET'} ${path}`), init?.body && bodies.push(JSON.parse(String(init.body))), { status: 200, body: answers[path.split('?')[0]] as never }),
     post: (message) => posted.push(message as never),
     listen: (handler) => (handlers.push(handler), () => handlers.splice(handlers.indexOf(handler), 1)),
     show: (url) => previews.push(url),
-    waitMs: 20
+    waitMs: 20,
+    surface
   });
   const hear = (message: Record<string, unknown>) => handlers.forEach((handler) => handler({ channel: CHANNEL, ...message }));
 
-  return { port, posted, previews, calls, hear };
+  return { port, posted, previews, calls, hear, bodies };
 }
 
 describe('webPort', () => {
@@ -117,6 +120,15 @@ describe('webPort', () => {
 
     expect(await port.publish()).toEqual({ ok: true, sha: 'abc1234' });
     expect(calls).toEqual(['POST /api/v1/site-edit/publish']);
+  });
+
+  it('says which surface publishes and schedules', async () => {
+    const { port, bodies } = setup({ '/api/v1/site-edit/publish': { ok: true }, '/api/v1/site-edit/schedules': { ok: true } }, Surface.Chrome);
+
+    await port.publish();
+    await port.schedule('2030-01-01T00:00:00Z');
+
+    expect(bodies.map((body) => body.surface)).toEqual([Surface.Chrome, Surface.Chrome]);
   });
 
   it('says whether the user approves changes, and sends the decision', async () => {

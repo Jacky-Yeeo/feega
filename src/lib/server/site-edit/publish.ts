@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { editsOf, fieldsOf } from '@feega/site-text/fields';
 import type { Source } from '@feega/site-text/match';
-import type { Editor } from '@feega/site-text/service';
+import { Surface, type Editor } from '@feega/site-text/service';
 import { DraftKind, DraftStatus, markAs, settleDrafts, type Change } from './drafts';
 import { Http, readSources, writeEdits, type Reply } from './handlers';
 import type { SiteHub } from './repo-port';
@@ -28,13 +28,13 @@ const WAY_OF: Record<DraftKind, Way> = {
 const NOTHING = 'There is nothing to publish';
 const NOT_PUBLISHABLE = 'None of these changes can be published here yet';
 
-export type Publisher = { db: SupabaseClient; hub: SiteHub | null; scope: Site & { orgId: string }; editor: Editor };
+export type Publisher = { db: SupabaseClient; hub: SiteHub | null; scope: Site & { orgId: string }; editor: Editor; surface?: Surface };
 
 const answer = (status: Http, body: Record<string, unknown>): Reply => ({ status, body });
 
 const wayOf = (change: Change, approval: Approval): Way => (approval === Approval.Granted ? Way.Direct : WAY_OF[change.kind]);
 
-export async function publishChanges({ db, hub, scope, editor }: Publisher, changes: Change[], approval: Approval = Approval.Needed): Promise<Reply> {
+export async function publishChanges({ db, hub, scope, editor, surface = Surface.Studio }: Publisher, changes: Change[], approval: Approval = Approval.Needed): Promise<Reply> {
   if (changes.length === 0) {
     return answer(Http.BadRequest, { ok: false, error: NOTHING });
   }
@@ -60,7 +60,7 @@ export async function publishChanges({ db, hub, scope, editor }: Publisher, chan
     return answer(Http.Conflict, { ok: false, error: NOT_PUBLISHABLE, skipped: direct.length });
   }
 
-  const written = await writeEdits(hub, scope, edits, editor);
+  const written = await writeEdits(hub, scope, edits, editor, surface);
   if (written.status !== Http.Ok) {
     return written;
   }

@@ -11,7 +11,22 @@ export type Snapshot = { head: string; files: Source[] };
 
 export type Committed = { ok: true; sha: string; changed: string[] } | { ok: false; refusal: Refusal; edit: Edit };
 
-export const COMMIT_TRAILER = 'Edited-with: Feega site extension';
+export enum Surface {
+  Studio = 'studio',
+  Chrome = 'chrome-extension',
+  Editor = 'editor'
+}
+
+const SURFACE_NAME: Record<Surface, string> = {
+  [Surface.Studio]: 'Feega Studio',
+  [Surface.Chrome]: 'Feega Chrome extension',
+  [Surface.Editor]: 'Feega editor'
+};
+
+export const surfaceOf = (value: unknown): Surface => Object.values(Surface).find((surface) => surface === value) ?? Surface.Studio;
+
+export const trailerOf = (surface: Surface): string => `Edited-with: ${SURFACE_NAME[surface]}`;
+
 const SUBJECT = 'Edit site text';
 
 export async function snapshotOf(port: RepoPort): Promise<Snapshot> {
@@ -28,15 +43,15 @@ const plain = (text: string) => text.replace(/[\r\n<>]+/g, ' ').trim().slice(0, 
 
 const editorLine = (editor?: Editor) => (editor ? [`${EDITOR_TRAILER}: ${plain(editor.name)} <${plain(editor.email)}>`] : []);
 
-const messageOf = (edits: Edit[], editor?: Editor) => [SUBJECT, '', ...edits.map(({ file, before, after }) => `- ${file}: "${before}" -> "${after}"`), '', COMMIT_TRAILER, ...editorLine(editor)].join('\n');
+const messageOf = (edits: Edit[], surface: Surface, editor?: Editor) => [SUBJECT, '', ...edits.map(({ file, before, after }) => `- ${file}: "${before}" -> "${after}"`), '', trailerOf(surface), ...editorLine(editor)].join('\n');
 
-export async function commitEdits(port: RepoPort, edits: Edit[], editor?: Editor): Promise<Committed> {
+export async function commitEdits(port: RepoPort, edits: Edit[], editor?: Editor, surface: Surface = Surface.Studio): Promise<Committed> {
   const { head, files } = await snapshotOf(port);
   const applied = applyEdits(files, edits);
   if (!applied.ok) {
     return applied;
   }
-  const sha = await port.commit(applied.files, messageOf(edits, editor), head);
+  const sha = await port.commit(applied.files, messageOf(edits, surface, editor), head);
 
   return { ok: true, sha, changed: applied.files.map(({ path }) => path) };
 }

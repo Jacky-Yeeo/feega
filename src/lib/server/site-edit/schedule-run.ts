@@ -18,7 +18,7 @@ async function runOne(deps: RunDeps, job: Awaited<ReturnType<typeof claimDue>>[n
     return SITE_GONE;
   }
   const hub = await deps.hubFor(job.orgId);
-  const reply = await publishChanges({ db: deps.db, hub, scope: site, editor: job.by }, job.snapshot);
+  const reply = await publishChanges({ db: deps.db, hub, scope: site, editor: job.by, surface: job.surface }, job.snapshot);
 
   return reply.status === Http.Ok ? null : String(reply.body.error ?? CRASHED);
 }

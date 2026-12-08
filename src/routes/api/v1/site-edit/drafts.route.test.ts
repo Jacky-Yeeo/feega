@@ -7,6 +7,7 @@ vi.mock('$lib/server/cli-auth', () => ({
   openOrg: async () => ({ call: { supabase: mocks.db, user: { id: mocks.userId, email: `${mocks.userId}@cliente.com` }, orgId: 'org-1' } })
 }));
 vi.mock('node:dns/promises', () => ({ lookup: async () => mocks.addresses.map((address) => ({ address, family: 4 })) }));
+vi.mock('$lib/server/site-edit/pinned-fetch', () => ({ pinnedFetch: (url: URL, init: RequestInit & { pin?: string }) => fetch(url, { ...init, headers: { ...(init.headers as object), 'x-pinned-to': init.pin ?? '' } }) }));
 vi.mock('$lib/server/site-edit/live-hub', () => ({ hubForOrg: async () => mocks.hub }));
 vi.mock('$lib/server/cloud-vm/config', () => ({ cloudSecret: () => 'secret' }));
 vi.mock('$lib/server/cloud-env/service-db', () => ({ envDb: () => mocks.serviceDb }));
@@ -272,6 +273,34 @@ describe('approval', () => {
   });
 });
 
+describe('the surface that edited', () => {
+  const trailerOf = (remote: ReturnType<typeof fakeGithub>) => remote.messageAt(remote.head())!.split('\n').find((line) => line.startsWith('Edited-with'));
+
+  it.each([
+    [undefined, 'Edited-with: Feega Studio'],
+    ['chrome-extension', 'Edited-with: Feega Chrome extension'],
+    ['editor', 'Edited-with: Feega editor'],
+    ['something-else', 'Edited-with: Feega Studio']
+  ])('names %s in the commit', async (surface, trailer) => {
+    const remote = connect();
+    await draft('Ship faster');
+
+    await call(publish, { method: 'POST', body: { surface } });
+
+    expect(trailerOf(remote)).toBe(trailer);
+  });
+
+  it('keeps the surface of whoever scheduled it', async () => {
+    const remote = connect();
+    await draft('Ship faster');
+    await call(schedule, { method: 'POST', body: { runAt: FUTURE(), surface: 'editor' } });
+
+    await runDue({ db: mocks.db, hubFor: async () => mocks.hub as never, now: () => new Date(Date.now() + 7_200_000) });
+
+    expect(trailerOf(remote)).toBe('Edited-with: Feega editor');
+  });
+});
+
 describe('scheduled publish', () => {
   const when = (offset: number) => () => new Date(Date.now() + offset);
 
@@ -462,6 +491,7 @@ describe('data views and keys', () => {
 
     expect(JSON.parse(text).result.rows).toEqual([{ id: 1, total: 40 }]);
     expect(fetches[0]).toContain(SECRET);
+    expect(fetches[0]).toContain('93.184.216.34');
     expect(text).not.toContain(SECRET);
     expect(text).not.toContain(KEY_NAME);
     expect(text).not.toContain('api.example.com');

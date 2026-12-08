@@ -1,5 +1,5 @@
 import { REFUSAL_COPY, type Edit } from '@feega/site-text/apply';
-import { commitEdits, snapshotOf, type Editor } from '@feega/site-text/service';
+import { commitEdits, snapshotOf, Surface, type Editor } from '@feega/site-text/service';
 import { GitHubStatus } from '$lib/server/cloud-vm/github';
 import { githubRepoPort, type SiteHub } from './repo-port';
 import { policyOf } from './live-page';
@@ -70,14 +70,14 @@ export async function readSources(hub: SiteHub | null, target: Target): Promise<
   return guarded(async () => ({ status: Http.Ok, body: { ok: true, ...(await snapshotOf(githubRepoPort(hub!, target.repo, target.branch))) } }));
 }
 
-export async function writeEdits(hub: SiteHub | null, target: Target, edits: Edit[], editor: Editor): Promise<Reply> {
+export async function writeEdits(hub: SiteHub | null, target: Target, edits: Edit[], editor: Editor, surface: Surface = Surface.Studio): Promise<Reply> {
   const denied = await allowed(hub, target, Need.Write);
   if (denied) {
     return denied;
   }
 
   return guarded(async () => {
-    const out = await commitEdits(githubRepoPort(hub!, target.repo, target.branch), edits, editor);
+    const out = await commitEdits(githubRepoPort(hub!, target.repo, target.branch), edits, editor, surface);
 
     return out.ok ? { status: Http.Ok, body: out } : fail(Http.Conflict, REFUSAL_COPY[out.refusal], { refusal: out.refusal, edit: out.edit });
   });

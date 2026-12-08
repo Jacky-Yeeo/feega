@@ -28,7 +28,7 @@ check('reads the sources of the private repo', read.status === 200 && read.body.
 const first = await handlers.writeEdits(hub, target, editsFor(read.body.files, A, B));
 check('commits an edit of every place in one commit', first.status === 200 && first.body.changed.length === 2);
 const commit = JSON.parse(execFileSync('gh', ['api', `repos/${REPO}/commits/${first.body.sha}`]).toString());
-check('the commit carries the Feega trailer', commit.commit.message.includes('Edited-with: Feega site extension'));
+check('the commit carries the Feega trailer', commit.commit.message.includes('Edited-with: Feega Studio'));
 check('the commit touched exactly the nav and the footer', commit.files.length === 2);
 console.log('commit', commit.html_url);
 
