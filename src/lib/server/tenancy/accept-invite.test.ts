@@ -28,6 +28,8 @@ function fakeDb({ invite, member }: { invite: Row | null; member?: Row | null })
       const self = () => chain;
       Object.assign(chain, {
         select: self,
+        neq: self,
+        is: self,
         eq: (column: string, value: unknown) => (lookups.push({ table, column, value }), chain),
         maybeSingle: async () => ({ data: table === 'orgs_invites' ? invite : (member ?? null), error: null }),
         single: async () => ({ data: { id: 'new' }, error: null }),
@@ -72,6 +74,14 @@ describe('accepting an invite', () => {
     expect(result).toEqual({ outcome: 'accepted', orgId: 'o1', role: 'viewer', already: false });
     expect(writes).toContainEqual({ op: 'insert', table: 'orgs_members', row: { org_id: 'o1', user_id: 'u9', role: 'viewer' } });
     expect(writes.find((w) => w.table === 'orgs_invites')).toMatchObject({ op: 'update', row: { accepted_at: NOW.toISOString() } });
+  });
+
+  it('ties the account that accepted to the referral of that invite', async () => {
+    const { db, writes } = fakeDb({ invite: baseInvite() });
+
+    await accept(db);
+
+    expect(writes).toContainEqual({ op: 'update', table: 'referrals', row: { invitee_id: 'u9', accepted_at: NOW.toISOString() } });
   });
 
   it('says invalid for a token that no row has, which is also what a revoked invite looks like', async () => {

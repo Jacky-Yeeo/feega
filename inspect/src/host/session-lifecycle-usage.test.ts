@@ -111,7 +111,7 @@ describe('onboarding in the usage stream', () => {
   });
 
   it('keeps the step ids the server accepts', () => {
-    expect(Object.values(OnboardingStep)).toEqual(['welcome', 'agent', 'local_agents', 'agents', 'sign_in', 'live_share', 'relay', 'support']);
+    expect(Object.values(OnboardingStep)).toEqual(['welcome', 'agent', 'local_agents', 'agents', 'sign_in', 'profile', 'team', 'live_share', 'relay', 'support']);
   });
 });
 

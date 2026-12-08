@@ -5,6 +5,7 @@ import { inviteApi } from './invite/invite-api';
 import { Surface } from '@feega/site-text/service';
 import type { TeamApi, TeamDraft } from './content/team-mode';
 import { teamPageUrl, type Team } from './teams';
+import type { InviteResult, ProfileView } from './onboarding-profile';
 
 export const CLOUD_BASE = 'https://oh.feega.app';
 
@@ -152,6 +153,14 @@ export function cloudApi({ base = CLOUD_BASE, token, fetch: send = fetch }: Clou
     teamUrl: teamPageUrl(base),
     invite: inviteApi((verb, path, body) => call(verbOf(verb), path, body), base),
     siteEdit,
+    onboarding: () => call<ProfileView>(Verb.Get, '/me/onboarding'),
+    answerOnboarding: (input: { role: string; audience: string; other?: string }) => call<ProfileView>(Verb.Put, '/me/onboarding', input),
+    skipOnboarding: () => call<ProfileView>(Verb.Post, '/me/onboarding', {}),
+    inviteTeam: async (orgId: string, email: string, role: string): Promise<InviteResult> => {
+      await call<unknown>(Verb.Post, `/orgs/${orgId}/team`, { op: 'invite', email, role });
+
+      return { email, ok: true };
+    },
     teams: async () => (await call<{ orgs: Team[] }>(Verb.Get, '/orgs')).orgs,
     chooseTeam: (orgId: string) => call<unknown>(Verb.Put, '/orgs/active', { org_id: orgId }),
     cloudPlan: () => call<CloudPlan>(Verb.Get, '/cloud/plan'),

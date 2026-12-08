@@ -65,7 +65,7 @@ async function failureOf(ctx: TeamCtx, op: TeamOp, result: Extract<TeamResult, {
   return fail(status, { error: refusal, op, message });
 }
 
-async function contextOf(event: RequestEvent): Promise<TeamCtx> {
+export async function teamContext(event: RequestEvent): Promise<TeamCtx> {
   const { db, user } = await signedInUser(event);
   const { membership } = await currentTeam(db, user, event.cookies.get(ORG_COOKIE) ?? null);
   const profile = await ensureProfile(db, user);
@@ -84,7 +84,7 @@ async function contextOf(event: RequestEvent): Promise<TeamCtx> {
 export const runTeamAction =
   (build: Build) =>
   async (event: RequestEvent): Promise<ActionDone | ActionFailure<ActionFailed>> => {
-    const [ctx, form] = await Promise.all([contextOf(event), event.request.formData()]);
+    const [ctx, form] = await Promise.all([teamContext(event), event.request.formData()]);
     const request = build(form);
     const result = await runTeamOp(ctx, request);
 

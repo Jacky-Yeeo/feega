@@ -12,7 +12,10 @@ export enum ProductEvent {
   PlanDowngraded = 'plan_downgraded',
   PlanCancelled = 'plan_cancelled',
   RevenueRecognized = 'revenue_recognized',
-  RevenueRefunded = 'revenue_refunded'
+  RevenueRefunded = 'revenue_refunded',
+  ProfileAnswered = 'profile_answered',
+  ProfileSkipped = 'profile_skipped',
+  ReferralQualified = 'referral_qualified'
 }
 
 export type Money = { amount: number; currency: string; plan: string | null };
@@ -29,6 +32,9 @@ export type ProductProps = {
   [ProductEvent.PlanCancelled]: Money;
   [ProductEvent.RevenueRecognized]: Money & { invoice_id: string };
   [ProductEvent.RevenueRefunded]: Money & { charge_id: string };
+  [ProductEvent.ProfileAnswered]: { role: string; audience: string };
+  [ProductEvent.ProfileSkipped]: Nothing;
+  [ProductEvent.ReferralQualified]: { inviter_id: string };
 };
 
 export type EventActor = { userId?: string | null; orgId?: string | null; anonymousId?: string | null };
