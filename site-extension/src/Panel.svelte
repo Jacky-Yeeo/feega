@@ -8,6 +8,8 @@
   import { Stage } from './panel-stage';
   import { followTab, goTo, inject, targetTab } from './tabs';
 
+  const NO_ACCESS = 'Click the Feega Studio icon on the page you want to edit.';
+
   const ask = <T,>(request: object): Promise<T> => chrome.runtime.sendMessage(request);
 
   let stage = $state(Stage.Loading);
@@ -30,6 +32,11 @@
     const account = await ask<AccountReply>({ ask: Ask.Account });
     email = account.email;
     const tab = await targetTab(new URLSearchParams(location.search).get('tab'));
+    if (!tab.url) {
+      problem = NO_ACCESS;
+      stage = Stage.Failed;
+      return;
+    }
     const url = new URL(tab.url);
     origin = url.origin;
     route = url.pathname;

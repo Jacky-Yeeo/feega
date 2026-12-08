@@ -1,1 +1,1 @@
-{ "name": "feega-site-extension", "private": true, "type": "module", "scripts": { "build": "node build.mjs" } }
+{ "name": "feega-site-extension", "private": true, "type": "module", "scripts": { "build": "node build.mjs", "build:dev": "node build.mjs --dev", "pack": "node pack.mjs" } }
