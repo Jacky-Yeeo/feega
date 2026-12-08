@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const orgBillingById = vi.fn();
-const isOrgOwner = vi.fn();
+const mayBill = vi.fn();
 const createBillingPortalSession = vi.fn();
 const applyRetentionCoupon = vi.fn();
 const cancelSubscriptionAtPeriodEnd = vi.fn();
@@ -18,7 +18,7 @@ vi.mock('$lib/server/cli-auth', () => ({
 }));
 vi.mock('$lib/server/org-billing', () => ({
 	orgBillingById: (...args: unknown[]) => orgBillingById(...args),
-	isOrgOwner: (...args: unknown[]) => isOrgOwner(...args)
+	mayBill: (...args: unknown[]) => mayBill(...args)
 }));
 vi.mock('$lib/server/stripe', () => ({
 	createBillingPortalSession: (...args: unknown[]) => createBillingPortalSession(...args),
@@ -70,7 +70,7 @@ beforeEach(() => {
 		call: { supabase: {}, user: { id: 'user-1', email: 'ana@example.com' }, orgId: 'org-1', apiKey: undefined }
 	} as never);
 	vi.mocked(checkApiKeyWriteAccess).mockReturnValue(undefined);
-	isOrgOwner.mockResolvedValue(true);
+	mayBill.mockResolvedValue(true);
 	orgBillingById.mockResolvedValue(ORG_BILLING_NO_SUBSCRIPTION);
 	createBillingPortalSession.mockResolvedValue(CHECKOUT_URL);
 	ensureOrgCustomer.mockResolvedValue('cus_org');
@@ -165,7 +165,7 @@ describe('POST /api/v1/org/billing/checkout', () => {
 	it('checks the owner against the org of the caller', async () => {
 		await call();
 
-		expect(isOrgOwner).toHaveBeenCalledWith(expect.anything(), 'org-1', 'user-1');
+		expect(mayBill).toHaveBeenCalledWith(expect.anything(), 'org-1', 'user-1');
 	});
 
 	it('never cancels, never discounts', async () => {
@@ -177,7 +177,7 @@ describe('POST /api/v1/org/billing/checkout', () => {
 	});
 
 	it('refuses a caller who does not own the org billing', async () => {
-		isOrgOwner.mockResolvedValue(false);
+		mayBill.mockResolvedValue(false);
 
 		const { res, body } = await call();
 

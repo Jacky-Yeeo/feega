@@ -14,6 +14,7 @@ const row = (over: Partial<SourceRow>): SourceRow => ({
   launched_by: null,
   agent: null,
   ci: null,
+  session_id: null,
   ...over
 });
 
@@ -98,6 +99,22 @@ describe('buildSources clients', () => {
 
 describe('buildSources totals', () => {
   it('is empty without rows', () => {
-    expect(buildSources([], RANGE)).toEqual({ hosts: [], launchers: [], clients: [], installs: 0, sessions: 0 });
+    expect(buildSources([], RANGE)).toEqual({ hosts: [], launchers: [], clients: [], installs: 0, sessions: 0, launches: 0 });
+  });
+});
+
+describe('buildSources agent launches', () => {
+  const agent = (install: string, session: string, event = 'mcp_opened') => row({ install_id: install, event, editor: 'npx', session_id: session });
+
+  it('counts launches per session across agent events', () => {
+    const rows = [agent('a', 's1'), agent('a', 's1', 'mcp_session'), agent('a', 's2'), agent('b', 's3', 'mcp_tool_call')];
+
+    expect(buildSources(rows, RANGE).launches).toBe(3);
+  });
+
+  it('keeps agent-only installs out of the active editors', () => {
+    const rows = [...lifecycle('editor', { editor: 'cursor', host: 'cursor' }), ...lifecycle('agent', { editor: 'cursor', host: 'cursor' }), row({ install_id: 'agent', event: 'mcp_session', editor: 'cursor', host: 'cursor', session_id: 's9' })];
+
+    expect(buildSources(rows, RANGE).hosts.find((line) => line.id === 'cursor')).toMatchObject({ installs: 2, active: 1 });
   });
 });

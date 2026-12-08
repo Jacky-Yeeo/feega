@@ -40,7 +40,10 @@ function bucket(contents: Record<string, string>): ProStore & { reads: string[] 
 function callWith(subscriptionId: string | null) {
   const org = { stripe_subscription_id: subscriptionId };
 
-  return { supabase: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: org }) }) }) }) }, user: { id: 'ada' }, orgId: ORG };
+  const row = (data: unknown) => ({ eq: () => ({ ...row(data), maybeSingle: async () => ({ data }) }), maybeSingle: async () => ({ data }) });
+  const tables: Record<string, unknown> = { orgs: org, orgs_members: { role: 'developer' } };
+
+  return { supabase: { from: (table: string) => ({ select: () => row(tables[table]) }) }, user: { id: 'ada' }, orgId: ORG };
 }
 
 async function get(id: string, query = '?framework=svelte') {

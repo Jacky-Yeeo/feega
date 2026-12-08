@@ -76,7 +76,7 @@ describe('session revisions', () => {
 
   it('answers 402 seats_required to an editor of an unpaid team', async () => {
     const db = seedDb();
-    db.tables.orgs_members.push({ org_id: ORG, user_id: 'eve', role: 'member' });
+    db.tables.orgs_members.push({ org_id: ORG, user_id: 'eve', role: 'developer' });
     as('eve', db);
     delete mocks.env.CLOUD_ORG_IDS;
 
@@ -90,7 +90,7 @@ describe('session revisions', () => {
     delete mocks.env.CLOUD_ORG_IDS;
 
     const db = seedDb();
-    db.tables.orgs_members.push({ org_id: ORG, user_id: 'eve', role: 'member' });
+    db.tables.orgs_members.push({ org_id: ORG, user_id: 'eve', role: 'developer' });
 
     as('host-1', db);
     expect((await review()).status).toBe(200);

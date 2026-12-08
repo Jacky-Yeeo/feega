@@ -1,5 +1,5 @@
 import { fail, redirect, type ActionFailure, type RequestEvent } from '@sveltejs/kit';
-import { EDITOR_ROLES } from '$lib/org-roles';
+import { SEAT_ROLES } from '$lib/org-roles';
 import { DASHBOARD_PATH } from '$lib/app-routes';
 import { appOrigin } from '$lib/server/app-url';
 import { ensureProfile } from '$lib/server/repos/profiles';
@@ -48,7 +48,7 @@ async function neededEditors(ctx: TeamCtx, detail: Detail): Promise<number> {
     return given;
   }
   const members = await listMembers(ctx.db, ctx.orgId);
-  return members.filter((m) => EDITOR_ROLES.includes(m.role)).length + 1;
+  return members.filter((m) => SEAT_ROLES.includes(m.role)).length + 1;
 }
 
 async function failureOf(ctx: TeamCtx, op: TeamOp, result: Extract<TeamResult, { ok: false }>): Promise<ActionFailure<ActionFailed>> {

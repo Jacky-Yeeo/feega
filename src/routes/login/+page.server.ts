@@ -99,12 +99,13 @@ async function routeAfterAuth(
     throw redirect(303, back);
   }
 
+  const invite = inviteTokenIn(data);
   const { user } = await locals.safeGetSession();
   const db = user ? await locals.db() : null;
   if (!user || !db) {
-    throw redirect(303, '/login');
+    throw redirect(303, invite ? `/login?${new URLSearchParams({ [INVITE_PARAM]: invite })}` : '/login');
   }
-  throw redirect(303, await landingPath(db, user, cookies, inviteTokenIn(data)));
+  throw redirect(303, await landingPath(db, user, cookies, invite));
 }
 
 export const actions: Actions = {

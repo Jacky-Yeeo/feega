@@ -11,7 +11,7 @@ export type SandboxPortDeps = {
   account: (userId: string) => Promise<Account>;
   allowance: (orgId: string) => Promise<Allowance>;
   nameOf: (projectId: string) => Promise<string>;
-  github: (userId: string) => Promise<Github | null>;
+  github: (orgId: string) => Promise<Github | null>;
   statusOf: (deps: Deps, input: { projectId: string }) => Promise<Status>;
   openSandbox: (deps: Deps, input: OpenInput) => Promise<Opened>;
   switchApp: (deps: Deps, input: SwitchInput) => Promise<Switched>;
@@ -47,6 +47,7 @@ const REFUSAL_TEXT: Record<Refusal | Denial, string> = {
   [Refusal.CapMonthly]: "This team used up this month's Feega Cloud sandbox hours.",
   [Refusal.NoCommit]: 'There is nothing to wake yet: open the project once in Feega Cloud (oh.feega.app), then ask again.',
   [Refusal.UnsavedChanges]: 'Another Feega Cloud sandbox has unsaved changes. Save them in Feega, then ask again.',
+  [Refusal.EnvUnreadable]: 'A project environment variable is unreadable. The user replaces it in Environment variables on the project page in Feega, then asks again.',
   [Denial.EmailUnconfirmed]: 'Confirm your email in Feega first, then ask again.',
   [Denial.AccountTooNew]: 'New Feega accounts can start Cloud sandboxes after their first day.',
   [Denial.Paused]: 'Your Feega Cloud sandboxes are paused for review. Contact support@feega.app.',
@@ -64,7 +65,7 @@ export function sandboxPortOf({ engine, cloud, account, allowance, nameOf, githu
 
       const status = await statusOf(deps, { projectId: project.id });
 
-      return { phase: status.state === null ? Phase.Asleep : PHASE_OF[status.state], failure: status.failedReason ?? status.failedStage, appDown: status.app?.state === 'down' ? (status.app.reason ?? APP_DOWN) : null, appStarting: status.app?.state === 'starting' };
+      return { phase: status.state === null ? Phase.Asleep : PHASE_OF[status.state], failure: status.failedReason ?? status.failedStage, appDown: status.app?.state === 'down' ? (status.app.reason ?? APP_DOWN) : null, appStarting: status.app?.state === 'starting', apps: status.app?.apps ?? [] };
     },
 
     open: async (project, caller, app): Promise<Opening> => {
@@ -86,7 +87,7 @@ export function sandboxPortOf({ engine, cloud, account, allowance, nameOf, githu
         return { ok: false, reason: link.reason };
       }
 
-      const facts = await githubFactsOf(await github(caller.userId), project.repo);
+      const facts = await githubFactsOf(await github(project.orgId), project.repo);
       if (!facts) {
         return { ok: false, reason: NO_GITHUB };
       }

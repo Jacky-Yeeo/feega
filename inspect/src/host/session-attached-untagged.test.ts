@@ -5,20 +5,21 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveProp } from '@feega/live-edit/live-fields';
 import { UNTRACKED_ELEMENT } from '@feega/live-edit/refusal';
+import { MATCHED_BY_TEXT } from './guess-refusal';
 import { ToHost, ToView, type HostMessage, type ViewMessage } from '../messages';
 import { memoryAccountStore } from './account';
 import { memoryOnboardingStore } from './onboarding';
 import { memorySupportStore } from './support';
 import type { Platform } from './platform';
 
-const dev = vi.hoisted(() => ({ upstream: '', attached: true }));
+const dev = vi.hoisted(() => ({ upstream: '', attached: true, framework: 'vite' }));
 
 vi.mock('./dev-server', async (original) => ({
   ...(await original<typeof import('./dev-server')>()),
   startDev: async () => ({
     url: dev.upstream,
     upstream: dev.upstream,
-    plan: { framework: 'vite', appDir: '' },
+    plan: { framework: dev.framework, appDir: '' },
     launch: 'script',
     attached: dev.attached,
     pid: null,
@@ -33,8 +34,9 @@ const { inspectSession } = await import('./session');
 const open: Server[] = [];
 const PAGE = 'export const App = () => <h1>Hello</h1>;\n';
 
-async function setup(attached: boolean) {
+async function setup(attached: boolean, framework = 'vite') {
   dev.attached = attached;
+  dev.framework = framework;
   const server = createServer();
   open.push(server);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -102,6 +104,19 @@ describe('an attached dev server whose page Feega could not tag', () => {
     await t.send(TEXT_EDIT);
 
     expect(edited(t.sent)).toMatchObject([{ ok: true }]);
+    t.session.stop();
+  });
+});
+
+describe('a server Feega started whose framework has no plugin and whose elements were matched to files by text', () => {
+  it('refuses the edit and sends the user to the agent, writing nothing', async () => {
+    const t = await setup(false, 'generic');
+
+    await t.send({ kind: ToHost.Tags, guessed: true });
+    await t.send(TEXT_EDIT);
+
+    expect(edited(t.sent)).toEqual([{ kind: ToView.Edited, ok: false, reason: MATCHED_BY_TEXT }]);
+    expect(readFileSync(join(t.root, 'src/App.tsx'), 'utf8')).toBe(PAGE);
     t.session.stop();
   });
 });

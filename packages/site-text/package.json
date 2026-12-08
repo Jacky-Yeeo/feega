@@ -1,0 +1,12 @@
+{
+  "name": "@feega/site-text",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "parse5": "^7.3.0"
+  }
+}

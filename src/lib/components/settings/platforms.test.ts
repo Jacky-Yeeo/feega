@@ -37,6 +37,6 @@ describe('who may edit a settings section', () => {
 
   it('billing gates its own buttons, so the page is never inert', () => {
     expect(sectionEditable('/app/settings/billing', 'viewer')).toBe(true);
-    expect(sectionEditable('/app/settings/billing/', 'member')).toBe(true);
+    expect(sectionEditable('/app/settings/billing/', 'developer')).toBe(true);
   });
 });

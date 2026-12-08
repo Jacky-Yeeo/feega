@@ -36,7 +36,7 @@ const DEFAULT_VISIBILITY: ShareVisibility = 'link';
 const HTTP_PUT = 'PUT';
 const ZIP_TYPE = 'application/zip';
 const TEAM_MEMBER_ROLE = VisitorRole.Editor;
-const API_ROLES: Record<Role, VisitorRole> = { viewer: VisitorRole.Viewer, editor: VisitorRole.Editor };
+const API_ROLES: Record<Role, VisitorRole> = { viewer: VisitorRole.Viewer, editor: VisitorRole.Editor, client: VisitorRole.Client };
 
 export function shareHost({ api, relayUrl, webUrl, send, heartbeatMs = HEARTBEAT_MS, onPresence, onAgents, onEnded, answers }: ShareHostDeps): ShareControl {
   const held = new Map<string, ShareClient>();

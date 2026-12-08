@@ -5,7 +5,7 @@ import { githubAppIdOf, githubAppRepo } from './github-repo';
 import { ToolRefusal } from './ports';
 
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
-const TARGET = { repo: 'acme/landing', branch: 'main', userId: 'u1' };
+const TARGET = { repo: 'acme/landing', branch: 'main', orgId: 'o1' };
 const SETTINGS_URL = 'https://oh.feega.app/app/settings/github';
 const NOW = 1_800_000_000_000;
 const INSTALL_URL = 'https://github.com/apps/feega/installations/new';
@@ -112,11 +112,11 @@ describe('githubAppRepo', () => {
     expect(calls.some((call) => call.path.startsWith('/app/installations'))).toBe(false);
   });
 
-  it('asks the account installations of the caller of the tool', async () => {
+  it('asks the installations of the team that owns the project', async () => {
     const asked: string[] = [];
-    await githubAppRepo({ appId: '123', privateKey, installUrl: INSTALL_URL, settingsUrl: SETTINGS_URL, installationsOf: async (userId) => (asked.push(userId), [77]), send, now: () => NOW }).read(TARGET, 'src/a.ts');
+    await githubAppRepo({ appId: '123', privateKey, installUrl: INSTALL_URL, settingsUrl: SETTINGS_URL, installationsOf: async (orgId) => (asked.push(orgId), [77]), send, now: () => NOW }).read(TARGET, 'src/a.ts');
 
-    expect(asked).toEqual(['u1']);
+    expect(asked).toEqual(['o1']);
   });
 
   it('refuses when GitHub rejects the commit', async () => {

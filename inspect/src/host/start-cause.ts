@@ -15,5 +15,8 @@ export enum StartCause {
   NotWeb = 'not_web',
   NeedsEnv = 'needs_env',
   BuildFailed = 'build_failed',
-  ChildExited = 'child_exited'
+  ChildExited = 'child_exited',
+  ChooseApp = 'choose_app',
+  PageNotLoaded = 'page_not_loaded',
+  NoBridge = 'no_bridge'
 }

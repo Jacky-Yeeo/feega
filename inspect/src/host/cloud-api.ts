@@ -1,6 +1,9 @@
 import type { PresenceBody, ProjectFacts } from '../../../packages/project-sync/src/sync';
 import type { ShareVisibility } from './share-port';
 import { githubMenuOf, githubSettingsUrl } from './github-account';
+import { inviteApi } from './invite/invite-api';
+import { Surface } from '@feega/site-text/service';
+import type { TeamApi, TeamDraft } from './content/team-mode';
 import { teamPageUrl, type Team } from './teams';
 
 export const CLOUD_BASE = 'https://oh.feega.app';
@@ -15,7 +18,8 @@ const BILLING_PATH = '/app/settings/billing';
 
 export enum VisitorRole {
   Viewer = 'viewer',
-  Editor = 'editor'
+  Editor = 'editor',
+  Client = 'client'
 }
 
 export enum CloudFailure {
@@ -89,6 +93,8 @@ enum Verb {
   Delete = 'DELETE'
 }
 
+const verbOf = (name: string): Verb => Object.values(Verb).find((verb) => verb === name) ?? Verb.Get;
+
 export function cloudApi({ base = CLOUD_BASE, token, fetch: send = fetch }: CloudDeps) {
   async function call<T>(verb: Verb, path: string, body?: unknown): Promise<T> {
     const bearer = await token();
@@ -124,12 +130,28 @@ export function cloudApi({ base = CLOUD_BASE, token, fetch: send = fetch }: Clou
 
   const commentsPath = (id: string) => `/sessions/${id}/comments`;
 
+  const SITE_EDIT = '/site-edit';
+
+  const siteEdit: TeamApi = {
+    match: async (repo, branch) => {
+      const { site } = await call<{ site: { origin: string; slug: string } | null }>(Verb.Get, `${SITE_EDIT}/sites/match?${new URLSearchParams({ repo, branch })}`);
+
+      return site && { origin: site.origin, slug: site.slug };
+    },
+    drafts: async (origin) => (await call<{ drafts: TeamDraft[] }>(Verb.Get, `${SITE_EDIT}/drafts?${new URLSearchParams({ origin })}`)).drafts,
+    saveDraft: async (origin, route, original, text) => void (await call<unknown>(Verb.Put, `${SITE_EDIT}/drafts`, { origin, route, original, text })),
+    publish: async (origin, routes) => void (await call<unknown>(Verb.Post, `${SITE_EDIT}/publish`, { origin, routes, surface: Surface.Editor })),
+    schedule: async (origin, runAt) => void (await call<unknown>(Verb.Post, `${SITE_EDIT}/schedules`, { origin, runAt, surface: Surface.Editor }))
+  };
+
   return {
     startSession: (projectName: string, visitorRole: VisitorRole, visibility: ShareVisibility, teamProjectId?: string, repo?: string) => call<StartedSession>(Verb.Post, '/sessions', { projectName, visitorRole, visibility, ...(teamProjectId && { teamProjectId }), ...(teamProjectId && repo && { repo }) }),
     profileName: async () => (await call<{ name?: string }>(Verb.Get, '/me/profile')).name,
     githubUrl: githubSettingsUrl(base),
     github: async () => githubMenuOf(await call<{ state?: string; login?: string | null }>(Verb.Get, '/me/github'), base),
     teamUrl: teamPageUrl(base),
+    invite: inviteApi((verb, path, body) => call(verbOf(verb), path, body), base),
+    siteEdit,
     teams: async () => (await call<{ orgs: Team[] }>(Verb.Get, '/orgs')).orgs,
     chooseTeam: (orgId: string) => call<unknown>(Verb.Put, '/orgs/active', { org_id: orgId }),
     cloudPlan: () => call<CloudPlan>(Verb.Get, '/cloud/plan'),

@@ -36,6 +36,12 @@ describe('what the user is told when the first run cannot start', () => {
     expect(friendlyReason({ cause: StartCause.Exited, refused: 'the dev server exited (1)' })).toBe('The dev server exited (1). Fix the error in the logs, then start it again.');
   });
 
+  it('several apps and none chosen list the command that opens each', () => {
+    const reason = friendlyReason({ cause: StartCause.ChooseApp, refused: 'this repository holds 2 apps: choose one', apps: ['apps/docs', 'apps/web'] });
+
+    expect(reason).toBe('This repository holds 2 apps. Open one: npx feega ./apps/docs, npx feega ./apps/web');
+  });
+
   it('an API keeps its own message', () => {
     expect(friendlyReason({ cause: StartCause.NotWeb, refused: 'This looks like an API (express). Feega edits web UIs. Run it in your frontend folder.' })).toBe('This looks like an API (express). Feega edits web UIs. Run it in your frontend folder.');
   });

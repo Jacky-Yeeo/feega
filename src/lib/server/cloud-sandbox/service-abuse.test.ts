@@ -37,6 +37,7 @@ function setup() {
     env: READY_ENV,
     nowMs: () => NOW,
     host: { spec: 'feega@0.5.9' },
+    projectEnv: async () => ({}),
     region: 'fra1',
     shares: {
       fresh: async () => null, visitors: async (sid) => crowd[sid] ?? 0,

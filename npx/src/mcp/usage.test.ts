@@ -48,6 +48,17 @@ describe('mcpUsage', () => {
     expect(t.sent.flat().find((e) => e.event === 'mcp_session')).toMatchObject({ agent: 'other' });
   });
 
+  it('opens an agent session, never an editor one', async () => {
+    const t = setup();
+    await t.usage.end();
+
+    const kinds = t.sent.flat().map((e) => e.event);
+    expect(kinds).toContain('mcp_opened');
+    expect(kinds).not.toContain('opened');
+    expect(kinds).not.toContain('session_start');
+    expect(kinds).not.toContain('session_end');
+  });
+
   it('sends nothing when the user opted out', async () => {
     const t = setup({ DO_NOT_TRACK: '1' });
     t.usage.called('feega_edit');

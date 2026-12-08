@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { EDITOR_ROLES } from '$lib/org-roles';
+import { OrgAction, rolesThatCan, SEAT_ROLES } from '$lib/org-roles';
 import { createServiceRoleDb } from '$lib/server/db/client';
 import { SERVICE_ROLE_USES } from '$lib/server/db/service-role-uses';
 import { projectsOf, type ProjectEntry } from '$lib/server/projects/list';
@@ -55,13 +55,13 @@ async function rowsOf(filter: Filter): Promise<Rows> {
 }
 
 export async function dbOrgIds(userId: string): Promise<string[]> {
-  const rows = await rowsOf(from('orgs_members').select('org_id').eq('user_id', userId));
+  const rows = await rowsOf(from('orgs_members').select('org_id').eq('user_id', userId).in('role', [...rolesThatCan(OrgAction.View)]));
 
   return rows.map((row) => row.org_id);
 }
 
 export async function dbEditOrgIds(userId: string): Promise<string[]> {
-  const rows = await rowsOf(from('orgs_members').select('org_id').eq('user_id', userId).in('role', [...EDITOR_ROLES]));
+  const rows = await rowsOf(from('orgs_members').select('org_id').eq('user_id', userId).in('role', [...SEAT_ROLES]));
 
   return rows.map((row) => row.org_id);
 }

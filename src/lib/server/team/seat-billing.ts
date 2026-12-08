@@ -1,6 +1,6 @@
 import type { Db } from '$lib/server/db/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { EDITOR_ROLES } from '$lib/org-roles';
+import { SEAT_ROLES } from '$lib/org-roles';
 import type { CloudInterval } from '$lib/cloud-pricing';
 import { PLAN } from '$lib/credit-ladder';
 import type { SeatProration, SeatSubscription } from '$lib/server/stripe';
@@ -70,7 +70,7 @@ const client = (db: Db) => db as unknown as SupabaseClient;
 const stripeApi = () => import('$lib/server/stripe');
 
 export async function editorCount(db: Db, orgId: string): Promise<number> {
-  const { data, error } = await client(db).from('orgs_members').select('role').eq('org_id', orgId).in('role', [...EDITOR_ROLES]);
+  const { data, error } = await client(db).from('orgs_members').select('role').eq('org_id', orgId).in('role', [...SEAT_ROLES]);
   if (error) {
     throw error;
   }

@@ -1,40 +1,71 @@
 import { describe, expect, it } from 'vitest';
-import { assignableRoles, can, ORG_ROLES, OrgAction, OrgRoleName } from '$lib/org-roles';
+import { assignableRoles, can, ORG_ROLES, OrgAction, OrgRoleName, ROLE_LABEL, SEAT_ROLES, SHARE_ROLE_CEILING } from '$lib/org-roles';
 
-const MATRIX: Record<OrgAction, OrgRoleName[]> = {
-  [OrgAction.View]: [OrgRoleName.Owner, OrgRoleName.Admin, OrgRoleName.Member, OrgRoleName.Viewer],
-  [OrgAction.Edit]: [OrgRoleName.Owner, OrgRoleName.Admin, OrgRoleName.Member],
-  [OrgAction.ManageApiKeys]: [OrgRoleName.Owner, OrgRoleName.Admin, OrgRoleName.Member],
-  [OrgAction.Invite]: [OrgRoleName.Owner, OrgRoleName.Admin],
-  [OrgAction.ManageMembers]: [OrgRoleName.Owner, OrgRoleName.Admin],
-  [OrgAction.Rename]: [OrgRoleName.Owner],
-  [OrgAction.Billing]: [OrgRoleName.Owner],
-  [OrgAction.TransferOwnership]: [OrgRoleName.Owner],
-  [OrgAction.Leave]: [OrgRoleName.Admin, OrgRoleName.Member, OrgRoleName.Viewer]
+const { Owner, Admin, Developer, ContentEditor, Viewer } = OrgRoleName;
+
+const EVERYTHING = Object.values(OrgAction);
+
+const SPEC: Record<OrgRoleName, OrgAction[]> = {
+  [Owner]: EVERYTHING.filter((action) => action !== OrgAction.Leave),
+  [Admin]: EVERYTHING.filter((action) => action !== OrgAction.Rename && action !== OrgAction.TransferOwnership),
+  [Developer]: [
+    OrgAction.View,
+    OrgAction.Edit,
+    OrgAction.ManageApiKeys,
+    OrgAction.UploadViewKeys,
+    OrgAction.UseGithub,
+    OrgAction.UseStudio,
+    OrgAction.PreviewAsEditor,
+    OrgAction.Comment,
+    OrgAction.Leave
+  ],
+  [ContentEditor]: [OrgAction.UseStudio, OrgAction.Comment, OrgAction.Leave],
+  [Viewer]: [OrgAction.View, OrgAction.Comment, OrgAction.Leave]
 };
 
-describe('la matrice dei permessi', () => {
-  for (const action of Object.values(OrgAction)) {
-    for (const role of ORG_ROLES) {
-      const allowed = MATRIX[action].includes(role);
-      it(`${role} ${allowed ? 'può' : 'non può'} ${action}`, () => {
+describe('the role table', () => {
+  for (const role of ORG_ROLES) {
+    for (const action of EVERYTHING) {
+      const allowed = SPEC[role].includes(action);
+      it(`${role} ${allowed ? 'can' : 'cannot'} ${action}`, () => {
         expect(can(role, action)).toBe(allowed);
       });
     }
   }
 
-  it('un viewer non modifica niente', () => {
-    expect(can(OrgRoleName.Viewer, OrgAction.Edit)).toBe(false);
+  it('names the four roles of the founder and the owner', () => {
+    expect([...ORG_ROLES].sort()).toEqual(['admin', 'content_editor', 'developer', 'owner', 'viewer']);
   });
 
-  it("nessuno assegna owner: si trasferisce, non si nomina", () => {
+  it('labels the CMS-only role Content editor', () => {
+    expect(ROLE_LABEL[ContentEditor]).toBe('Content editor');
+  });
+
+  it('nobody assigns owner: it is transferred', () => {
     for (const role of ORG_ROLES) {
-      expect(assignableRoles(role)).not.toContain(OrgRoleName.Owner);
+      expect(assignableRoles(role)).not.toContain(Owner);
     }
   });
 
-  it('un member o un viewer non assegnano ruoli', () => {
-    expect(assignableRoles(OrgRoleName.Member)).toEqual([]);
-    expect(assignableRoles(OrgRoleName.Viewer)).toEqual([]);
+  it('owner and admin invite every other role, the rest invite none', () => {
+    const invitable = [Admin, Developer, ContentEditor, Viewer];
+
+    expect(assignableRoles(Owner)).toEqual(invitable);
+    expect(assignableRoles(Admin)).toEqual(invitable);
+    for (const role of [Developer, ContentEditor, Viewer]) {
+      expect(assignableRoles(role)).toEqual([]);
+    }
+  });
+
+  it('only roles that edit a project take a paid seat', () => {
+    expect([...SEAT_ROLES].sort()).toEqual([Admin, Developer, Owner].sort());
+    expect(SEAT_ROLES).not.toContain(ContentEditor);
+    expect(SEAT_ROLES).not.toContain(Viewer);
+  });
+
+  it('shares cap content editors and viewers to a view', () => {
+    expect(SHARE_ROLE_CEILING[ContentEditor]).toBe('viewer');
+    expect(SHARE_ROLE_CEILING[Viewer]).toBe('viewer');
+    expect(SHARE_ROLE_CEILING[Developer]).toBe('editor');
   });
 });

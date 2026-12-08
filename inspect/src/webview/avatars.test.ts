@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOST_PEER, type Present } from '../../../packages/share-protocol/src/frame';
-import { MAX_AVATARS, avatarsOf, selfAvatar } from './avatars';
+import { MAX_AVATARS, avatarsOf, personAvatar, selfAvatar } from './avatars';
 import { colourOf } from './peers';
 
 const person = (userId: string, name: string, role: Present['role'] = 'editor'): Present => ({ userId, name, role });
@@ -61,5 +61,21 @@ describe('self avatar', () => {
 
   it('is a plain You badge when signed out', () => {
     expect(selfAvatar(undefined)).toMatchObject({ initials: 'Y', title: 'You' });
+  });
+});
+
+describe('personAvatar', () => {
+  it('takes the picture and colour of someone present with that name', () => {
+    const cleo = { ...person('c1', 'Cleo Rossi', 'client'), avatar: 'https://img.example/cleo.png' };
+
+    expect(personAvatar('Cleo Rossi', [cleo], [])).toMatchObject({ initials: 'CR', colour: colourOf('c1'), agent: false });
+  });
+
+  it('marks an agent by name', () => {
+    expect(personAvatar('Claude', [], [{ userId: 'a1', name: 'Claude' }])).toMatchObject({ initials: 'C', colour: colourOf('a1'), agent: true });
+  });
+
+  it('falls back to initials and a colour from the name', () => {
+    expect(personAvatar('Ada Lovelace', [], [])).toMatchObject({ initials: 'AL', colour: colourOf('Ada Lovelace'), agent: false });
   });
 });

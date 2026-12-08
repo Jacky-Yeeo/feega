@@ -14,7 +14,7 @@ import { Surface } from './ports';
 import { relayAsker } from './relay-ask';
 import { relayKey } from '$lib/server/cloud/relay-key';
 import type { McpDeps } from './http';
-import { githubVault } from '$lib/server/repos/github-connections';
+import { teamGithubOf, teamInstallationIds } from '$lib/server/github-account/team-live';
 import { dbOAuthStore } from './oauth-db';
 import { cloudPortOf } from './cloud-port';
 import { mcpSessionRow } from '$lib/server/telemetry/mcp-session';
@@ -23,7 +23,6 @@ import { dbAccountOf, dbAllowanceOf, dbCloudFacts, dbEditOrgIds, dbOrgIds, dbPla
 import { sandboxDeps } from '$lib/server/cloud-sandbox/deps';
 import { openSandbox, statusOf, switchApp } from '$lib/server/cloud-sandbox/service';
 import { dbAudit } from './audit-db';
-import { githubOf } from './github-hub';
 import { sandboxPortOf } from './sandbox-port';
 
 const APP_ORIGIN = 'https://oh.feega.app';
@@ -42,7 +41,7 @@ export function mcpDeps(): McpDeps {
     ports: {
       projects: dbProjects,
       cloud,
-      sandbox: sandboxPortOf({ engine: sandboxDeps, cloud, account: dbAccountOf, allowance: dbAllowanceOf, nameOf: dbProjectName, github: githubOf, statusOf, openSandbox, switchApp }),
+      sandbox: sandboxPortOf({ engine: sandboxDeps, cloud, account: dbAccountOf, allowance: dbAllowanceOf, nameOf: dbProjectName, github: teamGithubOf, statusOf, openSandbox, switchApp }),
       clock: { now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
       audit: dbAudit,
       live: liveOf({
@@ -61,7 +60,7 @@ export function mcpDeps(): McpDeps {
         privateKey: env.GITHUB_APP_PRIVATE_KEY ?? '',
         installUrl: installUrlOf(env.GITHUB_APP_SLUG ?? ''),
         settingsUrl: `${APP_ORIGIN}${GITHUB_SETTINGS_PATH}`,
-        installationsOf: (userId) => githubVault().installationIdsOf(userId)
+        installationsOf: teamInstallationIds
       })
     }
   };

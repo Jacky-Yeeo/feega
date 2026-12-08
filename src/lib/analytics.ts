@@ -108,8 +108,12 @@ export function dropIfInternal<T>(x: T): T | null {
   return internalViewer ? null : x;
 }
 
+const PRIVATE_PATH = /^\/app\/env\/[^/]+\/?$/;
+
+export const isPrivatePath = (pathname: string): boolean => PRIVATE_PATH.test(pathname);
+
 function blocked(tracker: Tracker): boolean {
-  if (!browser || analyticsOptOut || !trackingAllowed(window.location.hostname)) {
+  if (!browser || analyticsOptOut || !trackingAllowed(window.location.hostname) || isPrivatePath(window.location.pathname)) {
     return true;
   }
   return !allows(consentChoice, tracker);

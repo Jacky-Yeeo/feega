@@ -11,7 +11,7 @@ vi.mock('$lib/server/stripe', () => ({ seatSubscription: async () => mocks.subsc
 vi.mock('$lib/server/db/client', () => ({ createServiceRoleDb: () => ({ rpc: mocks.rpc }) }));
 
 import { fakeDb } from '$lib/server/cloud/testing/fake-db';
-import { editorSeatGate, SeatGate, seatSteps, SeatSync, syncSeats } from './seat-billing';
+import { editorCount, editorSeatGate, SeatGate, seatSteps, SeatSync, syncSeats } from './seat-billing';
 
 const ORG = 'org-1';
 
@@ -46,12 +46,12 @@ describe('seatSteps', () => {
 
 describe('syncSeats', () => {
   it('leaves an org with no subscription alone', async () => {
-    expect(await syncSeats(orgDb(['owner', 'member'], { id: ORG, stripe_subscription_id: null }), ORG)).toBe(SeatSync.Unbilled);
+    expect(await syncSeats(orgDb(['owner', 'developer'], { id: ORG, stripe_subscription_id: null }), ORG)).toBe(SeatSync.Unbilled);
     expect(mocks.setQuantity).not.toHaveBeenCalled();
   });
 
   it('bills the second and third editor on the subscription item', async () => {
-    const outcome = await syncSeats(orgDb(['owner', 'member', 'admin']), ORG);
+    const outcome = await syncSeats(orgDb(['owner', 'developer', 'admin']), ORG);
 
     expect(outcome).toBe(SeatSync.Charged);
     expect(mocks.setQuantity).toHaveBeenCalledWith('sub_1', 'si_1', 3, 'always_invoice');
@@ -74,7 +74,7 @@ describe('syncSeats', () => {
   it('does not touch a legacy subscription that is not per editor', async () => {
     mocks.subscription = { ...mocks.subscription, perEditor: false };
 
-    expect(await syncSeats(orgDb(['owner', 'member']), ORG)).toBe(SeatSync.Legacy);
+    expect(await syncSeats(orgDb(['owner', 'developer']), ORG)).toBe(SeatSync.Legacy);
     expect(mocks.setQuantity).not.toHaveBeenCalled();
   });
 
@@ -82,7 +82,7 @@ describe('syncSeats', () => {
     mocks.setQuantity.mockRejectedValueOnce(new Error('stripe down'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    expect(await syncSeats(orgDb(['owner', 'member']), ORG)).toBe(SeatSync.Failed);
+    expect(await syncSeats(orgDb(['owner', 'developer']), ORG)).toBe(SeatSync.Failed);
   });
 });
 
@@ -99,5 +99,13 @@ describe('editorSeatGate', () => {
     mocks.subscription = { ...mocks.subscription, status };
 
     expect(await editorSeatGate(orgDb(['owner']), ORG)).toBe(SeatGate.PastDue);
+  });
+});
+
+describe('editorCount', () => {
+  it('counts owners, admins and developers and leaves content editors and viewers out', async () => {
+    const db = orgDb(['owner', 'admin', 'developer', 'content_editor', 'viewer', 'content_editor']);
+
+    expect(await editorCount(db, ORG)).toBe(3);
   });
 });

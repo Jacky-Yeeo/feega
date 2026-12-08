@@ -1,3 +1,4 @@
+import type { AppChoice } from '../../../../packages/share-protocol/src/apps';
 import type { Answered, AskArgs, AskKind, Level } from '../../../../packages/share-protocol/src/ask';
 
 export enum ProjectSandbox {
@@ -29,7 +30,7 @@ export type ProjectsPort = {
   presence: (project: ProjectInfo) => Promise<Presence[]>;
 };
 
-export type RepoTarget = { repo: string; branch: string; userId: string };
+export type RepoTarget = { repo: string; branch: string; orgId: string };
 
 export type FileEdit = { path: string; content: string; message: string };
 
@@ -67,7 +68,7 @@ export enum Phase {
   Failed = 'failed'
 }
 
-export type SandboxView = { phase: Phase; failure: string | null; appDown?: string | null; appStarting?: boolean };
+export type SandboxView = { phase: Phase; failure: string | null; appDown?: string | null; appStarting?: boolean; apps?: AppChoice[] };
 
 export type Opening = { ok: true; paused: string | null } | { ok: false; reason: string };
 

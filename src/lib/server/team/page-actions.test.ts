@@ -30,7 +30,7 @@ describe('seats_required from the plan rule', () => {
   it('passes the needed editors on with a 402', async () => {
     team.runTeamOp.mockResolvedValue({ ok: false, refusal: 'seats_required', detail: { limit: 1, needed: 3, message: 'Adding a second editor starts the Team plan' } });
 
-    const result = await runTeamAction(REQUESTS.invite)(event({ email: 'a@b.co', role: 'member' }));
+    const result = await runTeamAction(REQUESTS.invite)(event({ email: 'a@b.co', role: 'developer' }));
 
     expect(result).toMatchObject({ status: 402, data: { error: 'seats_required', op: 'invite', needed: 3, message: 'Adding a second editor starts the Team plan' } });
   });
@@ -40,7 +40,7 @@ describe('seat_limit from the free seat rule', () => {
   it('reads the editors needed from the detail and answers seats_required', async () => {
     team.runTeamOp.mockResolvedValue({ ok: false, refusal: 'seat_limit', detail: { limit: 1, editors_needed: 2, message: 'Free teams have 1 editor' } });
 
-    const result = await runTeamAction(REQUESTS.invite)(event({ email: 'a@b.co', role: 'member' }));
+    const result = await runTeamAction(REQUESTS.invite)(event({ email: 'a@b.co', role: 'developer' }));
 
     expect(result).toMatchObject({ status: 402, data: { error: 'seats_required', op: 'invite', needed: 2 } });
   });

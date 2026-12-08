@@ -81,7 +81,17 @@ async function fileOf(dir: string, urlPath: string, entry: string): Promise<stri
 
 export type Served = { url: string; port: number; close: () => void };
 
-export async function serveStatic(dir: string): Promise<Served> {
+export type PageStamp = (page: string, path: string) => string;
+
+const unstamped: PageStamp = (page) => page;
+
+async function bodyOf(dir: string, file: string, stamp: PageStamp): Promise<Buffer | string> {
+  const bytes = await readFile(file);
+
+  return PAGE.test(file) ? stamp(bytes.toString('utf8'), file.slice(dir.length + 1).split(sep).join('/')) : bytes;
+}
+
+export async function serveStatic(dir: string, stamp: PageStamp = unstamped): Promise<Served> {
   const entry = (await entryOf(dir)) ?? INDEX;
   const server: Server = createServer(async (request, reply) => {
     const file = await fileOf(dir, request.url ?? '/', entry).catch(() => null);
@@ -92,7 +102,7 @@ export async function serveStatic(dir: string): Promise<Served> {
       return void reply.writeHead(NOT_FOUND, { 'content-type': MIME['.txt'] }).end('Not found');
     }
 
-    reply.writeHead(OK, { 'content-type': MIME[extname(file).toLowerCase()] ?? FALLBACK_MIME, 'cache-control': 'no-store' }).end(await readFile(file));
+    reply.writeHead(OK, { 'content-type': MIME[extname(file).toLowerCase()] ?? FALLBACK_MIME, 'cache-control': 'no-store' }).end(await bodyOf(dir, file, stamp));
   });
 
   return new Promise((resolve, reject) => {

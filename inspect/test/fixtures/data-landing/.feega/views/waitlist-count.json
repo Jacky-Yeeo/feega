@@ -1,0 +1,5 @@
+{
+  "title": "Waitlist size",
+  "source": { "kind": "postgres", "urlEnv": "DATABASE_URL", "query": "select count(*)::int as signups from waitlist" },
+  "show": { "shape": "number", "value": "signups", "label": "people on the waitlist" }
+}

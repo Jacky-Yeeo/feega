@@ -11,10 +11,12 @@ import { stashReturn } from '$lib/server/cloud/return-path';
 import { GUEST_PARAM } from '$lib/server/cloud/guest';
 import { VisitKind, visit, visitAsGuest, type Ended } from '$lib/server/cloud/visit';
 import { visitorDb } from '$lib/server/cloud/visitor-db';
+import { sendsToStudio } from '$lib/server/org-access';
 import { onboardingPathFor } from '$lib/server/onboarding/onboarding';
 import { ORG_COOKIE } from '$lib/server/tenancy/context';
 
 const SEE_OTHER = 303;
+const STUDIO_PATH = '/studio';
 const NOT_FOUND = 404;
 const FORBIDDEN = 403;
 const SERVER_ERROR = 500;
@@ -69,6 +71,10 @@ export const load: PageServerLoad = async ({ params, url, cookies, getClientAddr
   const onboarding = await onboardingPathFor(client, user, cookies.get(ORG_COOKIE) ?? null, here);
   if (onboarding) {
     throw redirect(SEE_OTHER, onboarding);
+  }
+
+  if (await sendsToStudio(client, user.id, cookies.get(ORG_COOKIE) ?? null)) {
+    throw redirect(SEE_OTHER, STUDIO_PATH);
   }
 
   const secret = relayKey();

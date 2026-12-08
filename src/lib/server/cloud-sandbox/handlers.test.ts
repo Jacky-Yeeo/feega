@@ -15,6 +15,7 @@ vi.mock('$lib/server/cloud/plan', async (importActual) => ({
 
 vi.mock('./deps', () => ({ sandboxDeps: () => mocks.deps }));
 
+import { can, ORG_ROLES, OrgAction } from '$lib/org-roles';
 import { fakeDb } from '$lib/server/cloud/testing/fake-db';
 import { sandboxStore } from './ledger-db';
 import { fakeProvider } from './testing/fake-provider';
@@ -32,7 +33,7 @@ const READY_ENV = { SANDBOX_ORG_IDS: ORG, VERCEL_SANDBOX_TOKEN: 't', VERCEL_SAND
 const call = { userId: 'ada', hub: { token: async () => 'ghs_1', headOf: async () => 'abc123def456' } } as never;
 const noHub = { userId: 'ada', hub: null } as never;
 
-function world(role = 'member', env: Record<string, string | undefined> = READY_ENV) {
+function world(role = 'developer', env: Record<string, string | undefined> = READY_ENV) {
   const provider = fakeProvider(NOW);
   const supabase = fakeDb(
     { team_projects: [
@@ -49,6 +50,7 @@ function world(role = 'member', env: Record<string, string | undefined> = READY_
     env,
     nowMs: () => NOW,
     host: { spec: 'feega@0.5.9' },
+    projectEnv: async () => ({}),
     region: 'fra1',
     shares: { fresh: async () => null, visitors: async () => 0, session: async () => null, start: async () => ({ sid: 'sid1', url: 'https://oh.feega.app/s/sid1', expiresAtMs: NOW + 3_600_000, ended: false }), touch: async () => undefined, close: async () => undefined, hostToken: async () => 'host' }
   };
@@ -126,7 +128,7 @@ describe('the open handler', () => {
   });
 
   it('shows a refusal as data, so the client can say why', async () => {
-    world('member', { ...READY_ENV, SANDBOX_ORG_IDS: '' });
+    world('developer', { ...READY_ENV, SANDBOX_ORG_IDS: '' });
 
     expect(await (await openHandler(call, { project: PROJECT })).json()).toEqual({ outcome: 'refused', why: 'not_allowed' });
   });
@@ -280,4 +282,16 @@ describe('the app handler', () => {
 
     expect((await appHandler(call, { project: PROJECT, app: 'apps/web' })).status).toBe(403);
   });
+});
+
+describe('opening a sandbox per role, as the table says', () => {
+  for (const role of ORG_ROLES) {
+    it(`${role} ${can(role, OrgAction.Edit) ? 'opens' : 'is refused'}`, async () => {
+      world(role);
+
+      const response = await openHandler(call, { project: PROJECT });
+
+      expect(response.status === 403).toBe(!can(role, OrgAction.Edit));
+    });
+  }
 });

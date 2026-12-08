@@ -25,6 +25,14 @@ It runs on macOS, Windows and Linux. Everything is local: no account, and nothin
 |---|---|---|
 | <img src="docs/readme/feega-select-edit.gif" width="260" alt="Selecting and editing an element"> | <img src="docs/readme/feega-colour.gif" width="260" alt="Changing a colour"> | <img src="docs/readme/feega-diff.gif" width="260" alt="Reviewing the changes as a diff"> |
 
+## Three products, one account
+
+- **Feega editor** is the desktop app, VS Code extension and `npx feega`: design and CMS on your running app.
+- **Feega Studio** is a reduced editor and CMS for content editors at `oh.feega.app/studio`. It works through one script snippet on the site or the Chrome extension.
+- **Feega Cloud** is the editor in the cloud.
+
+One account, one team with roles (admin, developer, content editor, viewer), and one GitHub connection that belongs to the team. Content editors and viewers are free and unlimited: only admins and developers take a seat.
+
 ## Install
 
 <p>
@@ -44,7 +52,7 @@ It runs on macOS, Windows and Linux. Everything is local: no account, and nothin
 
 ## Share live
 
-Share the app you are editing with a link. Teammates open it in the browser, with nothing to install, and see the same page. People who open the link are viewers by default, and you make a signed-in teammate an editor. Their edits land in your source files as diffs you can review and undo. Viewers are free and unlimited. Live share and editing together are part of Feega Cloud. More in the [docs](https://docs.feega.app/editing/collaborate-live/).
+Share the app you are editing with a link. Teammates open it in the browser, with nothing to install, and see the same page. People who open the link are viewers by default, and you make a signed-in teammate an editor of the session. Their edits land in your source files as diffs you can review and undo. Content editors and viewers are free and unlimited. Live share and editing together are part of Feega Cloud. More in the [docs](https://docs.feega.app/editing/collaborate-live/).
 
 ## Frameworks
 

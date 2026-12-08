@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { can, OrgAction, type OrgRole } from '$lib/org-roles';
 
 export type OrgBilling = {
 	orgId: string;
@@ -35,11 +36,7 @@ export async function orgBillingById(
 	};
 }
 
-/**
- * Billing authority, not org access: only the owner reaches the payment pages. Written out instead of leaned on RLS because the
- * API-key path runs as service role, where RLS proves nothing.
- */
-export async function isOrgOwner(
+export async function mayBill(
 	supabase: SupabaseClient,
 	orgId: string,
 	userId: string
@@ -50,5 +47,6 @@ export async function isOrgOwner(
 		.eq('org_id', orgId)
 		.eq('user_id', userId)
 		.maybeSingle();
-	return (data as { role?: string } | null)?.role === 'owner';
+	const role = (data as { role?: OrgRole } | null)?.role;
+	return !!role && can(role, OrgAction.Billing);
 }

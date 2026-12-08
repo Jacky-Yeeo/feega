@@ -1,4 +1,4 @@
-import type { Present, VisitorRole } from '../../../packages/share-protocol/src/frame';
+import type { AgentPresent, Present, VisitorRole } from '../../../packages/share-protocol/src/frame';
 import type { ViewState } from '../../../packages/share-protocol/src/view';
 import { avatarUrlOf } from '../../../packages/share-protocol/src/visitor';
 import { colourOf } from './peers';
@@ -7,7 +7,7 @@ export const MAX_AVATARS = 2;
 
 const MAX_INITIALS = 2;
 
-const ROLE_LABEL: Record<VisitorRole, string> = { editor: 'Editor', viewer: 'Viewer' };
+const ROLE_LABEL: Record<VisitorRole, string> = { editor: 'Editor', viewer: 'Viewer', client: 'Client' };
 
 export type Avatar = { userId: string; initials: string; colour: string; title: string; image?: string; selection?: string; view?: ViewState };
 
@@ -39,3 +39,12 @@ export const selfAvatar = (email: string | undefined): Avatar => ({
   colour: colourOf(email ?? SELF_ID),
   title: email ? `${SELF_LABEL} · ${email}` : SELF_LABEL
 });
+
+export type Byline = { initials: string; colour: string; image?: string; agent: boolean };
+
+export function personAvatar(name: string, peers: Present[], agents: AgentPresent[]): Byline {
+  const agent = agents.find((a) => a.name === name);
+  const peer = peers.find((p) => p.name === name);
+
+  return { initials: initialsOf(name), colour: colourOf(agent?.userId ?? peer?.userId ?? name), image: avatarUrlOf(peer?.avatar), agent: agent !== undefined };
+}

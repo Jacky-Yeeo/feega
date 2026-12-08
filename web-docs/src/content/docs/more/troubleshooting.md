@@ -7,7 +7,7 @@ sidebar:
 
 ## The dev server is not found or does not start
 
-Set [`feegaInspect.devCommand`](/more/settings/) to the command you use, such as `npm run dev`. With several apps in one folder, pass the app folder: `npx feega ./apps/web`.
+Set [`feegaInspect.devCommand`](/more/settings/) to the command you use, such as `npm run dev`. With several apps in one folder, the editor asks which one to open; you can also pass the app folder: `npx feega ./apps/web`.
 
 ## The dev server stopped while the editor was open
 

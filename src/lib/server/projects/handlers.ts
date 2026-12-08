@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { openOrg } from '$lib/server/cli-auth';
+import { Endpoint, refuseUnless } from '$lib/server/org-access';
 import { bodyOf, Http, reject } from '$lib/server/cloud/access';
 import { beat, BeatOutcome, seenProject } from './store';
 import { isProjectId, parsePresence, parseSeen } from './validate';
@@ -9,6 +10,11 @@ export async function markSeen(request: Request): Promise<Response> {
   const opened = await openOrg(request);
   if (opened.error) {
     return opened.error;
+  }
+
+  const refusal = await refuseUnless(opened.call, Endpoint.ProjectsSeen);
+  if (refusal) {
+    return refusal;
   }
 
   const input = parseSeen(await bodyOf(request));
@@ -26,6 +32,11 @@ export async function markPresence(request: Request, projectId: string): Promise
   const opened = await openOrg(request);
   if (opened.error) {
     return opened.error;
+  }
+
+  const refusal = await refuseUnless(opened.call, Endpoint.ProjectPresence);
+  if (refusal) {
+    return refusal;
   }
 
   if (!isProjectId(projectId)) {

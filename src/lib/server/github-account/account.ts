@@ -13,12 +13,12 @@ export async function heldGrantOf({ cookie, secret, userId, vault }: Lookup): Pr
   return stored ?? openGrant(cookie, secret, userId);
 }
 
-type Connect = { userId: string; grant: () => Grant; secret: string; hub: Account; vault: Pick<Vault, 'save'> };
+type Connect = { userId: string; grant: () => Grant; secret: string; hub: Account; vault: Pick<Vault, 'save'>; extra?: Record<string, unknown> };
 
-export async function connectAccount({ userId, grant, secret, hub, vault }: Connect): Promise<GithubConnection> {
+export async function connectAccount({ userId, grant, secret, hub, vault, extra }: Connect): Promise<GithubConnection> {
   const connection = await hub.account();
   const held: HeldGrant = { userId, grant: grant(), user: { login: connection.login, avatar: connection.avatar } };
-  await vault.save(userId, connection, sealGrant(held, secret));
+  await vault.save(userId, connection, sealGrant(held, secret), extra);
 
   return connection;
 }

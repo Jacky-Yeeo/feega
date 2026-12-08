@@ -4,7 +4,7 @@ import type { Membership } from '$lib/server/repos/orgs';
 
 const org = (id: string, slug: string): Membership => ({
   org: { id, name: slug, slug },
-  role: 'member'
+  role: 'developer'
 });
 
 const ONE = org('11111111-1111-1111-1111-111111111111', 'uno');

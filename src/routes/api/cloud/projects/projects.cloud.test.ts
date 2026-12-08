@@ -26,7 +26,7 @@ const post = (body: unknown) => new Request('https://oh.feega.app/api/cloud/proj
 
 beforeEach(() => {
   mocks.authorizations.length = 0;
-  mocks.db = fakeDb({ profiles: [{ id: 'ada', name: 'Ada', email: 'a@x.co' }] }, { unique: UNIQUE });
+  mocks.db = fakeDb({ profiles: [{ id: 'ada', name: 'Ada', email: 'a@x.co' }], orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'developer' }] }, { unique: UNIQUE });
 });
 
 describe('browser editor project routes', () => {

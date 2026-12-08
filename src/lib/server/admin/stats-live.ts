@@ -42,7 +42,7 @@ const liveBilling: BillingSource = {
 
 let visits: TrafficSource | null = null;
 
-const liveTraffic: TrafficSource = {
+export const liveTraffic: TrafficSource = {
   visits: (query) => {
     visits ??= vercelTraffic({ token: env[TRAFFIC_TOKEN_ENV], fetcher: fetch });
     return visits.visits(query);

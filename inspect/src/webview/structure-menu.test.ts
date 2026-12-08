@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AddKind, AddPlace } from '@feega/live-edit/add-node';
 import { StructureOp } from '@feega/live-edit/structure';
 import { WrapTag } from '@feega/live-edit/wrap-node';
-import { ADD_ITEMS, COPY_FOR_AGENT, Command, FOCUS_ID, MENU_ITEMS, WRAP_ITEMS, fitMenu, menuFor, pickedOf, submenuSpot, type MenuItem } from './structure-menu';
+import { ADD_ITEMS, ADD_TO_CONTENT, COPY_FOR_AGENT, Command, FOCUS_ID, MENU_ITEMS, WRAP_ITEMS, fitMenu, menuFor, pickedOf, submenuSpot, type MenuItem } from './structure-menu';
 
 const VIEW = { width: 1000, height: 900 };
 
@@ -95,5 +95,16 @@ describe('focus in the menu', () => {
 
   it('turns its id into the focus command', () => {
     expect(pickedOf(FOCUS_ID)).toEqual({ command: Command.Focus });
+  });
+});
+
+describe('Add to CMS', () => {
+  it('is offered for one element', () => {
+    expect(menuFor(1).map((item) => item.id)).toContain(ADD_TO_CONTENT);
+    expect(pickedOf(ADD_TO_CONTENT)).toEqual({ command: Command.Content });
+  });
+
+  it('is not offered for several elements', () => {
+    expect(menuFor(2).map((item) => item.id)).not.toContain(ADD_TO_CONTENT);
   });
 });

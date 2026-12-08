@@ -98,7 +98,7 @@ describe('sessionFor', () => {
 describe('roleIn', () => {
   it('is host for the host, viewer for a stranger with the link, the session default for an org member, the stored role for a member and nothing for a removed one', async () => {
     const db = fakeDb({
-      orgs_members: [{ org_id: ORG, user_id: 'colleague', role: 'member' }],
+      orgs_members: [{ org_id: ORG, user_id: 'colleague', role: 'developer' }],
       share_members: [
         { session_id: 'abcdefghij', user_id: 'promoted', role: 'viewer', removed_at: null },
         { session_id: 'abcdefghij', user_id: 'kicked', role: 'editor', removed_at: '2026-11-21T10:30:00Z' }

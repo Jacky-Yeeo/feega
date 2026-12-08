@@ -61,7 +61,7 @@ beforeEach(() => {
 
 describe('editor seats on a team without a subscription', () => {
   it('refuses to invite a second editor and says how many editors it would take', async () => {
-    const result = await runTeamOp(ctx(), { op: TeamOp.Invite, email: 'ada@x.co', role: 'member' });
+    const result = await runTeamOp(ctx(), { op: TeamOp.Invite, email: 'ada@x.co', role: 'developer' });
 
     expect(result).toMatchObject({ ok: false, refusal: TeamRefusal.SeatLimit, detail: { limit: 1, editors_needed: 2 } });
     expect(mocks.created).toEqual([]);
@@ -77,7 +77,7 @@ describe('editor seats on a team without a subscription', () => {
   it('refuses to turn a viewer into an editor', async () => {
     mocks.members = [...mocks.members, { userId: 'viewer-1', role: 'viewer', email: 'v@x.co', name: null }];
 
-    const result = await runTeamOp(ctx(), { op: TeamOp.SetRole, userId: 'viewer-1', role: 'member' });
+    const result = await runTeamOp(ctx(), { op: TeamOp.SetRole, userId: 'viewer-1', role: 'developer' });
 
     expect(result).toMatchObject({ ok: false, refusal: TeamRefusal.SeatLimit });
     expect(mocks.roleWrites).toEqual([]);
@@ -95,20 +95,20 @@ describe('editor seats on an org on the Cloud bypass list', () => {
   it('invites an editor without a subscription', async () => {
     bypass();
 
-    const result = await runTeamOp(ctx(), { op: TeamOp.Invite, email: 'ada@x.co', role: 'member' });
+    const result = await runTeamOp(ctx(), { op: TeamOp.Invite, email: 'ada@x.co', role: 'developer' });
 
     expect(result.ok).toBe(true);
-    expect(mocks.created[0]).toMatchObject({ role: 'member' });
+    expect(mocks.created[0]).toMatchObject({ role: 'developer' });
   });
 
   it('promotes a viewer to editor', async () => {
     bypass();
     mocks.members = [...mocks.members, { userId: 'viewer-1', role: 'viewer', email: 'v@x.co', name: null }];
 
-    const result = await runTeamOp(ctx(), { op: TeamOp.SetRole, userId: 'viewer-1', role: 'member' });
+    const result = await runTeamOp(ctx(), { op: TeamOp.SetRole, userId: 'viewer-1', role: 'developer' });
 
     expect(result.ok).toBe(true);
-    expect(mocks.roleWrites).toEqual([{ orgId: ORG, userId: 'viewer-1', role: 'member' }]);
+    expect(mocks.roleWrites).toEqual([{ orgId: ORG, userId: 'viewer-1', role: 'developer' }]);
   });
 
   it('hands the org over and keeps the former owner as an admin', async () => {
@@ -130,14 +130,14 @@ describe('editor seats on a subscribed team', () => {
   });
 
   it('lets the owner add an editor', async () => {
-    const result = await runTeamOp(ctx('owner-1', subscribed), { op: TeamOp.Invite, email: 'ada@x.co', role: 'member' });
+    const result = await runTeamOp(ctx('owner-1', subscribed), { op: TeamOp.Invite, email: 'ada@x.co', role: 'developer' });
 
     expect(result.ok).toBe(true);
   });
 
-  it('keeps the admin from adding a billed seat', async () => {
-    const result = await runTeamOp(ctx('admin-1', subscribed), { op: TeamOp.Invite, email: 'ada@x.co', role: 'member' });
+  it('lets the admin add a billed seat: admins hold billing', async () => {
+    const result = await runTeamOp(ctx('admin-1', subscribed), { op: TeamOp.Invite, email: 'ada@x.co', role: 'developer' });
 
-    expect(result).toMatchObject({ ok: false, refusal: TeamRefusal.BillingOnly });
+    expect(result.ok).toBe(true);
   });
 });

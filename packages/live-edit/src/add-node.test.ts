@@ -141,3 +141,14 @@ describe('placing an added element', () => {
     expect(out.ok && out.changes[0].after).toBe('<main><p>Text</p>\n<p>a</p></main>\n');
   });
 });
+
+describe('structure Add with given markup', () => {
+  const read = async () => SVELTE;
+  const at = { file: 'a.svelte', line: 2, col: 3 };
+
+  it('places the markup right after the element instead of a recipe', async () => {
+    const out = await structure(read, { op: StructureOp.Add, at, style: AddStyle.Plain, add: { kind: AddKind.Text, style: AddStyle.Plain, place: AddPlace.After, markup: '<h1 class="big">Next</h1>' } });
+
+    expect(out.ok && out.changes[0].after).toContain('<h1>Title</h1>\n  <h1 class="big">Next</h1>\n  <section>');
+  });
+});

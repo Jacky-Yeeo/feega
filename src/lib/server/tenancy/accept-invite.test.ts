@@ -103,9 +103,9 @@ describe('accepting an invite', () => {
   });
 
   it('lands an existing member in the team and says they were already in', async () => {
-    const { db, writes } = fakeDb({ invite: baseInvite({ accepted_at: '2026-12-02T00:00:00Z' }), member: { role: 'member' } });
+    const { db, writes } = fakeDb({ invite: baseInvite({ accepted_at: '2026-12-02T00:00:00Z' }), member: { role: 'developer' } });
 
-    expect(await accept(db)).toEqual({ outcome: 'accepted', orgId: 'o1', role: 'member', already: true });
+    expect(await accept(db)).toEqual({ outcome: 'accepted', orgId: 'o1', role: 'developer', already: true });
     expect(writes).toEqual([]);
   });
 

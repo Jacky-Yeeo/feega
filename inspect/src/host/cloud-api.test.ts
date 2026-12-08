@@ -26,6 +26,52 @@ describe('cloud api client github line', () => {
   });
 });
 
+describe('cloud api client team drafts', () => {
+  const ORIGIN = 'https://cliente.com';
+
+  it('asks which registered site a repository is', async () => {
+    const { api, calls } = recorder(200, { ok: true, site: { origin: ORIGIN, slug: 'cliente.com', orgId: 'o1' } });
+
+    expect(await api.siteEdit.match('acme/site', 'feature/x')).toEqual({ origin: ORIGIN, slug: 'cliente.com' });
+    expect(calls[0]).toMatchObject({ url: 'https://oh.test/api/v1/site-edit/sites/match?repo=acme%2Fsite&branch=feature%2Fx', method: 'GET', auth: 'Bearer jwt-1' });
+  });
+
+  it('answers null when no site matches', async () => {
+    const { api } = recorder(200, { ok: true, site: null });
+
+    expect(await api.siteEdit.match('acme/none', 'main')).toBeNull();
+  });
+
+  it('lists the drafts of a site and saves one', async () => {
+    const drafts = [{ route: '/', original: 'a', text: 'b', by: 'Ada', at: '', status: 'draft' }];
+    const { api, calls } = recorder(200, { ok: true, drafts });
+
+    expect(await api.siteEdit.drafts(ORIGIN)).toEqual(drafts);
+    await api.siteEdit.saveDraft(ORIGIN, '/', 'a', 'c');
+
+    expect(calls[0].url).toBe('https://oh.test/api/v1/site-edit/drafts?origin=https%3A%2F%2Fcliente.com');
+    expect(calls[1]).toMatchObject({ url: 'https://oh.test/api/v1/site-edit/drafts', method: 'PUT', body: { origin: ORIGIN, route: '/', original: 'a', text: 'c' } });
+  });
+
+  it('publishes and schedules as the editor surface', async () => {
+    const { api, calls } = recorder(200, { ok: true });
+
+    await api.siteEdit.publish(ORIGIN, ['/']);
+    await api.siteEdit.schedule(ORIGIN, '2030-01-01T09:00:00.000Z');
+
+    expect(calls.map((call) => [call.url, call.body])).toEqual([
+      ['https://oh.test/api/v1/site-edit/publish', { origin: ORIGIN, routes: ['/'], surface: 'editor' }],
+      ['https://oh.test/api/v1/site-edit/schedules', { origin: ORIGIN, runAt: '2030-01-01T09:00:00.000Z', surface: 'editor' }]
+    ]);
+  });
+
+  it('says why the server refused', async () => {
+    const { api } = recorder(409, { ok: false, error: 'The text changed in the repo' });
+
+    await expect(api.siteEdit.publish(ORIGIN, ['/'])).rejects.toThrow('The text changed in the repo');
+  });
+});
+
 describe('cloud api client', () => {
   it('starts a session with the bearer token and the visitor role', async () => {
     const { api, calls } = recorder(201, { id: 's1', url: 'https://s1.sessions.test', hostToken: 'h', expiresAt: '2026-11-21T22:00:00Z' });

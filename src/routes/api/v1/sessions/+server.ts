@@ -57,7 +57,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
   }
 
   const project = teamProjectId && (await boundProject(supabase, orgId, teamProjectId));
-  const binding = project ? await proven(bindingOf(project, { userId: user.id, repo }), project, user.id, liveRepoAccess()) : Binding.Unbound;
+  const binding = project ? await proven(bindingOf(project, { userId: user.id, repo }), project, orgId, liveRepoAccess()) : Binding.Unbound;
   if (binding === Binding.Mismatch) {
     return json({ error: BINDING_MISMATCH, message: MISMATCH_MESSAGE }, { status: Http.Conflict });
   }

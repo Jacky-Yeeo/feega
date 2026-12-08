@@ -8,6 +8,7 @@ import { Collection } from '../../../packages/library/src/collections';
 import { OnboardingOutcome, OnboardingStep, ToHost, type HostMessage } from '../messages';
 import { memoryAccountStore } from './account';
 import { memoryOnboardingStore } from './onboarding';
+import { StartCause } from './start-cause';
 import { Stored, type Platform } from './platform';
 import { inspectSession } from './session';
 import { HintSurface, nodeHintFs } from './skill-hint';
@@ -203,5 +204,24 @@ describe('why a session never reaches the preview', () => {
     await t.session.stop();
 
     expect(failure(t)).toEqual([{ event: 'dev_server_failed', error_class: 'port_in_use', framework: 'generic' }]);
+  });
+
+  it('reports dev_server_failed when several apps are found and none is chosen', async () => {
+    const app = JSON.stringify({ scripts: { dev: 'next dev' }, dependencies: { next: '15' } });
+    const t = setup({ 'package.json': '{"private":true}', 'apps/docs/package.json': app, 'apps/web/package.json': app }, { chooseApp: async () => null });
+    await t.session.start();
+    await t.session.stop();
+
+    expect(failure(t)).toEqual([{ event: 'dev_server_failed', error_class: 'choose_app', framework: undefined }]);
+  });
+
+  it('reports dev_server_failed when the preview never loads or never connects', async () => {
+    const t = setup({ 'README.md': 'hi' });
+    await t.session.start();
+    await t.send({ kind: ToHost.PreviewStalled, cause: StartCause.PageNotLoaded });
+    await t.send({ kind: ToHost.PreviewStalled, cause: StartCause.NoBridge });
+    await t.session.stop();
+
+    expect(failure(t).map((f) => f.error_class)).toEqual(['no_package', 'page_not_loaded', 'no_bridge']);
   });
 });

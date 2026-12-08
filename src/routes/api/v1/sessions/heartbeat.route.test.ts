@@ -19,7 +19,7 @@ function seed(over: Record<string, unknown> = {}): FakeDb {
   return fakeDb({
     orgs_members: [
       { org_id: ORG, user_id: 'host-1', role: 'owner' },
-      { org_id: ORG, user_id: 'ada', role: 'member' }
+      { org_id: ORG, user_id: 'ada', role: 'developer' }
     ],
     share_sessions: [{ id: SID, org_id: ORG, host_user_id: 'host-1', visitor_role: 'editor', visibility: 'link', status: 'live', expires_at: FUTURE, last_seen_at: null, ...over }]
   });

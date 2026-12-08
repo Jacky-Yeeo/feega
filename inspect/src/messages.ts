@@ -1,3 +1,13 @@
+import type { StartCause } from './host/start-cause';
+import type { Account, ProblemView } from './host/invite/invite-problems';
+import type { Prepared, StepReport } from './host/invite/invite-types';
+import type { HandoffFacts } from './host/handoff-facts';
+import type { AppOffer } from './host/app-offers';
+import type { Audience, Cell, DataResult, DataSummary } from './host/data/data-model';
+import type { MediaAttribute, Placement, Probe } from './host/content/agency-types';
+import type { BlockKind } from './host/content/blocks';
+import type { ContentState } from './host/content/content-state';
+import type { PublishPolicy } from './host/content/publish-policy';
 import type { ShareVisibility } from './host/share-port';
 import type { GithubMenu } from './host/github-account';
 import type { Team } from './host/teams';
@@ -58,7 +68,7 @@ export type Rect = { x: number; y: number; width: number; height: number };
 
 export type Source = { file: string; line: number; col: number };
 
-export type Author = { userId: string; name: string };
+export type Author = { userId: string; name: string; role?: string };
 
 export enum ImpactKind {
   Local = 'local',
@@ -211,6 +221,7 @@ export enum CloudAction {
   DisconnectGithub = 'disconnect-github',
   ViewPullRequest = 'view-pull-request',
   RebootVm = 'reboot-vm',
+  EnvVars = 'env-vars',
   Projects = 'projects'
 }
 
@@ -220,7 +231,7 @@ export enum CloudSignIn {
   Unavailable = 'unavailable'
 }
 
-export type CloudState = { signIn: CloudSignIn; login?: string; ready: boolean; refused?: string; pullRequest?: string; draft?: boolean; clientPreview?: boolean };
+export type CloudState = { signIn: CloudSignIn; login?: string; ready: boolean; refused?: string; pullRequest?: string; draft?: boolean; clientPreview?: boolean; envProject?: string; standalone?: boolean };
 
 export enum OpensIn {
   Host = 'host',
@@ -304,6 +315,27 @@ export enum ToHost {
   ShareStop = 'share-stop',
   ShareKick = 'share-kick',
   ShareRole = 'share-role',
+  Content = 'content',
+  ContentSet = 'content-set',
+  ContentSubmit = 'content-submit',
+  ContentSchedule = 'content-schedule',
+  ContentDraft = 'content-draft',
+  ContentMake = 'content-make',
+  InvitePrepare = 'invite-prepare',
+  InviteAccount = 'invite-account',
+  InviteRun = 'invite-run',
+  HandoffFacts = 'handoff-facts',
+  ContentUndo = 'content-undo',
+  ContentApprove = 'content-approve',
+  ContentReject = 'content-reject',
+  ContentPolicy = 'content-policy',
+  Data = 'data',
+  DataRun = 'data-run',
+  DataWrite = 'data-write',
+  ContentProbe = 'content-probe',
+  ContentInsert = 'content-insert',
+  ContentMedia = 'content-media',
+  ContentUpload = 'content-upload',
   LibraryList = 'library-list',
   Routes = 'routes',
   Components = 'components',
@@ -315,6 +347,8 @@ export enum ToHost {
   PluginInstall = 'plugin-install',
   PreviewReady = 'preview-ready',
   NoSource = 'no-source',
+  PreviewStalled = 'preview-stalled',
+  PickApp = 'pick-app',
   Tags = 'tags',
   Cursor = 'cursor',
   View = 'view',
@@ -404,7 +438,7 @@ export type LaterEdit = { file: string; text: string };
 
 export type ChangeRow = { id: number; at: string; prop: string; value: string; scope: string; files: string[]; time: number; by?: string };
 
-export type Prefs = { size: string; custom: number | null; barClosed: boolean; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
+export type Prefs = { size: string; custom: number | null; barClosed: boolean; route?: string; barWidth?: number; leftWidth?: number; leftClosed?: boolean; cmsLeftClosed?: boolean; cmsPreview?: Record<string, boolean>; gitOpen?: boolean; commentsSeenAt?: string; sectionsClosed?: string[]; editorMode?: string; componentFolders?: string[]; pageFolders?: string[]; examples?: Record<string, string[]>; components?: SavedComponents; layers?: Record<string, { hidden: string[]; locked: string[] }>; session?: LastSession };
 
 export type ChatRow = { id: string; agent: AcpId; title: string; updatedAt: number; running: boolean };
 
@@ -455,6 +489,7 @@ export enum ToView {
   Motion = 'motion',
   ClientPreview = 'client-preview-answer',
   App = 'app',
+  Apps = 'apps',
   Status = 'status',
   Edited = 'edited',
   Design = 'design',
@@ -511,6 +546,17 @@ export enum ToView {
   PageCreated = 'page-created',
   Git = 'git',
   GitResult = 'git-result',
+  ContentState = 'content-state',
+  ContentSaved = 'content-saved',
+  InvitePrepared = 'invite-prepared',
+  InviteAccountState = 'invite-account-state',
+  InviteStep = 'invite-step',
+  InviteDone = 'invite-done',
+  HandoffFacts = 'handoff-facts',
+  DataList = 'data-list',
+  DataResult = 'data-result',
+  DataWritten = 'data-written',
+  ContentProbed = 'content-probed',
   Routes = 'routes',
   Components = 'components',
   ComponentExamples = 'componentExamples',
@@ -587,7 +633,7 @@ export type HostMessage =
   | { kind: ToHost.MotionScan }
   | { kind: ToHost.MotionEdit; edit: MotionEdit }
   | { kind: ToHost.Move; from: string; to: string; place: Place }
-  | { kind: ToHost.Structure; op: StructureOp; at: string; to?: string; usage?: Usage; loop?: LoopMove; instance?: number; add?: { kind: AddKind; src?: string; place?: AddPlace }; wrap?: WrapTag }
+  | { kind: ToHost.Structure; op: StructureOp; at: string; to?: string; usage?: Usage; loop?: LoopMove; instance?: number; add?: { kind: AddKind; src?: string; place?: AddPlace; markup?: string }; wrap?: WrapTag }
   | { kind: ToHost.StructureMany; op: StructureOp; targets: { at: string; instance?: number }[]; wrap?: WrapTag }
   | { kind: ToHost.Detach; at: string; usage: string; which: { index: number; count: number } }
   | { kind: ToHost.AddImage; at: string; place?: AddPlace }
@@ -640,6 +686,27 @@ export type HostMessage =
   | { kind: ToHost.ShareStop }
   | { kind: ToHost.ShareKick; userId: string }
   | { kind: ToHost.ShareRole; userId: string; role: VisitorRole }
+  | { kind: ToHost.Content }
+  | { kind: ToHost.ContentSet; id: string; value: string }
+  | { kind: ToHost.ContentSubmit; note?: string }
+  | { kind: ToHost.ContentSchedule; runAt: string }
+  | { kind: ToHost.ContentDraft; at: string; was: string; value: string }
+  | { kind: ToHost.ContentMake; at: string; label?: string; group?: string }
+  | { kind: ToHost.InvitePrepare }
+  | { kind: ToHost.HandoffFacts }
+  | { kind: ToHost.InviteAccount }
+  | { kind: ToHost.InviteRun; emails: string[]; site?: string; uploadKeys: boolean }
+  | { kind: ToHost.ContentUndo; commit: string }
+  | { kind: ToHost.ContentApprove; branch: string }
+  | { kind: ToHost.ContentReject; branch: string }
+  | { kind: ToHost.ContentPolicy; policy?: Partial<PublishPolicy>; deploy?: string }
+  | { kind: ToHost.Data }
+  | { kind: ToHost.DataRun; id: string; limit?: number }
+  | { kind: ToHost.DataWrite; id: string; key: Cell; column: string; value: Cell; confirmed: boolean }
+  | { kind: ToHost.ContentProbe; id: number; at: string; instances: number }
+  | { kind: ToHost.ContentInsert; at: string; block: BlockKind; placement: Placement }
+  | { kind: ToHost.ContentMedia; at: string; attribute: MediaAttribute; value: string }
+  | { kind: ToHost.ContentUpload; at: string; name: string; data: string }
   | { kind: ToHost.LibraryList }
   | { kind: ToHost.Routes }
   | { kind: ToHost.Components }
@@ -651,6 +718,8 @@ export type HostMessage =
   | { kind: ToHost.PluginInstall; source: string }
   | { kind: ToHost.PreviewReady }
   | { kind: ToHost.NoSource }
+  | { kind: ToHost.PreviewStalled; cause: StartCause }
+  | { kind: ToHost.PickApp; app: string }
   | { kind: ToHost.Tags; guessed: boolean }
   | { kind: ToHost.Cursor; at: Point | null }
   | { kind: ToHost.View; at: ViewState }
@@ -689,6 +758,7 @@ export type Authored = HostMessage & { by?: Author };
 
 export type ViewMessage =
   | { kind: ToView.App; url: string; project: string; styling: Styling; prefs: Prefs | null; route?: string; breakpoints: Breakpoints; themes: Theme[]; scales: Scales | null; tabRow?: TabRow }
+  | { kind: ToView.Apps; apps: AppOffer[]; current: string | null }
   | { kind: ToView.Server; state: ServerState; reason?: string; info?: ServerInfo; reach?: ServerReach }
   | { kind: ToView.Logs; lines: LogLine[]; mode: LogsMode }
   | { kind: ToView.Phase; text: string | null }
@@ -714,8 +784,19 @@ export type ViewMessage =
   | { kind: ToView.Classes; view: ClassesView }
   | { kind: ToView.Motion; model: MotionModel }
   | { kind: ToView.Comments; enabled: boolean; comments: CloudComment[]; review?: CloudRevisions; error?: string }
-  | { kind: ToView.Share; state: ShareState; available: boolean; name: string; visibility: ShareVisibility; orgSharing: boolean; linkSharing: boolean; teamUrl: string; upgradeUrl: string; url?: string; expiresAt?: string; visitors: Present[]; notice: boolean; error?: string }
+  | { kind: ToView.Share; state: ShareState; available: boolean; name: string; visibility: ShareVisibility; orgSharing: boolean; linkSharing: boolean; teamUrl: string; upgradeUrl: string; url?: string; expiresAt?: string; visitors: Present[]; notice: boolean; error?: string; cloudProject?: string }
   | { kind: ToView.Library; items: LibraryEntry[] }
+  | { kind: ToView.ContentState; state: ContentState }
+  | { kind: ToView.InvitePrepared; state: Prepared | null; problem?: ProblemView }
+  | { kind: ToView.InviteAccountState; account: Account }
+  | { kind: ToView.InviteStep; report: StepReport }
+  | { kind: ToView.InviteDone; studio: string | null }
+  | { kind: ToView.HandoffFacts; facts: HandoffFacts }
+  | { kind: ToView.ContentSaved; id: string; ok: boolean; reason?: string; note?: string }
+  | { kind: ToView.DataList; views: DataSummary[] }
+  | { kind: ToView.DataResult; result: DataResult }
+  | { kind: ToView.DataWritten; id: string; key: Cell; column: string; ok: boolean; reason?: string; audience: Audience }
+  | { kind: ToView.ContentProbed; id: number; probe: Probe }
   | { kind: ToView.Routes; routes: PageRoute[] }
   | { kind: ToView.Components; components: ComponentRow[] }
   | { kind: ToView.ComponentExamples; file: string; name: string; examples: ComponentExample[] }
@@ -789,6 +870,8 @@ export const TEXT_EDIT = 'feega:text:edit';
 export const TEXT_DONE = 'feega:text:done';
 export const TEXT_CANCEL = 'feega:text:cancel';
 export const TEXT_RESTORE = 'feega:text:restore';
+export const TEXT_SLASH = 'feega:text:slash';
+export const TEXT_REMOVE = 'feega:text:remove';
 export const TRACK = 'feega:track';
 export const TRACKED = 'feega:tracked';
 export const LEAVE = 'feega:leave';

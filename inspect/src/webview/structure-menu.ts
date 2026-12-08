@@ -8,6 +8,7 @@ export type MenuItem = { id: string; label: string; heading?: boolean; shortcut?
 export const COPY_FOR_AGENT = 'copy-for-agent';
 export const DETACH_ID = 'detach';
 export const FOCUS_ID = 'focus';
+export const ADD_TO_CONTENT = 'add-to-content';
 export const ADD_CHILD_PREFIX = 'add-child:';
 export const WRAP_PREFIX = 'wrap:';
 
@@ -17,10 +18,11 @@ export enum Command {
   Add = 'add',
   Wrap = 'wrap',
   Detach = 'detach',
-  Focus = 'focus'
+  Focus = 'focus',
+  Content = 'content'
 }
 
-export type Picked = { command: Command.Copy } | { command: Command.Structure; op: StructureOp } | { command: Command.Add; kind: AddKind; place: AddPlace } | { command: Command.Wrap; tag: WrapTag } | { command: Command.Detach } | { command: Command.Focus };
+export type Picked = { command: Command.Copy } | { command: Command.Structure; op: StructureOp } | { command: Command.Add; kind: AddKind; place: AddPlace } | { command: Command.Wrap; tag: WrapTag } | { command: Command.Detach } | { command: Command.Focus } | { command: Command.Content };
 
 export const ADD_ITEMS: MenuItem[] = [
   { id: AddKind.Text, label: 'Text' },
@@ -47,6 +49,7 @@ const prefixed = (prefix: string, items: MenuItem[]): MenuItem[] => items.map((i
 export const MENU_ITEMS: MenuItem[] = [
   { id: COPY_FOR_AGENT, label: 'Copy for agent' },
   { id: StructureOp.Duplicate, label: 'Duplicate', shortcut: '⌘D' },
+  { id: ADD_TO_CONTENT, label: 'Add to CMS', single: true },
   { id: 'add-child', label: 'Add as child', items: prefixed(ADD_CHILD_PREFIX, ADD_ITEMS), single: true },
   { id: 'wrap-with', label: 'Wrap with', items: prefixed(WRAP_PREFIX, WRAP_ITEMS) },
   { id: StructureOp.Unwrap, label: 'Unwrap', shortcut: '⇧⌘G' },
@@ -66,6 +69,9 @@ export function pickedOf(id: string): Picked {
   }
   if (id === FOCUS_ID) {
     return { command: Command.Focus };
+  }
+  if (id === ADD_TO_CONTENT) {
+    return { command: Command.Content };
   }
   if (id === COPY_FOR_AGENT) {
     return { command: Command.Copy };

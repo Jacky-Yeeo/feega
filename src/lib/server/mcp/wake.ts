@@ -1,3 +1,4 @@
+import type { AppChoice } from '../../../../packages/share-protocol/src/apps';
 import { AskKind } from '../../../../packages/share-protocol/src/ask';
 import { Phase, ToolRefusal, type Caller, type Clock, type LivePort, type ProjectInfo, type SandboxPort } from './ports';
 import { UPDATE_HOST } from './relay-ask';
@@ -5,7 +6,7 @@ import { UPDATE_HOST } from './relay-ask';
 export const POLL_MS = 1500;
 export const WAKE_CAP_MS = 90_000;
 
-export type Woke = { ready: boolean; waitedMs: number; paused: string | null; appDown: string | null };
+export type Woke = { ready: boolean; waitedMs: number; paused: string | null; appDown: string | null; apps: AppChoice[] };
 
 type Deps = { sandbox: SandboxPort; live: LivePort; clock: Clock };
 
@@ -46,7 +47,7 @@ export async function wake({ sandbox, live, clock }: Deps, project: ProjectInfo,
       continue;
     }
     if (view.phase === Phase.Awake && !view.appStarting && (await hostAnswers(live, project, caller))) {
-      return { ready: true, waitedMs, paused, appDown: view.appDown ?? null };
+      return { ready: true, waitedMs, paused, appDown: view.appDown ?? null, apps: view.apps ?? [] };
     }
     if (view.phase === Phase.Asleep && !opened) {
       const opening = await sandbox.open(project, caller, app);
@@ -58,7 +59,7 @@ export async function wake({ sandbox, live, clock }: Deps, project: ProjectInfo,
       paused = opening.paused;
     }
     if (waitedMs >= WAKE_CAP_MS) {
-      return { ready: false, waitedMs, paused, appDown: null };
+      return { ready: false, waitedMs, paused, appDown: null, apps: [] };
     }
 
     await clock.sleep(POLL_MS);

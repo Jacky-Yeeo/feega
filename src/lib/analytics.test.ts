@@ -7,7 +7,7 @@ vi.mock('$app/environment', () => ({ browser: false, dev: false }));
 vi.mock('$env/dynamic/public', () => ({ env: {} }));
 vi.mock('$env/dynamic/private', () => ({ env: { INTERNAL_EMAILS: 'interno-a@example.com, Interno-B@Example.com' } }));
 
-import { isProdHost, trackingAllowed, dropIfInternal, setInternalViewer, replaySampled, postHogTags, REPLAY_SAMPLE_RATE } from './analytics';
+import { isPrivatePath, isProdHost, trackingAllowed, dropIfInternal, setInternalViewer, replaySampled, postHogTags, REPLAY_SAMPLE_RATE } from './analytics';
 import { isInternalEmail } from './server/internal-users';
 
 describe('isProdHost', () => {
@@ -113,5 +113,18 @@ describe('postHogTags', () => {
 
   it('con PostHog porta persona e sessione, per saltare da un errore al replay', () => {
     expect(postHogTags({ get_distinct_id: () => 'u1', get_session_id: () => 's1' })).toEqual({ posthog_distinct_id: 'u1', posthog_session_id: 's1' });
+  });
+});
+
+describe('isPrivatePath', () => {
+  it('keeps every tracker off the environment variables page', () => {
+    expect(isPrivatePath('/app/env/3d0c99ab-fb98-44ea-88ec-2173ecef5c3b')).toBe(true);
+    expect(isPrivatePath('/app/env/ada--shop')).toBe(true);
+  });
+
+  it('leaves the rest of the app tracked', () => {
+    expect(isPrivatePath('/app')).toBe(false);
+    expect(isPrivatePath('/app/settings/profile')).toBe(false);
+    expect(isPrivatePath('/app/environment')).toBe(false);
   });
 });

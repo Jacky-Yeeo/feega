@@ -36,7 +36,7 @@ const run = (db: ReturnType<typeof fakeDb>, userId: string, next: string | null 
 
 describe('visit of a collaborators-only session', () => {
   const orgSession = () => session({ visibility: 'org' });
-  const members = [{ org_id: 'org-1', user_id: 'ada', role: 'member' }];
+  const members = [{ org_id: 'org-1', user_id: 'ada', role: 'developer' }];
 
   it('lets a member of the host org in', async () => {
     const db = fakeDb({ share_sessions: [orgSession()], orgs_members: members });
@@ -128,14 +128,14 @@ describe('visit', () => {
   });
 
   it('marks a visitor outside the host org as a guest', async () => {
-    const db = fakeDb({ share_sessions: [session()], profiles: [{ id: 'ada', name: 'Ada', email: 'a@x.test' }], orgs_members: [{ org_id: 'org-1', user_id: 'bob', role: 'member' }] });
+    const db = fakeDb({ share_sessions: [session()], profiles: [{ id: 'ada', name: 'Ada', email: 'a@x.test' }], orgs_members: [{ org_id: 'org-1', user_id: 'bob', role: 'developer' }] });
 
     expect(await claimsOf(await run(db, 'ada'))).toMatchObject({ guest: true });
     expect(await claimsOf(await run(db, 'bob'))).not.toHaveProperty('guest');
   });
 
   it('records an org member as a member with the session role', async () => {
-    const db = fakeDb({ share_sessions: [session({ visitor_role: 'editor' })], orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'member' }] });
+    const db = fakeDb({ share_sessions: [session({ visitor_role: 'editor' })], orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'developer' }] });
 
     await run(db, 'ada');
 
@@ -169,7 +169,7 @@ describe('visit', () => {
   });
 
   it('joins an org member of a link session as an editor', async () => {
-    const db = fakeDb({ share_sessions: [session({ visibility: 'link', visitor_role: 'editor' })], orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'member' }] });
+    const db = fakeDb({ share_sessions: [session({ visibility: 'link', visitor_role: 'editor' })], orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'developer' }] });
 
     const token = new URL(((await run(db, 'ada')) as { url: string }).url).searchParams.get('token')!;
 
@@ -216,7 +216,7 @@ describe('visit', () => {
 
   it('shows a closed session read only, with its snapshot and every comment', async () => {
     const db = fakeDb({
-      orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'member' }],
+      orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'developer' }],
       share_sessions: [session({ status: 'closed', closed_at: '2026-11-21T09:50:00Z', snapshot_path: 'org-1/abcdefghij.zip' })],
       share_comments: [{ id: 'c1', session_id: SID, author_id: 'ada', author_name: 'Ada', body: 'b', selector: 's', source_file: 'f', source_line: 1, source_col: 1, parent_id: null, created_at: '2026-11-21T09:10:00Z', resolved_at: '2026-11-21T09:20:00Z', resolved_by: 'host-1' }]
     });
@@ -234,13 +234,13 @@ describe('visit', () => {
     const idsFor = async (db: ReturnType<typeof fakeDb>, userId: string) => ((await run(db, userId)) as { ended: { comments: { id: string }[] } }).ended.comments.map((c) => c.id);
 
     it('stay with the team: a stranger sees only their own', async () => {
-      const db = fakeDb({ orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'member' }], share_sessions: [closed()], share_comments: [comment('c1', 'ada'), comment('c2', 'stranger')] });
+      const db = fakeDb({ orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'developer' }], share_sessions: [closed()], share_comments: [comment('c1', 'ada'), comment('c2', 'stranger')] });
 
       expect(await idsFor(db, 'stranger')).toEqual(['c2']);
     });
 
     it('are all visible to a member of the org and to the host', async () => {
-      const db = fakeDb({ orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'member' }], share_sessions: [closed()], share_comments: [comment('c1', 'ada'), comment('c2', 'stranger')] });
+      const db = fakeDb({ orgs_members: [{ org_id: 'org-1', user_id: 'ada', role: 'developer' }], share_sessions: [closed()], share_comments: [comment('c1', 'ada'), comment('c2', 'stranger')] });
 
       expect(await idsFor(db, 'ada')).toEqual(['c1', 'c2']);
       expect(await idsFor(db, 'host-1')).toEqual(['c1', 'c2']);

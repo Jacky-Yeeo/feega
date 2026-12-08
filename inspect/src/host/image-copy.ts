@@ -1,25 +1,24 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
+import { IMAGE_EXTENSIONS, PublicDir, imageRefusal, publicDirOf as publicDirFor } from './image-rules';
+
+export { IMAGE_EXTENSIONS };
 
 const IMAGES_DIR = 'images';
-export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg'];
-
-const EXTENSIONS = new Set(IMAGE_EXTENSIONS.map((e) => `.${e}`));
 const EXISTS = 'EEXIST';
 const FALLBACK_STEM = 'image';
 
 export type Copied = { ok: true; url: string } | { ok: false; reason: string };
 
-enum PublicDir {
-  Static = 'static',
-  Public = 'public'
-}
+const exists = (path: string) => stat(path).then(() => true, () => false);
 
 async function publicDirOf(appRoot: string): Promise<PublicDir> {
   const text = await readFile(join(appRoot, 'package.json'), 'utf8').catch(() => '{}');
   const manifest = JSON.parse(text) as Record<string, Record<string, string> | undefined>;
   const names = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies });
-  return names.includes('@sveltejs/kit') ? PublicDir.Static : PublicDir.Public;
+  const folders = (await Promise.all(Object.values(PublicDir).map(async (dir) => ((await exists(join(appRoot, dir))) ? dir : null)))).filter((dir) => dir !== null);
+
+  return publicDirFor(names, folders);
 }
 
 function stemOf(file: string): string {
@@ -43,8 +42,9 @@ async function written(dir: string, stem: string, extension: string, bytes: Uint
 
 export async function copyImage(appRoot: string, fileName: string, bytes: Uint8Array): Promise<Copied> {
   const extension = extname(fileName).toLowerCase();
-  if (!EXTENSIONS.has(extension)) {
-    return { ok: false, reason: `${basename(fileName)} is not an image Feega can use` };
+  const refusal = imageRefusal(fileName, bytes.length);
+  if (refusal) {
+    return { ok: false, reason: refusal };
   }
   const dir = join(appRoot, await publicDirOf(appRoot), IMAGES_DIR);
   await mkdir(dir, { recursive: true });

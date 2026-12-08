@@ -24,6 +24,7 @@ async function world() {
     provider,
     store,
     env: READY_ENV,
+    projectEnv: async () => ({}),
     nowMs: () => clock.nowMs,
     host: { spec: 'feega@0.5.9' },
     region: 'fra1',

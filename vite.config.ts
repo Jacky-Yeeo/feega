@@ -2,13 +2,14 @@ import { realpathSync } from 'node:fs';
 import { sentrySvelteKit } from '@sentry/sveltekit';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { ssrNoExternalForDeploy } from './scripts/ssr-no-external';
 import { vercelAnalyticsDefine } from './scripts/vercel-analytics';
 import { devCrons } from './scripts/dev-crons';
 import { changelogEntries } from './scripts/changelog-entries';
 import { cloudVmHeaders } from './scripts/cloud-vm-headers';
 import { cloudAssetVersionDefine } from './scripts/cloud-asset-version';
+import { siteOverlayRuntime } from './scripts/site-overlay-runtime';
 
 const nodeModulesReal = (() => {
   try {
@@ -33,6 +34,7 @@ export default defineConfig({
   optimizeDeps: { include: ['@sentry/sveltekit'] },
   define: { ...vercelAnalyticsDefine(process.env), ...cloudAssetVersionDefine() },
   plugins: [
+    siteOverlayRuntime(),
     sentrySvelteKit({
       org: '021-6z',
       project: '021-1m',
@@ -63,9 +65,11 @@ export default defineConfig({
       'scripts/**/*.{test,spec}.{js,ts}',
       'cli/**/*.{test,spec}.{js,ts}',
       'inspect/src/**/*.test.ts',
+      'site-extension/src/**/*.test.ts',
       'desktop/src/**/*.test.ts'
     ],
     alias: { 'bun:test': 'vitest' },
+    exclude: [...configDefaults.exclude, '**/*.dom.test.ts'],
     setupFiles: ['src/test/no-live-supabase.ts']
   }
 });

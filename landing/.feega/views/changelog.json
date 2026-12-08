@@ -1,0 +1,6 @@
+{
+  "title": "Changelog entries",
+  "description": "What the landing's changelog page reads, from src/lib/content/changelog",
+  "source": { "kind": "files", "path": "../src/lib/content/changelog", "format": "ts" },
+  "show": { "shape": "table", "columns": ["date", "title", "items"], "sort": "date desc" }
+}

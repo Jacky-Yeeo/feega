@@ -4,6 +4,18 @@ Lezioni imparate lavorando a questo repo: problemi veri, il segnale che li fa ri
 
 ## Ambiente e worktree
 
+### Un `node_modules` collegato a un altro worktree risolve `@feega/*` nel worktree sbagliato
+Segnale: `Failed to load url @feega/site-text/kinds` in un worktree nuovo, con il pacchetto che nel
+tuo albero esiste; `ls -la node_modules/@feega` mostra link relativi o assoluti verso un altro
+worktree. Mossa: `node_modules` reale nel worktree, con un link per ogni voce del principale tranne
+`@feega`, e `@feega/*` ricreato con link ai `packages/*` del worktree stesso.
+
+### `vitest` risolve `svelte` per il server: i test dei componenti stanno in un progetto a parte
+Segnale: `mount is not a function` o `lifecycle_outside_component` montando un componente in jsdom.
+Mossa: i test `*.dom.test.ts` girano nel progetto `vitest.dom.config.ts` (condizione `browser`,
+jsdom), registrato in `vitest.workspace.ts`; mettere la condizione `browser` nel progetto principale
+rompe i test di rendering server.
+
 ### Un override d'ambiente per i timeout nasconde i timeout per tipo
 Segnale: il relay legge i tempi dalla tabella `AGENT_RULES`, ma un test con `ASK_TIMEOUT_MS` fisso
 passa lo stesso anche se tutti i tipi hanno lo stesso limite. Mossa: l'override è una scala
@@ -1764,3 +1776,59 @@ Segnale: lo storage snapshot Vercel arriva a 30 GB con 3 snapshot necessari; tes
 vecchie basi restano vivi 30 giorni. Mossa: i sandbox di progetto sono non persistenti (nessuno
 snapshot allo stop), il reaper cancella ogni snapshot tranne la base oltre un'ora, e ogni sandbox di
 prova si elimina con `deleteOrphanSnapshots`. Lo stato sta in `/app/admin/stats/sandboxes`.
+
+## A Svelte effect that reads a prop object re-runs on every new object
+
+**Signal:** a panel resets its draft, sort or open sheet each time the host re-posts the same view; or the page freezes (an `$effect` that reads and writes the same `$state` through a function that returns a fresh object each time). **Cause:** `result.id` inside `$effect` tracks `result`, and so does anything else the body reads from it, so a refresh with the same id still re-runs the effect. **Move:** read the id through a `$derived` (it only changes when the value does), wrap the body in `untrack`, and make a settling function return its input when nothing changed.
+## Inspect harness
+
+### Gli shots dell'harness girano con vite-node e un toast copre l'hover
+Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppure `add-handle` non compare mai dopo una modifica. Cause: gli enum richiedono `npx vite-node test/x.mts` (con `PANEL_PORT` libero e `FEEGA_TELEMETRY=0`); il toast "Saved" sta in basso a sinistra sulla pagina e intercetta il puntatore su quell'elemento. Mossa: passa sopra un elemento in alto, o chiudi il toast; e in Content `Enter` a fine testo apre un nuovo blocco, per salvare e basta usa `Escape`. Le pagine HTML piatte non compaiono tra le route: il sidebar le prende dai link della pagina.
+
+## Two radio groups share a label, so a role-only locator breaks
+
+- **Signal:** e2e fails with `strict mode violation: getByRole('radio', { name: 'Design' }) resolved to 2 elements` after a new mode switch lands.
+- **Move:** scope the locator to its `radiogroup` (`Mode` for Design/Navigate, `Editor mode` for Design/CMS).
+
+## Un ramo di revisione che contiene un cambio già pubblicato lo resuscita all'approvazione
+
+**Segnale:** dopo "Undo publish" di un cambio, "Approve" di un altro cambio dello stesso invio rimette il valore annullato; la lista "in attesa" mostra campi già pubblicati.
+**Mossa:** il commit del ramo di revisione contiene solo i cambi che aspettano, costruito in un worktree temporaneo dopo aver fuso il ramo di deploy; l'elenco in attesa confronta con `merge-base`, non con la punta del deploy. Test: `non riporta indietro un cambio pubblicato e poi annullato`.
+
+## A user waits on the preview and no event says why
+
+**Signal:** installs with `opened`, `session_end` and no `preview_ready`, `dev_server_failed`, `no_project` or `framework_unsupported`; sessions of 5-300 s. **Cause:** four exits with a screen but no event. (1) `PlanRefusal.ChooseApp` mapped to no `StartCause`, so a monorepo root with several apps run without a terminal (`npx feega` from an agent, a script, the desktop app) showed "Dev server stopped: choose one" and tracked nothing; the "Choose app…" button only prints to the terminal there. (2) The webview waited for the page forever ("Waiting for the page to load…"), (3) showed "no Feega source map" when the bridge never connected (a Node server or static folder), neither reported. `preview_ready` is the bridge connecting, not the dev server answering. **Move:** every stall is a row of `StartCause` (`start-cause.ts`) mapped in `START_FAILURES` (`session.ts`); the webview reports `ToHost.PreviewStalled` after `PREVIEW_STALL_MS` and its text lives in `preview-load.ts`. A new stall is a new `StartCause` plus its message row in `first-run.ts` or `preview-load.ts`. To reproduce with the published package, preload a script that wraps `fetch` for `/api/v1/telemetry` (`node --require ./preload.cjs <pkg>/cli.cjs <dir> --open --no-open`), not `NODE_OPTIONS`: Next 15 breaks on two `--require` entries (`Cannot find module 'a b'`) because Feega appends its own.
+
+## Workspace packages resolve to the checkout node_modules points at
+
+**Signal:** a test imports `@feega/<pkg>/...` and ignores your edit in `packages/<pkg>` in a worktree whose `node_modules` is a symlink to another checkout. **Move:** keep the new code in the layer that uses it (`inspect/src/host/guess-refusal.ts`), or install in the worktree; CI installs its own, so it only bites locally.
+
+
+## A new workspace package is invisible until it is linked and locked
+
+**Signal:** `Could not resolve "@feega/<new-pkg>/..."` in esbuild or vitest right after creating `packages/<new-pkg>`, in a worktree with a symlinked `node_modules`. **Move:** add the `node_modules/@feega/<new-pkg>` link entry and the `packages/<new-pkg>` entry to `package-lock.json` (so `npm ci` stays in sync) and symlink the package into the shared `node_modules/@feega/` locally; esbuild entries outside `npm ci` can use an `alias` to `packages/<new-pkg>/src`.
+
+## A text edited in a test repo no longer matches the built site
+
+**Signal:** the e2e fails on `h1[data-feega]` or the click-to-field step on a second run, while the first passed.
+**Move:** the built site is static and the sandbox repo moved on. Reset the sandbox branch to its baseline commit before each phase (`resetRepo` in `site-extension/test/e2e.mjs`).
+
+## A rebuilt tool still runs the old server code
+
+**Signal:** an e2e fails on behavior you just changed in `src/lib/server`, while the unit tests pass. **Move:** `site-extension/dist-tools/local-target.mjs` bundles the handlers; run `node site-extension/build.mjs` before every e2e.
+
+## Another person's publish leaves your fields on the old text
+
+**Signal:** after a teammate publishes, your next edit of the same field is refused as not publishable. **Move:** a publish keeps the draft row as `published`, and every open panel rebases the field to that text (`publishedBy` in `packages/cms-ui/src/model.ts`).
+
+## A local Supabase from the CLI cannot take the migrations as they are
+
+**Signal:** `db-migrate` stops at `relation "realtime.messages" does not exist`, then at `stripe.subscriptions`. **Move:** start the stack with `realtime` off and its own `project_id` and ports, create the `realtime.messages` and `topic()` stubs as `supabase_admin` and the `stripe` stub tables from `scripts/billing-rls-harness.mjs`, then run `db-migrate`. `scripts/invite-client-e2e.mjs` refuses any non-local database.
+
+## The editor webview breaks on a message kind its handler table lacks
+
+**Signal:** a new `ToView` kind makes every later handler silently stop in the browser, and the dialog waits forever. **Move:** `handlers` in `App.svelte` is a table over every `ToView` kind: add a row for each new kind, even when another component listens.
+
+## The invite dialog waits forever when a host call never answers
+
+**Signal:** "Invite client" stays on "Reading this project" with no error. **Move:** the form renders from local reads at once; the account call runs after it and posts `InviteAccountState`. Every account failure is a `Problem` in `invite-problems.ts` (one rule table: message and action); `invite-api.ts` types 404 on `/site-edit/*` as `NotAvailable` (production lacks those routes until Studio ships). A new host step that awaits the network goes through `within(stepMs, ...)` and a `Problem`.

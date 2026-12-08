@@ -1,4 +1,4 @@
-import { EDITOR_ROLES, type OrgRole } from '$lib/org-roles';
+import { SEAT_ROLES, type OrgRole } from '$lib/org-roles';
 import { BILLING_PATH } from '$lib/billing-path';
 import { FREE_EDITOR_SEATS } from '$lib/credit-ladder';
 import { CLOUD_CURRENCY_SYMBOL, CLOUD_PRICES, CloudInterval } from '$lib/cloud-pricing';
@@ -17,7 +17,7 @@ const PRICE_TEXT = `${CLOUD_CURRENCY_SYMBOL}${CLOUD_PRICES[CloudInterval.Monthly
 
 export type SeatUse = { members: string[]; pendingInviteRoles: string[] };
 
-const isEditor = (role: string) => EDITOR_ROLES.includes(role as OrgRole);
+const isEditor = (role: string) => SEAT_ROLES.includes(role as OrgRole);
 
 export const editorsUsed = (use: SeatUse): number => [...use.members, ...use.pendingInviteRoles].filter(isEditor).length;
 

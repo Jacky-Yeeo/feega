@@ -13,7 +13,7 @@ export const NO_APP_MESSAGE = `No web project found here or in the folders below
 
 const DEPS_MESSAGE = "Dependencies aren't installed.";
 
-export type Reason = { cause?: StartCause; refused: string; scripts?: string[] };
+export type Reason = { cause?: StartCause; refused: string; scripts?: string[]; apps?: string[] };
 
 type CauseRow = { recovery: Recovery; message: (reason: Reason) => string };
 
@@ -26,6 +26,7 @@ const scriptsShown = (scripts: string[] = []) => (scripts.length ? `scripts: ${s
 const CAUSES: Partial<Record<StartCause, CauseRow>> = {
   [StartCause.NoPackage]: { recovery: Recovery.PickApp, message: () => NO_APP_MESSAGE },
   [StartCause.NoScript]: { recovery: Recovery.PickScript, message: ({ scripts }) => `No dev script in package.json (${scriptsShown(scripts)}). Add "dev": "<command>", or ${ATTACH_HINT}` },
+  [StartCause.ChooseApp]: { recovery: Recovery.None, message: ({ apps = [] }) => `This repository holds ${apps.length} apps. Open one: ${apps.map((app) => `npx feega ./${app}`).join(', ')}` },
   [StartCause.MissingDeps]: { recovery: Recovery.Install, message: () => DEPS_MESSAGE },
   [StartCause.MissingModule]: { recovery: Recovery.Install, message: () => DEPS_MESSAGE },
   [StartCause.Timeout]: { recovery: Recovery.None, message: ({ refused }) => `${sentence(refused)}. Run its start command in a terminal to see why, or ${ATTACH_HINT}` },

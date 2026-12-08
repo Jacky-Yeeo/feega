@@ -145,7 +145,7 @@ Claude acts as you. It only sees projects of teams you belong to, and it can onl
 
 With no session open, `edit_file` commits straight to the project's branch. A protected branch refuses the commit.
 
-It needs the member role or higher in the project's team, for a commit and for a write into an open session. A viewer can read but not edit.
+It needs the developer role or higher in the project's team, for a commit and for a write into an open session. Viewers and content editors cannot use it. The commit goes through the team's GitHub connection.
 
 ## Protected files
 

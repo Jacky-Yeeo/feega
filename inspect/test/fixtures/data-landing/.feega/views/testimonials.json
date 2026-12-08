@@ -1,0 +1,31 @@
+{
+  "title": "Testimonials",
+  "description": "Edit the quotes and toggle which show on the landing",
+  "source": {
+    "kind": "postgres",
+    "urlEnv": "DATABASE_URL",
+    "query": "select id, author, role, quote, published from testimonials order by id"
+  },
+  "show": {
+    "shape": "cards",
+    "title": "author",
+    "subtitle": "role",
+    "body": "quote",
+    "badge": "published"
+  },
+  "mode": "write",
+  "write": {
+    "table": "testimonials",
+    "key": "id",
+    "columns": [
+      "author",
+      "role",
+      "quote",
+      "published"
+    ]
+  },
+  "highlight": {
+    "selector": "[data-testimonial=\"{value}\"]",
+    "column": "id"
+  }
+}

@@ -5,11 +5,13 @@ const mocks = vi.hoisted(() => ({
   env: {} as Record<string, string | undefined>,
   onboardingPathFor: vi.fn(),
   stash: vi.fn(),
+  studio: vi.fn(),
   service: { current: null as unknown }
 }));
 
 vi.mock('$env/dynamic/private', () => ({ env: mocks.env }));
 vi.mock('$lib/server/onboarding/onboarding', () => ({ onboardingPathFor: (...args: unknown[]) => mocks.onboardingPathFor(...args) }));
+vi.mock('$lib/server/org-access', () => ({ sendsToStudio: (...args: unknown[]) => mocks.studio(...args) }));
 vi.mock('$lib/server/cloud/return-path', () => ({ stashReturn: (...args: unknown[]) => mocks.stash(...args) }));
 
 vi.mock('$lib/server/cloud/visitor-db', async (original) => ({ ...(await original<object>()), visitorDb: () => mocks.service.current }));
@@ -56,6 +58,7 @@ async function thrown(promise: Promise<unknown>) {
 beforeEach(() => {
   mocks.onboardingPathFor.mockReset().mockResolvedValue(null);
   mocks.stash.mockReset();
+  mocks.studio.mockReset().mockResolvedValue(false);
   mocks.service.current = null;
   resetGuestMints();
   for (const key of Object.keys(mocks.env)) {
@@ -264,5 +267,15 @@ describe('/s/[id] verdict action', () => {
     const result = (await decide(null, { revisionId: 'r1', verdict: 'approved' })) as { status: number };
 
     expect(result.status).toBe(401);
+  });
+});
+
+describe('a content editor opening a session link', () => {
+  it('lands in Studio, not on a refusal', async () => {
+    mocks.studio.mockResolvedValue(true);
+
+    const result = await thrown(run(fakeDb({ share_sessions: [sessionRow()] })));
+
+    expect(isRedirect(result) && result.location).toBe('/studio');
   });
 });

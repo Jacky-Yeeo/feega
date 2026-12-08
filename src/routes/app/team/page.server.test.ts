@@ -118,7 +118,7 @@ describe('team page load', () => {
     expect(data.members.map((m: { email: string }) => m.email)).toEqual(['marta@dazero.co', 'luca@dazero.co']);
     expect(data.can).toEqual({ invite: true, manageMembers: true, rename: true, transfer: true, leave: false, billing: true });
     expect(data.plan).toMatchObject({ plan: 'solo', editors: 1 });
-    expect(data.assignable).toEqual(['admin', 'member', 'viewer']);
+    expect(data.assignable).toEqual(['admin', 'developer', 'content_editor', 'viewer']);
   });
 
   it('reads a viewer as read only and hides the invites', async () => {
@@ -215,7 +215,7 @@ describe('team page actions', () => {
     repo.editorSeatGate.mockResolvedValue('free');
     repo.seatStatus.mockResolvedValue({ ...FREE_SEATS, editors: 1 });
 
-    const result = await act('invite', { email: 'ana@dazero.co', role: 'member' });
+    const result = await act('invite', { email: 'ana@dazero.co', role: 'developer' });
 
     expect(result).toMatchObject({ status: 402, data: { error: 'seats_required', needed: 2, op: 'invite' } });
     expect(repo.createInvite).not.toHaveBeenCalled();
@@ -224,18 +224,9 @@ describe('team page actions', () => {
   it('asks the owner to pay when a past due team adds an editor', async () => {
     repo.editorSeatGate.mockResolvedValue('past_due');
 
-    const result = await act('invite', { email: 'ana@dazero.co', role: 'member' });
+    const result = await act('invite', { email: 'ana@dazero.co', role: 'developer' });
 
     expect(result).toMatchObject({ status: 402, data: { error: 'past_due' } });
-  });
-
-  it('tells an admin that only the owner can add a paid editor', async () => {
-    asRole('admin');
-    repo.editorSeatGate.mockResolvedValue('charged');
-
-    const result = await act('invite', { email: 'ana@dazero.co', role: 'member' });
-
-    expect(result).toMatchObject({ status: 403, data: { error: 'billing_only' } });
   });
 
   it('resends and revokes an invite', async () => {
@@ -270,7 +261,7 @@ describe('team page actions', () => {
   });
 
   it('refuses a role change from a member with a 403', async () => {
-    asRole('member');
+    asRole('developer');
 
     expect(await act('setRole', { userId: 'u2', role: 'admin' })).toMatchObject({ status: 403 });
     expect(repo.setMemberRole).not.toHaveBeenCalled();
@@ -284,7 +275,7 @@ describe('team page actions', () => {
   });
 
   it('lets a non owner leave and sends them to the dashboard', async () => {
-    asRole('member');
+    asRole('developer');
 
     const error = await act('leave').catch((e: unknown) => e);
 
@@ -316,7 +307,7 @@ describe('team page actions', () => {
     expect(await act('rename', { name: '  ' })).toMatchObject({ status: 400, data: { error: 'invalid_name' } });
   });
 
-  it.each(['admin', 'member', 'viewer'])('refuses a rename from %s', async (role) => {
+  it.each(['admin', 'developer', 'viewer'])('refuses a rename from %s', async (role) => {
     asRole(role);
 
     expect(await act('rename', { name: 'Mine' })).toMatchObject({ status: 403 });

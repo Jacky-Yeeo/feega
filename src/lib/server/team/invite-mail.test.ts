@@ -7,7 +7,7 @@ vi.mock('$lib/server/email', async (importOriginal) => ({ ...(await importOrigin
 
 const { inviteMailer } = await import('./invite-mail');
 
-const MAIL = { to: 'ana@dazero.co', orgName: 'Acme Design', role: 'member', inviterId: 'u1', acceptUrl: 'https://oh.feega.app/login?invite_token=abc' } as const;
+const MAIL = { to: 'ana@dazero.co', orgName: 'Acme Design', role: 'developer', inviterId: 'u1', acceptUrl: 'https://oh.feega.app/login?invite_token=abc' } as const;
 
 const lastMail = () => (sent.sendEmail.mock.calls.at(-1) as unknown as [{ subject: string; html: string; text: string }])[0];
 
@@ -22,8 +22,8 @@ describe('invite email', () => {
     const { subject, html, text } = lastMail();
 
     expect(subject).toBe('Marta Rossi invited you to Acme Design on Feega');
-    expect(text).toContain('Marta Rossi invited you to join Acme Design as an editor');
-    expect(html).toContain('Marta Rossi invited you to join Acme Design as an editor');
+    expect(text).toContain('Marta Rossi invited you to join Acme Design as a developer');
+    expect(html).toContain('Marta Rossi invited you to join Acme Design as a developer');
   });
 
   it('puts the accept link behind a button and in the plain text', async () => {

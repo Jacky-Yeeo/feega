@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { checkApiKeyWriteAccess, openOrg } from '$lib/server/cli-auth';
-import { isOrgOwner, orgBillingById } from '$lib/server/org-billing';
+import { mayBill, orgBillingById } from '$lib/server/org-billing';
 import { billingGrantsReady } from '$lib/server/billing-readiness';
 import { topUpFor } from '$lib/credit-ladder';
 import { BILLING_PATH, checkoutReturnUrls } from '$lib/billing-path';
@@ -30,7 +30,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
     return json({ error: 'invalid_input', details: parsed.error.issues }, { status: 400 });
   }
 
-  if (!(await isOrgOwner(supabase, orgId, user.id))) {
+  if (!(await mayBill(supabase, orgId, user.id))) {
     return json(
       { error: 'not_org_owner' },
       { status: statusForFailure(ONE_TIME_CHECKOUT_LINK, 'not_org_owner') }

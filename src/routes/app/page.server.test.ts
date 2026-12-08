@@ -26,7 +26,7 @@ const run = (user: { id: string } | null, cookie?: string) =>
   });
 
 beforeEach(() => {
-  mocks.memberships = [{ org: { id: 'org-1' }, role: 'owner' }, { org: { id: 'org-2' }, role: 'member' }];
+  mocks.memberships = [{ org: { id: 'org-1' }, role: 'owner' }, { org: { id: 'org-2' }, role: 'developer' }];
   mocks.asked = [];
   mocks.dbs = [];
 });

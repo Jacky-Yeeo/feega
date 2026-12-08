@@ -181,6 +181,16 @@ describe('feega_open', () => {
     expect(text).toContain('holds 9 apps');
   });
 
+  it('lists the apps to choose from and says how to pick one, instead of leaving the agent stuck', async () => {
+    sandbox.status.mockResolvedValue({ phase: Phase.Awake, failure: null, appDown: 'feega: this repository holds 2 apps: choose one', apps: [{ dir: 'apps/web', framework: 'next' }, { dir: 'apps/docs', framework: 'astro' }] });
+
+    const { text } = await call(await connect(), 'feega_open', { project: 'traidue' });
+
+    expect(text).toContain('apps/web (next)');
+    expect(text).toContain('apps/docs (astro)');
+    expect(text).toContain('feega_open again with app');
+  });
+
   it('wakes the project and says it is ready', async () => {
     sandbox.status.mockResolvedValueOnce({ phase: Phase.Asleep, failure: null }).mockResolvedValue(awake());
 

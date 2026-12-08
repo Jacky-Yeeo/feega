@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { checkApiKeyWriteAccess, openOrg } from '$lib/server/cli-auth';
 import { billingLink } from '$lib/server/billing-links';
-import { isOrgOwner } from '$lib/server/org-billing';
+import { mayBill } from '$lib/server/org-billing';
 import { appOrigin } from '$lib/server/app-url';
 import { BILLING_PATH } from '$lib/billing-path';
 
@@ -28,7 +28,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 
   const appBillingUrl = `${appOrigin(url)}${BILLING_PATH}`;
 
-  if (!(await isOrgOwner(supabase, orgId, user.id))) {
+  if (!(await mayBill(supabase, orgId, user.id))) {
     return json(
       { error: 'not_org_owner' },
       { status: statusForFailure(BILLING_PORTAL_LINK, 'not_org_owner') }

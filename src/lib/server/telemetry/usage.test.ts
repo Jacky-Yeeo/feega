@@ -157,6 +157,14 @@ describe('handleUsage', () => {
     expect(rows[0]).toMatchObject({ event: 'mcp_session', agent: 'claude_code' });
   });
 
+  it('stores an mcp launch as its own kind', async () => {
+    const { rows, sink } = recorder();
+    const res = await handleUsage(post({ events: [event({ event: 'mcp_opened' })] }), freshClient(), sink);
+
+    expect(res.status).toBe(204);
+    expect(rows[0]).toMatchObject({ event: 'mcp_opened' });
+  });
+
   it('stores a product event with its dimensions and no content', async () => {
     const { rows, sink } = recorder();
     const res = await handleUsage(

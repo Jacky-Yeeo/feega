@@ -45,7 +45,7 @@ beforeEach(() => {
 
 describe('accepting an editor invite', () => {
   it('joins as a viewer when the team has no subscription', async () => {
-    const db = seeded({ role: 'member' });
+    const db = seeded({ role: 'developer' });
 
     expect(await accept(db)).toEqual({ outcome: 'accepted', already: false, orgId: ORG, role: 'viewer' });
     expect(joinedRole(db)).toBe('viewer');
@@ -53,24 +53,24 @@ describe('accepting an editor invite', () => {
 
   it('joins as a viewer when the subscription is past due', async () => {
     mocks.subscription = { ...mocks.subscription, status: 'past_due' };
-    const db = seeded({ role: 'member' }, { id: ORG, stripe_subscription_id: 'sub_1' });
+    const db = seeded({ role: 'developer' }, { id: ORG, stripe_subscription_id: 'sub_1' });
 
     expect(await accept(db)).toMatchObject({ role: 'viewer' });
   });
 
   it('joins as an editor and bills the seat when the team is subscribed', async () => {
-    const db = seeded({ role: 'member' }, { id: ORG, stripe_subscription_id: 'sub_1' });
+    const db = seeded({ role: 'developer' }, { id: ORG, stripe_subscription_id: 'sub_1' });
 
-    expect(await accept(db)).toMatchObject({ role: 'member' });
+    expect(await accept(db)).toMatchObject({ role: 'developer' });
     expect(mocks.setQuantity).toHaveBeenCalledWith('sub_1', 'si_1', 2, 'always_invoice');
     expect(mocks.told).toHaveBeenCalledWith(expect.anything(), { orgId: ORG, editorEmail: 'ada@x.co' });
   });
 
   it('joins as an editor in an org on the Cloud bypass list without billing', async () => {
     mocks.env.CLOUD_ORG_IDS = ORG;
-    const db = seeded({ role: 'member' });
+    const db = seeded({ role: 'developer' });
 
-    expect(await accept(db)).toMatchObject({ role: 'member' });
+    expect(await accept(db)).toMatchObject({ role: 'developer' });
     expect(mocks.setQuantity).not.toHaveBeenCalled();
   });
 });

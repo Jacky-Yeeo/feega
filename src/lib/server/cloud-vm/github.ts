@@ -261,6 +261,29 @@ export function github(keeper: Keeper, { send = fetch, installUrl = '' }: { send
     return pull.html_url;
   }
 
+  async function treeAt(repo: string, commit: string): Promise<{ path: string; sha: string; size: number }[]> {
+    const { tree } = await read(`/repos/${repo}/git/commits/${commit}`);
+    const listed = await read(`/repos/${repo}/git/trees/${tree.sha}?recursive=1`);
+
+    return listed.tree.filter((entry: Payload) => entry.type === 'blob').map((entry: Payload) => ({ path: entry.path, sha: entry.sha, size: entry.size ?? 0 }));
+  }
+
+  async function blobText(repo: string, sha: string): Promise<string> {
+    const { content } = await read(`/repos/${repo}/git/blobs/${sha}`);
+
+    return Buffer.from(content, 'base64').toString('utf8');
+  }
+
+  async function commitFiles({ repo, branch, parent, files, message }: { repo: string; branch: string; parent: string; files: Record<string, string>; message: string }) {
+    const { tree } = await read(`/repos/${repo}/git/commits/${parent}`);
+    const entries = await Promise.all(Object.entries(files).map(([path, content]) => entryOf(repo, path, content)));
+    const changed = await write(`/repos/${repo}/git/trees`, { base_tree: tree.sha, tree: entries });
+    const made = await write(`/repos/${repo}/git/commits`, { message, tree: changed.sha, parents: [parent] });
+    await call('PATCH', `/repos/${repo}/git/refs/heads/${branch}`, { sha: made.sha });
+
+    return made.sha as string;
+  }
+
   async function createRepo(name: string) {
     const response = await answer('POST', '/user/repos', { name, private: true, auto_init: true });
     if (!response.ok) {
@@ -280,5 +303,5 @@ export function github(keeper: Keeper, { send = fetch, installUrl = '' }: { send
     await call('PATCH', `/repos/${repo}/git/refs/heads/${branch}`, { sha, force: true });
   }
 
-  return { token: keeper.current, user, account, createRepo, startHistory, repos, canRead, permissionsOf, branches, tarball, headOf, pullRequest };
+  return { token: keeper.current, user, account, createRepo, startHistory, repos, canRead, permissionsOf, branches, tarball, headOf, pullRequest, treeAt, blobText, commitFiles };
 }
