@@ -92,7 +92,8 @@ describe('menuOf', () => {
     expect(canHandoff({ site: 'https://client.com', emails: 'a@client.com' })).toBe(true);
     expect(canHandoff({ site: ' https://client.com ', emails: ' a@client.com, b@client.com ' })).toBe(true);
     expect(canHandoff({ site: 'https://client.com', emails: '' })).toBe(true);
-    expect(canHandoff({ site: 'client.com', emails: 'a@client.com' })).toBe(false);
+    expect(canHandoff({ site: 'client.com', emails: 'a@client.com' })).toBe(true);
+    expect(canHandoff({ site: 'not a site', emails: 'a@client.com' })).toBe(false);
     expect(canHandoff({ site: '', emails: '' })).toBe(false);
     expect(canHandoff({ site: 'https://client.com', emails: 'a@client.com, a@client' })).toBe(false);
   });

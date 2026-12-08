@@ -1,3 +1,4 @@
+import { originOfAddress } from '../../../packages/site-text/src/address';
 import { OrgAction, can, isOrgRole } from '../../../src/lib/org-roles';
 import { AccountState } from '../messages';
 import { Code, type HandoffFacts } from '../host/handoff-types';
@@ -63,7 +64,7 @@ export function parseEmails(raw: string): { valid: string[]; invalid: string[] }
   return { valid, invalid };
 }
 
-const validSite = (site: string): boolean => /^https?:\/\/[^\s/]+\.[^\s/]+/.test(site.trim());
+const validSite = (site: string): boolean => originOfAddress(site) !== null;
 
 type Target = Pick<Handoff, 'site' | 'emails'>;
 

@@ -1,3 +1,4 @@
+import { originOfAddress } from '../../../../packages/site-text/src/address';
 import { can, OrgAction, type OrgRole } from '../../../../src/lib/org-roles';
 import { planCode } from './code-plan';
 import { detectSite } from './site-detect';
@@ -40,17 +41,7 @@ export type Outcome = { studio: string | null };
 type Report = (report: StepReport) => void;
 
 const NO_SITE = 'Type the address of the live site';
-const BAD_SITE = 'That is not a site address. Use https://example.com';
-
-const originOf = (value: string): string | null => {
-  try {
-    const url = new URL(value.trim());
-
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null;
-  } catch {
-    return null;
-  }
-};
+const BAD_SITE = 'That is not a site address. Use example.com';
 
 async function targetOf(ports: LocalPorts): Promise<{ repo: string | null; branch: string }> {
   const [remote, remoteHead, current] = await Promise.all([ports.git.remote(), ports.git.remoteHead(), ports.git.branch()]);
@@ -147,7 +138,7 @@ async function steps(ports: InvitePorts, input: InviteInput, report: Report): Pr
   report({ step: Step.Project, result: Result.Done, text: `${repo}, branch ${branch}` });
 
   const typed = input.site?.trim();
-  const origin = typed ? originOf(typed) : await detectSite(ports.files);
+  const origin = typed ? originOfAddress(typed) : await detectSite(ports.files);
   if (!origin) {
     report({ step: Step.Site, result: Result.Failed, text: typed ? BAD_SITE : NO_SITE });
 

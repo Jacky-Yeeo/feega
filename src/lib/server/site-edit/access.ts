@@ -6,7 +6,8 @@ import type { Editor } from '@feega/site-text/service';
 import { Http } from './handlers';
 import { hubForOrg } from './live-hub';
 import type { SiteHub } from './repo-port';
-import { ORIGIN, sitesOf, type OrgSite } from './sites';
+import { originOfAddress, sameSite } from '@feega/site-text/address';
+import { sitesOf, type OrgSite } from './sites';
 
 export const NOT_REGISTERED = 'This site is not registered for your team. Ask your agency to add it';
 
@@ -47,11 +48,12 @@ export async function openSite(request: Request, origin: unknown): Promise<{ stu
     return { error: opened.error };
   }
   const { supabase, user } = opened.call;
-  if (typeof origin !== 'string' || !ORIGIN.test(origin)) {
+  const wanted = originOfAddress(origin);
+  if (!wanted) {
     return { error: refusal(Http.BadRequest, 'origin is required') };
   }
   const { sites, roles } = await usableSites(supabase, user.id);
-  const site = sites.find((candidate) => candidate.origin === origin);
+  const site = sites.find((candidate) => sameSite(candidate.origin, wanted));
   if (!site) {
     return { error: refusal(Http.Forbidden, NOT_REGISTERED, { registered: false }) };
   }
