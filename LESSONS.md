@@ -1820,3 +1820,11 @@ Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppu
 ## Another person's publish leaves your fields on the old text
 
 **Signal:** after a teammate publishes, your next edit of the same field is refused as not publishable. **Move:** a publish keeps the draft row as `published`, and every open panel rebases the field to that text (`publishedBy` in `packages/cms-ui/src/model.ts`).
+
+## A local Supabase from the CLI cannot take the migrations as they are
+
+**Signal:** `db-migrate` stops at `relation "realtime.messages" does not exist`, then at `stripe.subscriptions`. **Move:** start the stack with `realtime` off and its own `project_id` and ports, create the `realtime.messages` and `topic()` stubs as `supabase_admin` and the `stripe` stub tables from `scripts/billing-rls-harness.mjs`, then run `db-migrate`. `scripts/invite-client-e2e.mjs` refuses any non-local database.
+
+## The editor webview breaks on a message kind its handler table lacks
+
+**Signal:** a new `ToView` kind makes every later handler silently stop in the browser, and the dialog waits forever. **Move:** `handlers` in `App.svelte` is a table over every `ToView` kind: add a row for each new kind, even when another component listens.

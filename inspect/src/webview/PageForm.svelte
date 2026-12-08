@@ -26,7 +26,7 @@
     onpicture?: (item: FormItem, src: string) => void;
   };
 
-  let { title, lead = 'Edit the text and pictures of this page. Changes save as you go.', sections, base, ready, uploads, onset, onsrc, onalt, onupload, trailOf = () => null, peers = [], agents = [], now = Date.now(), ontyping = () => undefined, onpicture = () => undefined }: Props = $props();
+  let { title, lead = 'Edit the text and pictures of this page. Changes save as a draft until you Publish.', sections, base, ready, uploads, onset, onsrc, onalt, onupload, trailOf = () => null, peers = [], agents = [], now = Date.now(), ontyping = () => undefined, onpicture = () => undefined }: Props = $props();
 
   let drafts = $state<Record<string, string>>({});
   let choosing = $state<string | null>(null);

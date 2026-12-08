@@ -42,6 +42,7 @@
   import Attributes from './Attributes.svelte';
   import DataPanel from './DataPanel.svelte';
   import CollectionsBar from './CollectionsBar.svelte';
+  import InviteClient from './InviteClient.svelte';
   import DataEmpty from './DataEmpty.svelte';
   import { highlightSelector } from './data-view';
   import { changeKey, type Change as DataChange, type Outcomes as DataOutcomes } from './data-edit';
@@ -587,6 +588,7 @@
   let cmsAt = $state<CmsSelection>({ kind: CollectionKind.Pages, route: '/' });
   let previewChoice = $state<PreviewChoice>({});
   let cmsLeftClosed = $state(false);
+  let inviteOpen = $state(false);
   let previewWidth = $state(0);
   let previewSizing = $state<{ x: number; width: number } | null>(null);
   let changesOpen = $state(false);
@@ -1375,6 +1377,9 @@
     [ToView.DataList]: (m) => takeViews(m.views),
     [ToView.DataResult]: (m) => ((dataResults = { ...dataResults, [m.result.id]: m.result }), (dataBusy = false)),
     [ToView.DataWritten]: (m) => (dataOutcomes = { ...dataOutcomes, [changeKey(m.key, m.column)]: { ok: m.ok, reason: m.reason } }, m.ok && noteWritten(m.id, m.column)),
+    [ToView.InvitePrepared]: () => undefined,
+    [ToView.InviteStep]: () => undefined,
+    [ToView.InviteDone]: () => undefined,
     [ToView.ContentSaved]: (m) => (m.ok ? m.note && showToast(m.note) : (showToast(m.reason ?? ''), restorePreview(m.id))),
     [ToView.ContentProbed]: (m) => (probes.get(m.id)?.(m.probe), probes.delete(m.id)),
     [ToView.Motion]: (m) => (motion.model = m.model),
@@ -2542,6 +2547,7 @@
           {/if}
         </div>
       {/if}
+      <InviteClient open={inviteOpen} onclose={() => (inviteOpen = false)} />
       {#if appChoices}<AppPicker apps={appChoices.apps} current={appChoices.current} onpick={(app) => toHost({ kind: ToHost.PickApp, app })} onclose={() => (appChoices = null)} />{/if}
       {#if revertNeeds}<RevertDialog needs={revertNeeds} onconfirm={(id) => (toHost({ kind: ToHost.RevertThrough, id }), (revertNeeds = null))} oncancel={() => (revertNeeds = null)} />{/if}
       {#if libraryOpen}<LibraryDialog items={libraryItems} canInsert={!!libraryAt} oninsert={insertPicked} onlink={(link) => external.link(link)} onclose={() => (libraryOpen = false)} />{/if}
@@ -2717,6 +2723,7 @@
     <div class="cms-main" data-testid="cms-main">
       <div class="cms-bar">
         <span class="spacer"></span>
+        {#if role !== Role.Client}<button type="button" class="chip" data-testid="invite-client" onclick={() => (inviteOpen = true)}>Invite client</button>{/if}
         <button type="button" class="chip" class:on={changesOpen} aria-expanded={changesOpen} data-testid="changes-toggle" onclick={() => (changesOpen = !changesOpen)}>Changes{#if changeCount}<span class="chip-count">{changeCount}</span>{/if}</button>
         {#if contentState?.team}<ScheduleBox disabled={(contentState?.changed.length ?? 0) === 0} onschedule={(runAt) => toHost({ kind: ToHost.ContentSchedule, runAt })} />{/if}
         {#if look.finish}<button type="button" class="publish" data-action="finish" data-testid="cms-finish" disabled={(role === Role.Client || contentState?.team ? (contentState?.changed.length ?? 0) === 0 : entries.length === 0) || finished} onclick={finishContent}>{finished ? 'Sent for review' : look.finish}</button>{/if}

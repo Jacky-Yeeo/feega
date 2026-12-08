@@ -19,6 +19,7 @@
     "test:credit-expiry": "node scripts/credit-expiry-harness.mjs",
     "test:seat-billing": "node scripts/seat-billing-harness.mjs",
     "test:billing-rls": "node scripts/billing-rls-harness.mjs",
+    "test:invite-client": "node scripts/invite-client-e2e.mjs",
     "sandbox:base": "node --env-file=.env node_modules/.bin/vite-node scripts/sandbox-base.ts",
     "db:types": "supabase gen types typescript --project-id klnswzhhgrqvbfjzioul > src/lib/database.types.ts"
   },

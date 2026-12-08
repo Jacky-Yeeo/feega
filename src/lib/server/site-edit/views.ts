@@ -6,6 +6,7 @@ import { pinnedPg, realPg, type PgPort } from '../../../../inspect/src/host/data
 import { csvRows, markdownRow } from '../../../../inspect/src/host/data/source-files';
 import type { HttpPort } from '../../../../inspect/src/host/data/source-http';
 import { readSource } from '../../../../inspect/src/host/data/sources';
+import { envNamesOf } from '../../../../inspect/src/host/data/view-env';
 import { parseView } from '../../../../inspect/src/host/data/view-spec';
 import { cellOf } from '../../../../inspect/src/host/data/cells';
 import { HostPolicy, policyOf, publicAddress, type Fetch, type Lookup } from './live-page';
@@ -29,18 +30,7 @@ const SAFE_PATH = /^(?!\/)(?!.*(^|\/)\.\.(\/|$))[^\0]+$/;
 export type Loaded = { id: string; spec: ViewSpec } | { id: string; problem: string };
 
 
-export function envNamesOf(spec: ViewSpec): string[] {
-  const source: SourceSpec = spec.source;
-  if (source.kind === SourceKind.Postgres) {
-    return [source.urlEnv];
-  }
-  if (source.kind !== SourceKind.Http) {
-    return [];
-  }
-  const text = [source.url, ...Object.values(source.headers)].join('\n');
-
-  return [...new Set([...text.matchAll(PLACEHOLDER)].map((match) => match[1]))];
-}
+export { envNamesOf };
 
 export async function loadViews(hub: SiteHub, site: Site): Promise<Loaded[]> {
   const head = await hub.headOf(site.repo, site.branch);
