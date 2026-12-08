@@ -205,7 +205,7 @@ describe('prepareInvite', () => {
   it('reports what the form needs', async () => {
     const { ports } = setup({ files: { ...ASTRO, '.feega/views/o.json': VIEW } });
 
-    expect(await prepareInvite(ports)).toEqual({ repo: 'acme/site', branch: 'main', site: 'https://client.com', keyNames: ['API_TOKEN'], role: 'admin' });
+    expect(await prepareInvite(ports)).toEqual({ repo: 'acme/site', branch: 'main', site: 'https://client.com', keyNames: ['API_TOKEN'] });
   });
 
   it('leaves the site empty when none is detected', async () => {

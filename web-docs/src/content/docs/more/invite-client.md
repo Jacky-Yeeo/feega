@@ -51,3 +51,14 @@ If a header already sets another `frame-ancestors`, Feega leaves it alone and te
 | Ready | "Your client can edit this site", **Open in Studio**, and **Invite someone else** by email. |
 
 Signed out, the menu says "Sign in to hand this site off to a client." The editor works without an account. Only owners and admins hand a site off; everyone else sees "Ask a team admin to hand this site off."
+
+## If something goes wrong
+
+The dialog opens at once with what it read from your project. Feega checks your account while you type.
+
+| Message | What to do |
+|---|---|
+| Can't reach Feega right now | Try again in a moment. Your project is untouched. |
+| Client invites aren't available on this Feega server yet | Nothing to do. The server has not shipped Studio yet. |
+| Sign in to invite a client | Press **Sign in**, then **I have signed in**. |
+| This project has no GitHub remote | Push the project to GitHub, then open Invite client again. |

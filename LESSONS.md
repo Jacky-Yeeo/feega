@@ -1831,4 +1831,4 @@ Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppu
 
 ## The invite dialog waits forever when a host call never answers
 
-**Signal:** "Invite client" stays on "Reading this project" with no error. **Move:** every account call in `invite-host.ts` goes through `within(stepMs, ...)` and every failure posts a problem or a failed step; the dialog also gives up after `PREPARE_LIMIT_MS` and offers Try again. A new host step that awaits the network needs the same guard.
+**Signal:** "Invite client" stays on "Reading this project" with no error. **Move:** the form renders from local reads at once; the account call runs after it and posts `InviteAccountState`. Every account failure is a `Problem` in `invite-problems.ts` (one rule table: message and action); `invite-api.ts` types 404 on `/site-edit/*` as `NotAvailable` (production lacks those routes until Studio ships). A new host step that awaits the network goes through `within(stepMs, ...)` and a `Problem`.

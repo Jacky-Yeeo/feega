@@ -1,8 +1,7 @@
+import { Problem, RULES } from '../host/invite/invite-problems';
 import { Result, Step, type Prepared, type StepReport } from '../host/invite/invite-types';
 
 export const PREPARE_LIMIT_MS = 30_000;
-
-export const NO_REPLY = 'The editor did not answer. Reload the window and try again';
 
 export const KEYS_COPY = 'These keys are uploaded encrypted. Your client will never see them.';
 
@@ -33,3 +32,7 @@ export function withStep(steps: StepReport[], next: StepReport): StepReport[] {
 }
 
 export const canSubmit = (input: { email: string; site: string }, prepared: Prepared): boolean => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(input.email.trim()) && input.site.trim() !== '' && prepared.repo !== null;
+
+export const NO_REPLY = RULES[Problem.Unreadable].message;
+
+export const blockedBy = (prepared: Prepared): string | null => (prepared.repo === null ? RULES[Problem.NoRemote].message : null);

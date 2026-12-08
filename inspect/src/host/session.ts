@@ -626,6 +626,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     write: async (edit) => agentWrote(edit.path, edit.content, INVITE_AGENT).then(() => ({ ok: true as const }), (error: Error) => ({ ok: false as const, reason: error.message })),
     openExternal: platform.openExternal,
     prepared: (state, problem) => post({ kind: ToView.InvitePrepared, state, problem }),
+    account: (account) => post({ kind: ToView.InviteAccountState, account }),
     step: (report) => post({ kind: ToView.InviteStep, report }),
     done: (studio) => post({ kind: ToView.InviteDone, studio })
   });
@@ -1324,6 +1325,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.ShareRole]: (m) => sharing.setRole(m.userId, m.role),
     [ToHost.InvitePrepare]: invite.prepare,
     [ToHost.HandoffFacts]: async () => post({ kind: ToView.HandoffFacts, facts: await handoffNow() }),
+    [ToHost.InviteAccount]: invite.account,
     [ToHost.InviteRun]: (m) => invite.run({ email: m.email, site: m.site, uploadKeys: m.uploadKeys }),
     [ToHost.Content]: (m) => contentNow().handle(m),
     [ToHost.ContentSet]: (m) => contentNow().handle(m),

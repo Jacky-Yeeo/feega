@@ -3,6 +3,7 @@ import { planCode } from './code-plan';
 import { detectSite } from './site-detect';
 import type { Files } from './files';
 import { branchOf, keyNamesOf, keyValues, repoOfRemote } from './project-facts';
+import { Problem, RULES } from './invite-problems';
 import { Result, Step, type Prepared, type StepReport } from './invite-types';
 import type { Edit } from './snippet-edit';
 
@@ -30,13 +31,14 @@ export type InvitePorts = {
   };
 };
 
+type LocalPorts = Pick<InvitePorts, 'files' | 'git'>;
+
 export type InviteInput = { email: string; site?: string; uploadKeys: boolean };
 
 export type Outcome = { studio: string | null };
 
 type Report = (report: StepReport) => void;
 
-const NO_REMOTE = 'This project has no GitHub remote. Push it to GitHub first';
 const NO_SITE = 'Type the address of the live site';
 const BAD_SITE = 'That is not a site address. Use https://example.com';
 
@@ -50,16 +52,16 @@ const originOf = (value: string): string | null => {
   }
 };
 
-async function targetOf(ports: InvitePorts): Promise<{ repo: string | null; branch: string }> {
+async function targetOf(ports: LocalPorts): Promise<{ repo: string | null; branch: string }> {
   const [remote, remoteHead, current] = await Promise.all([ports.git.remote(), ports.git.remoteHead(), ports.git.branch()]);
 
   return { repo: remote ? repoOfRemote(remote) : null, branch: branchOf({ remoteHead, current }) };
 }
 
-export async function prepareInvite(ports: InvitePorts): Promise<Prepared> {
-  const [target, site, keyNames, status] = await Promise.all([targetOf(ports), detectSite(ports.files), keyNamesOf(ports.files), ports.cloud.status()]);
+export async function prepareInvite(ports: LocalPorts): Promise<Prepared> {
+  const [target, site, keyNames] = await Promise.all([targetOf(ports), detectSite(ports.files), keyNamesOf(ports.files)]);
 
-  return { ...target, site, keyNames, role: status.role };
+  return { ...target, site, keyNames };
 }
 
 async function installCode(ports: InvitePorts, report: Report): Promise<boolean> {
@@ -124,7 +126,7 @@ async function steps(ports: InvitePorts, input: InviteInput, report: Report): Pr
   const stop: Outcome = { studio: null };
   const { repo, branch } = await targetOf(ports);
   if (!repo) {
-    report({ step: Step.Project, result: Result.Failed, text: NO_REMOTE });
+    report({ step: Step.Project, result: Result.Failed, text: RULES[Problem.NoRemote].message });
 
     return stop;
   }

@@ -1,3 +1,4 @@
+import { InviteProblem, Problem } from './invite-problems';
 import type { AdminRequest, SiteTarget, TeamStatus } from './invite-run';
 
 type Call = <T>(verb: string, path: string, body?: unknown) => Promise<T>;
@@ -15,9 +16,43 @@ export type InviteApi = {
 
 const CONNECT_PATH = '/api/cloud/github?next=%2Fapp%2Fstudios';
 const CONTENT_EDITOR = 'content_editor';
+const SITE_EDIT_PREFIX = '/site-edit';
+const NOT_SIGNED_IN = 'not-signed-in';
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_NOT_FOUND = 404;
+const HTTP_SERVER_ERROR = 500;
 const ALREADY = new Set(['already_invited', 'already_member']);
 
-export function inviteApi(call: Call, base: string): InviteApi {
+function problemOf(error: unknown, path: string): InviteProblem | null {
+  const { status, failure } = error as { status?: number; failure?: string };
+  if (error instanceof InviteProblem) {
+    return error;
+  }
+  if (failure === NOT_SIGNED_IN) {
+    return new InviteProblem(Problem.SignedOut);
+  }
+  if (status === undefined) {
+    return new InviteProblem(Problem.Unreachable);
+  }
+  if (status === HTTP_NOT_FOUND && path.startsWith(SITE_EDIT_PREFIX)) {
+    return new InviteProblem(Problem.NotAvailable);
+  }
+  if (status === HTTP_UNAUTHORIZED) {
+    return new InviteProblem(Problem.SignedOut);
+  }
+
+  return status >= HTTP_SERVER_ERROR ? new InviteProblem(Problem.Unreachable) : null;
+}
+
+export function inviteApi(send: Call, base: string): InviteApi {
+  const call: Call = async (verb, path, body) => {
+    try {
+      return await send(verb, path, body);
+    } catch (error) {
+      throw problemOf(error, path) ?? error;
+    }
+  };
+
   return {
     status: async () => {
       const { orgId, role, github } = await call<TeamStatus>('GET', '/site-edit/invite-status');

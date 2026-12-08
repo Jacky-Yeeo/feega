@@ -1384,6 +1384,7 @@
     [ToView.DataResult]: (m) => ((dataResults = { ...dataResults, [m.result.id]: m.result }), (dataBusy = false)),
     [ToView.DataWritten]: (m) => (dataOutcomes = { ...dataOutcomes, [changeKey(m.key, m.column)]: { ok: m.ok, reason: m.reason } }, m.ok && noteWritten(m.id, m.column)),
     [ToView.InvitePrepared]: () => undefined,
+    [ToView.InviteAccountState]: () => undefined,
     [ToView.InviteStep]: () => undefined,
     [ToView.InviteDone]: () => undefined,
     [ToView.HandoffFacts]: (m) => (handoffFacts = m.facts),

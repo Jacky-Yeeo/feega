@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Result, Step, type Prepared } from '../host/invite/invite-run';
-import { canSubmit, withStep } from './invite-view';
+import { blockedBy, canSubmit, withStep } from './invite-view';
 
-const prepared = (over: Partial<Prepared> = {}): Prepared => ({ repo: 'acme/site', branch: 'main', site: 'https://client.com', keyNames: [], role: 'admin', ...over });
+const prepared = (over: Partial<Prepared> = {}): Prepared => ({ repo: 'acme/site', branch: 'main', site: 'https://client.com', keyNames: [], ...over });
 
 describe('withStep', () => {
   it('keeps the steps in flow order and replaces a step reported again', () => {
@@ -24,5 +24,12 @@ describe('canSubmit', () => {
 
   it('is closed without a GitHub remote', () => {
     expect(canSubmit({ email: 'bea@client.com', site: 'https://client.com' }, prepared({ repo: null }))).toBe(false);
+  });
+});
+
+describe('blockedBy', () => {
+  it('explains a missing remote and how to fix it', () => {
+    expect(blockedBy(prepared({ repo: null }))).toContain('Push it to GitHub');
+    expect(blockedBy(prepared())).toBeNull();
   });
 });

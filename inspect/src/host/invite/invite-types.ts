@@ -18,4 +18,4 @@ export enum Result {
 
 export type StepReport = { step: Step; result: Result; text: string };
 
-export type Prepared = { repo: string | null; branch: string; site: string | null; keyNames: string[]; role: string };
+export type Prepared = { repo: string | null; branch: string; site: string | null; keyNames: string[] };
