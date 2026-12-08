@@ -29,8 +29,14 @@ describe('dashboardGateFor', () => {
     expect(dashboardGateFor(new URL('https://oh.feega.app/app'))).toBe('/login?next=%2Fapp');
   });
 
+  it('sends a signed-out visitor of Studio to login and back to the same site', () => {
+    expect(dashboardGateFor(new URL('https://oh.feega.app/studio/northwind'))).toBe('/login?next=%2Fstudio%2Fnorthwind');
+    expect(dashboardGateFor(new URL('https://oh.feega.app/studio'))).toBe('/login?next=%2Fstudio');
+  });
+
   it('lets every other page through', () => {
     expect(dashboardGateFor(new URL('https://oh.feega.app/apples'))).toBeNull();
+    expect(dashboardGateFor(new URL('https://oh.feega.app/studios'))).toBeNull();
     expect(dashboardGateFor(new URL('https://oh.feega.app/login'))).toBeNull();
   });
 });

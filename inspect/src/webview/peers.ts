@@ -1,7 +1,7 @@
 import type { Present } from '../../../packages/share-protocol/src/frame';
 import type { Source } from '../messages';
 
-export const PEER_COLOURS = ['#e5484d', '#f76b15', '#d6a100', '#30a46c', '#0091ff', '#8e4ec6', '#d6409f', '#00a2c7'];
+export const PEER_COLOURS = ['#e5484d', '#f76b15', '#d6a100', '#30a46c', '#0091ff', '#ff5100', '#1f5fff', '#00a2c7'];
 
 const PEER_SLOT_PREFIX = 'peer:';
 const SOURCE_TEXT = /^(.+):(\d+):(\d+)$/;

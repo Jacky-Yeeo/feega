@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import StudioBar from '@feega/cms-ui/StudioBar.svelte';
   import { apiCall, viewerSession } from '$lib/api/client';
+  import { loginPathFor } from '$lib/return-path';
 
   type Site = { origin: string; slug: string };
 
@@ -15,7 +16,7 @@
     void viewerSession().then((session) => (email = session?.user.email));
     const { status, body } = await apiCall<{ sites: Site[] }>('/api/v1/site-edit/sites');
     if (status === UNAUTHORIZED) {
-      await goto('/login');
+      await goto(loginPathFor(new URL(location.href)));
       return;
     }
     sites = body.sites ?? [];

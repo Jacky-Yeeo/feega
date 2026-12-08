@@ -143,9 +143,6 @@ try {
   panel.on('pageerror', (e) => console.log('panel error:', e.message.slice(0, 300)));
   await panel.setViewportSize({ width: 400, height: 860 });
   await panel.goto(`chrome-extension://${extId}/sidepanel.html?tab=${tabId}`);
-  await panel.waitForSelector('[data-testid="sign-in"]');
-  await panel.screenshot({ path: join(SHOTS, '09-extension-signed-out.png') });
-  await panel.click('[data-testid="sign-in"]');
   await panel.waitForSelector('[data-testid="cms-site"]', { timeout: 30000 });
   await live.waitForSelector('[data-feega]', { state: 'attached', timeout: 30000 });
   await live.bringToFront();

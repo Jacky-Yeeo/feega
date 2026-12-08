@@ -13,16 +13,15 @@ type Entry = { field: OverlayField; el: HTMLElement; nth: number };
 
 const MARK = 'data-feega';
 const ACTIVE = 'data-feega-active';
-const ACCENT = '#ff5a1f';
+const ACCENT = '#ff5100';
 const GREY = '#8a8a8a';
 const OBSERVE = { childList: true, subtree: true, characterData: true };
 
 const STYLE = `
-[${MARK}="${Verdict.Editable}"], [${MARK}="${Verdict.Shared}"] { outline: 1px dashed ${ACCENT}99; outline-offset: 2px; cursor: pointer; }
-[${MARK}="${Verdict.Shared}"] { outline-style: dotted; }
-[${MARK}="${Verdict.Editable}"]:hover, [${MARK}="${Verdict.Shared}"]:hover { outline: 2px solid ${ACCENT}; }
-[${MARK}="${Verdict.Locked}"]:hover { outline: 1px dashed ${GREY}; outline-offset: 2px; cursor: not-allowed; }
-[${ACTIVE}] { outline: 2px solid ${ACCENT} !important; outline-offset: 3px; background: ${ACCENT}1f; }
+[${MARK}="${Verdict.Editable}"], [${MARK}="${Verdict.Shared}"] { cursor: pointer; }
+[${MARK}="${Verdict.Editable}"]:hover, [${MARK}="${Verdict.Shared}"]:hover { outline: 2px solid ${ACCENT}; outline-offset: 2px; }
+[${MARK}="${Verdict.Locked}"]:hover { outline: 1px solid ${GREY}; outline-offset: 2px; cursor: not-allowed; }
+[${ACTIVE}] { outline: 2px solid ${ACCENT} !important; outline-offset: 3px; }
 `;
 
 const TEXT_NODE = 3;
