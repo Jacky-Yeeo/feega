@@ -65,10 +65,17 @@ describe('wake', () => {
     expect(await run()).toMatchObject({ ready: true, appDown: 'feega: this repository holds 9 apps: choose one' });
   });
 
+  it('returns the apps to choose from when the host found several', async () => {
+    const apps = [{ dir: 'apps/web', framework: 'next' }];
+    const { run } = rig([{ phase: Phase.Awake, failure: null, appDown: 'feega: this repository holds 2 apps: choose one', apps }]);
+
+    expect(await run()).toMatchObject({ apps });
+  });
+
   it('returns at once when the project is awake and the host answers', async () => {
     const { run, sandbox, clock } = rig([view(Phase.Awake)]);
 
-    expect(await run()).toEqual({ ready: true, waitedMs: 0, paused: null, appDown: null });
+    expect(await run()).toEqual({ ready: true, waitedMs: 0, paused: null, appDown: null, apps: [] });
     expect(sandbox.open).not.toHaveBeenCalled();
     expect(clock.sleep).not.toHaveBeenCalled();
   });
@@ -78,7 +85,7 @@ describe('wake', () => {
 
     const woke = await run();
 
-    expect(woke).toEqual({ ready: true, waitedMs: POLL_MS * 3, paused: null, appDown: null });
+    expect(woke).toEqual({ ready: true, waitedMs: POLL_MS * 3, paused: null, appDown: null, apps: [] });
     expect(sandbox.open).toHaveBeenCalledTimes(1);
     expect(clock.sleep).toHaveBeenCalledWith(POLL_MS);
   });

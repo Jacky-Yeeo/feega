@@ -1,6 +1,7 @@
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { AskKind, HOME_ROUTE, Level, ROOT_PATH, SUMMARY_MAX_CHARS, SayKind, Viewport, levelAllows, type AskArgs } from '../../../../packages/share-protocol/src/ask';
+import type { AppChoice } from '../../../../packages/share-protocol/src/apps';
 import { Access } from '../../../../packages/share-protocol/src/file-path';
 import { AuditResult, Phase, ProjectSandbox, Surface, ToolRefusal, type Caller, type Landed, type McpPorts, type ProjectInfo, type ProjectListing } from './ports';
 import { MAX_READ_CHARS, READS_FEEGA, WRITES_FEEGA, json, mustEdit, pathOf, projectField, projectOf, replaced, text, type Outcome, type Tool } from './tool-kit';
@@ -106,10 +107,12 @@ const waitedText = (waitedMs: number) => (waitedMs < MS_PER_S ? 'it was already 
 
 const pausedText = (paused: string | null) => (paused ? ` To make room Feega paused ${paused}, and told the user.` : '');
 
-const appDownText = (appDown: string | null) => (appDown ? ` The app is NOT running, so there is no preview: ${appDown} Tell the user why; the files can still be read and edited.` : '');
+const appsText = (apps: AppChoice[]) => (apps.length ? ` Choose one of ${apps.map(({ dir, framework }) => `${dir} (${framework})`).join(', ')}, ask the user which if it is not obvious, then call feega_open again with app set to its folder.` : '');
 
-const READY_TEXT = (name: string, woke: { waitedMs: number; paused: string | null; appDown: string | null }) =>
-  `${name} is ready (${waitedText(woke.waitedMs)}).${pausedText(woke.paused)}${appDownText(woke.appDown)} Next: call feega_context to see which page and element the user is on, tell the user what you are about to do with feega_say (kind note), then use feega_search or feega_list_files to find the code.`;
+const appDownText = (appDown: string | null, apps: AppChoice[]) => (appDown ? ` The app is NOT running, so there is no preview: ${appDown}${appsText(apps)} Tell the user why; the files can still be read and edited.` : '');
+
+const READY_TEXT = (name: string, woke: { waitedMs: number; paused: string | null; appDown: string | null; apps: AppChoice[] }) =>
+  `${name} is ready (${waitedText(woke.waitedMs)}).${pausedText(woke.paused)}${appDownText(woke.appDown, woke.apps)} Next: call feega_context to see which page and element the user is on, tell the user what you are about to do with feega_say (kind note), then use feega_search or feega_list_files to find the code.`;
 
 const STILL_WAKING = (name: string) => `${name} is still waking. Call feega_open again to keep waiting.`;
 
@@ -143,7 +146,7 @@ const OPEN: ProjectTool = {
   hints: WRITES_FEEGA,
   level: Level.Write,
   description:
-    'Wakes the project\'s Cloud sandbox and waits until it is ready, up to 90 seconds. Call this FIRST for any task on a project, before every other feega_ tool: a sleeping project answers nothing. If it says the project is still waking, call it again. When it is ready, call feega_context to see where the user is, then tell the user your plan with feega_say.',
+    'Wakes the project\'s Cloud sandbox and waits until it is ready, up to 90 seconds. Call this FIRST for any task on a project, before every other feega_ tool: a sleeping project answers nothing. If it says the project is still waking, call it again. If the repository holds several apps and none is running, it lists them: call it again with app set to the folder of the one to open. When it is ready, call feega_context to see where the user is, then tell the user your plan with feega_say.',
   input: { app: z.string().optional().describe('The folder of one app, e.g. apps/web, when the repository holds several. Leave it out to keep the one already open.') },
   act: async ({ ports, caller, project }, { app }: { app?: string }) => {
     const woke = await wake(ports, project, caller, app);

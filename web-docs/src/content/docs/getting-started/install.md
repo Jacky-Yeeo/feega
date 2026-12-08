@@ -52,7 +52,7 @@ npx feega [dir] [--open | --dashboard] [--port N] [--no-open]
 
 | Option | Meaning |
 |---|---|
-| `dir` | The app folder. Default: the current one, or the one app found up to three levels below it. Giving it skips the question. With several apps inside and no terminal, Feega lists `npx feega ./apps/web` for each. |
+| `dir` | The app folder. Default: the current one, or the one app found up to three levels below it. Giving it skips the question. With several apps inside, the editor lists them (name, folder, framework) and starts the one you click; the choice is remembered for the repository, and **Choose app…** in the server menu switches it. |
 | `--open`, `--yes`, `-y` | Open the project without asking. |
 | `--dashboard` | Open the Feega dashboard without asking. |
 | `--port N` | Port of the editor. Default: a free one. |

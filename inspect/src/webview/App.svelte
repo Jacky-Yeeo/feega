@@ -84,6 +84,8 @@
   import type { Team } from '../host/teams';
   import PluginBrowser from './PluginBrowser.svelte';
   import RevertDialog from './RevertDialog.svelte';
+  import AppPicker from './AppPicker.svelte';
+  import type { AppOffer } from '../host/app-offers';
   import AddRow from './AddRow.svelte';
   import { cardsOf } from './plugin-browser';
   import OnboardingDialog from './Onboarding.svelte';
@@ -103,7 +105,7 @@
   import { controlsOf, variantsOf, type PropControl, type PropValue } from './prop-controls';
   import { FocusMode } from './page-bridge';
   import { FocusKey, Scheme, View, focusKeyOf, focusOf, REAL_SIZE, rowFocus, allWaysOf, appliesOf, extraThemesOf, schemeAppliesOf, shownSchemeOf, canvasSchemeOf, snapshotNoticeOf, stepZoom, themeOfScheme, wheelFactor, type Focus } from './focus';
-  import { guessedOnly, hasSourceInfo } from './source-info';
+  import { guessedOnly, hasSourceInfo, matchedByText } from './source-info';
   import ChangesList from './ChangesList.svelte';
   import DeviceBar from './DeviceBar.svelte';
   import DeviceChrome from './DeviceChrome.svelte';
@@ -172,7 +174,7 @@
   import { cloudAgent, cloudAgentHeard } from './cloud-agent-state.svelte';
   import { browserAlerts, desktopBridge } from './alerts';
   import { BRIDGE_GRACE_MS, PREVIEW_STALL_MS, emptyText, loadedPage, Preview, previewOf, stallCause } from './preview-load';
-  import { clickMiss, noticeOf } from '../source-missing';
+  import { MATCHED_NOTICE, clickMiss, noticeOf } from '../source-missing';
   import { answerAsk, fileAsker } from './agent-ask';
   import { ai, aiHeard } from './ai-state.svelte';
   import { gitHeard } from './git-state.svelte';
@@ -699,7 +701,8 @@
   });
   const guessed = $derived(guessedOnly(layers));
   const attachedGuess = $derived(guessed && Boolean(serverInfo?.attached));
-  const noSource = $derived(bridged && graceOver && !hasSourceInfo(layers) && (attachedGuess || !guessed));
+  const matchedGuess = $derived(matchedByText(guessed, serverInfo));
+  const noSource = $derived(bridged && graceOver && !hasSourceInfo(layers) && (attachedGuess || matchedGuess || !guessed));
   $effect(() => toHost({ kind: ToHost.Tags, guessed }));
   let noSourceReported = false;
   $effect(() => {
@@ -1238,6 +1241,7 @@
   const handlers: { [K in ToView]: (m: Extract<ViewMessage, { kind: K }>) => void } = {
     [ToView.App]: (m) => (restore(m.prefs), (route = m.route ?? route), (start = pageUrlOf(route, m.url)), (url = m.url), (project = m.project), (styling = m.styling), (breakpoints = m.breakpoints), (scales = m.scales), (tabRow = m.tabRow ?? TabRow.Shown), (themes = m.themes), (themeName = stillThere(m.themes.map((t) => t.name), themeName)), showTheme()),
     [ToView.RevertNeeds]: (m) => (revertNeeds = m),
+    [ToView.Apps]: (m) => (appChoices = m.apps.length ? { apps: m.apps, current: m.current } : null),
     [ToView.History]: (m) => ((changes = m.changes), (canUndo = m.canUndo), (canRedo = m.canRedo)),
     [ToView.Settings]: (m) => {
       settings = m.values;
@@ -1735,6 +1739,7 @@
   let addMenu = $state<{ x: number; y: number } | null>(null);
   let pluginsOpen = $state(false);
   let libraryOpen = $state(false);
+  let appChoices = $state<{ apps: AppOffer[]; current: string | null } | null>(null);
   let revertNeeds = $state<Extract<ViewMessage, { kind: ToView.RevertNeeds }> | null>(null);
   let libraryItems = $state<LibraryEntry[]>([]);
 
@@ -2521,6 +2526,7 @@
           {/if}
         </div>
       {/if}
+      {#if appChoices}<AppPicker apps={appChoices.apps} current={appChoices.current} onpick={(app) => toHost({ kind: ToHost.PickApp, app })} onclose={() => (appChoices = null)} />{/if}
       {#if revertNeeds}<RevertDialog needs={revertNeeds} onconfirm={(id) => (toHost({ kind: ToHost.RevertThrough, id }), (revertNeeds = null))} oncancel={() => (revertNeeds = null)} />{/if}
       {#if libraryOpen}<LibraryDialog items={libraryItems} canInsert={!!libraryAt} oninsert={insertPicked} onlink={(link) => external.link(link)} onclose={() => (libraryOpen = false)} />{/if}
       {#if pluginsOpen}<PluginBrowser cards={cardsOf(plugins.rows)} problems={plugins.problems} canInstall={plugins.canInstall} onenable={(id, enabled) => toHost({ kind: ToHost.PluginEnable, id, enabled })} onremove={(id) => toHost({ kind: ToHost.PluginRemove, id })} oninstall={(source) => toHost({ kind: ToHost.PluginInstall, source })} onlink={(link) => external.link(link)} onclose={() => (pluginsOpen = false)} />{/if}
@@ -2544,10 +2550,14 @@
         <div class="layer" class:behind={depth > 0} class:hidden={!layer.visible} style:--y="{layer.y}px" style:--scale={layer.scale} style:z-index={arrived.length - depth} style:--front-h="{frontNoticeHeight}px" bind:clientHeight={null, (h) => (noticeHeights[id] = h)}>
         {#if id === CanvasNotice.NoSource}
           <div class="notice nosource" data-testid="no-source">
-            <span>{noticeOf(serverInfo?.framework ?? null, attachedGuess)}</span>
+            <span>{matchedGuess ? MATCHED_NOTICE : noticeOf(serverInfo?.framework ?? null, attachedGuess)}</span>
             <CloseButton onclose={() => (noSourceDismissed = true)} />
-            <button type="button" class="link" data-action="add-plugin" onclick={() => toHost({ kind: ToHost.AddPlugin })}>Add the Feega plugin</button>
-            <button type="button" class="link" data-action={ServerAction.RestartUnderFeega} onclick={() => toHost({ kind: ToHost.Server, action: ServerAction.RestartUnderFeega })}>Let Feega start the server</button>
+            {#if matchedGuess}
+              <button type="button" class="link" data-action="ask-agent" onclick={() => (tab = Tab.Ai)}>Ask the agent</button>
+            {:else}
+              <button type="button" class="link" data-action="add-plugin" onclick={() => toHost({ kind: ToHost.AddPlugin })}>Add the Feega plugin</button>
+              <button type="button" class="link" data-action={ServerAction.RestartUnderFeega} onclick={() => toHost({ kind: ToHost.Server, action: ServerAction.RestartUnderFeega })}>Let Feega start the server</button>
+            {/if}
           </div>
         {/if}
         {#if id === CanvasNotice.SkillHint}

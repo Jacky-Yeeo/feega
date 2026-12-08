@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayerNode } from '../messages';
-import { guessedOnly, hasSourceInfo } from './source-info';
+import { guessedOnly, hasSourceInfo, matchedByText } from './source-info';
 
 const node = (source: LayerNode['source'], children: LayerNode[] = []): LayerNode => ({ name: 'div', tag: 'div', display: 'block', direction: 'row', source, component: false, count: 1, children });
 
@@ -36,5 +36,20 @@ describe('hasSourceInfo', () => {
 
   it('is true while there are no layers yet, so nothing is claimed early', () => {
     expect(hasSourceInfo([])).toBe(true);
+  });
+});
+
+describe('matchedByText', () => {
+  const started = { attached: false, framework: 'generic' };
+
+  it('is true for guessed layers on a server Feega started that has no framework plugin', () => {
+    expect(matchedByText(true, started)).toBe(true);
+  });
+
+  it('is false for a framework with a plugin, an attached server, or exact sources', () => {
+    expect(matchedByText(true, { attached: false, framework: 'vite' })).toBe(false);
+    expect(matchedByText(true, { attached: true, framework: 'generic' })).toBe(false);
+    expect(matchedByText(false, started)).toBe(false);
+    expect(matchedByText(true, null)).toBe(false);
   });
 });

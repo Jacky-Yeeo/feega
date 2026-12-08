@@ -51,7 +51,7 @@ describe('the phase of a sandbox', () => {
   it('carries why a start failed', async () => {
     const { port } = rig({ statusOf: async () => statusOf(SandboxState.Failed, { failedReason: 'npm install failed' }) });
 
-    expect(await port.status(PROJECT)).toEqual({ phase: Phase.Failed, failure: 'npm install failed', appDown: null, appStarting: false });
+    expect(await port.status(PROJECT)).toEqual({ phase: Phase.Failed, failure: 'npm install failed', appDown: null, appStarting: false, apps: [] });
   });
 
   it('carries that the app is down, with the host reason', async () => {
@@ -59,6 +59,14 @@ describe('the phase of a sandbox', () => {
     const { port } = rig({ statusOf: async () => statusOf(SandboxState.Running, { app }) });
 
     expect(await port.status(PROJECT)).toMatchObject({ phase: Phase.Awake, appDown: 'feega: No dev script' });
+  });
+
+  it('carries the apps the host found when the repository holds several', async () => {
+    const apps = [{ dir: 'apps/web', framework: 'next' }, { dir: 'apps/docs', framework: 'astro' }];
+    const app = { state: 'down' as const, reason: 'feega: this repository holds 2 apps: choose one', apps, env: [] };
+    const { port } = rig({ statusOf: async () => statusOf(SandboxState.Running, { app }) });
+
+    expect(await port.status(PROJECT)).toMatchObject({ apps });
   });
 
   it('says asleep when the engine is not configured', async () => {

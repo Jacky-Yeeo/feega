@@ -27,6 +27,8 @@ export function startupHint(framework: string | null): string {
 
 export const ATTACHED_NOTICE = "Attached to a dev server Feega didn't start: selecting works, editing needs Feega's plugin or Let Feega start it.";
 
+export const MATCHED_NOTICE = 'Elements here are matched to your files by text. Selecting works; edits go through the agent.';
+
 export const noticeOf = (framework: string | null, attachedGuess: boolean): string => (attachedGuess ? ATTACHED_NOTICE : startupHint(framework));
 
 const nextStepOf = (framework: string | null): string => rowOf(framework).nextStep;

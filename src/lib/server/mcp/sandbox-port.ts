@@ -65,7 +65,7 @@ export function sandboxPortOf({ engine, cloud, account, allowance, nameOf, githu
 
       const status = await statusOf(deps, { projectId: project.id });
 
-      return { phase: status.state === null ? Phase.Asleep : PHASE_OF[status.state], failure: status.failedReason ?? status.failedStage, appDown: status.app?.state === 'down' ? (status.app.reason ?? APP_DOWN) : null, appStarting: status.app?.state === 'starting' };
+      return { phase: status.state === null ? Phase.Asleep : PHASE_OF[status.state], failure: status.failedReason ?? status.failedStage, appDown: status.app?.state === 'down' ? (status.app.reason ?? APP_DOWN) : null, appStarting: status.app?.state === 'starting', apps: status.app?.apps ?? [] };
     },
 
     open: async (project, caller, app): Promise<Opening> => {

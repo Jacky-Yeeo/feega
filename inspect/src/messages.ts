@@ -1,4 +1,5 @@
 import type { StartCause } from './host/start-cause';
+import type { AppOffer } from './host/app-offers';
 import type { Audience, Cell, DataResult, DataSummary } from './host/data/data-model';
 import type { MediaAttribute, Placement, Probe } from './host/content/agency-types';
 import type { BlockKind } from './host/content/blocks';
@@ -338,6 +339,7 @@ export enum ToHost {
   PreviewReady = 'preview-ready',
   NoSource = 'no-source',
   PreviewStalled = 'preview-stalled',
+  PickApp = 'pick-app',
   Tags = 'tags',
   Cursor = 'cursor',
   View = 'view',
@@ -478,6 +480,7 @@ export enum ToView {
   Motion = 'motion',
   ClientPreview = 'client-preview-answer',
   App = 'app',
+  Apps = 'apps',
   Status = 'status',
   Edited = 'edited',
   Design = 'design',
@@ -696,6 +699,7 @@ export type HostMessage =
   | { kind: ToHost.PreviewReady }
   | { kind: ToHost.NoSource }
   | { kind: ToHost.PreviewStalled; cause: StartCause }
+  | { kind: ToHost.PickApp; app: string }
   | { kind: ToHost.Tags; guessed: boolean }
   | { kind: ToHost.Cursor; at: Point | null }
   | { kind: ToHost.View; at: ViewState }
@@ -734,6 +738,7 @@ export type Authored = HostMessage & { by?: Author };
 
 export type ViewMessage =
   | { kind: ToView.App; url: string; project: string; styling: Styling; prefs: Prefs | null; route?: string; breakpoints: Breakpoints; themes: Theme[]; scales: Scales | null; tabRow?: TabRow }
+  | { kind: ToView.Apps; apps: AppOffer[]; current: string | null }
   | { kind: ToView.Server; state: ServerState; reason?: string; info?: ServerInfo; reach?: ServerReach }
   | { kind: ToView.Logs; lines: LogLine[]; mode: LogsMode }
   | { kind: ToView.Phase; text: string | null }

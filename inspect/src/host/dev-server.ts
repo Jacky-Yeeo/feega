@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { timeline, timelineModeOf } from './timeline';
 import { access, readFile, readdir } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
-import { basename, join } from 'node:path';
+import { basename, join, posix } from 'node:path';
 import { devProxy } from './dev-proxy';
 import { portsServing, servesWorkspace } from './listener';
 import { Framework, Manager, NodeLine, PlanRefusal, PortPolicy, planFile, runPlan, textsWanted, type Planned, type PlanRefused, type RepoFacts, type RunPlan } from '@feega/dev-run/run-plan';
@@ -32,6 +32,7 @@ import { StartCause } from './start-cause';
 import { LogStream } from './dev-log';
 import { exitReporter, type Exit } from './server-stop';
 import { serveStatic, staticFolderOf } from './static-dev';
+import { stampFile, textStamp } from './html-map';
 
 export { Launch, StartCause };
 
@@ -268,7 +269,7 @@ const planRefused = (planned: PlanRefused): Refused => ({ refused: planned.reaso
 const STATIC_REFUSALS: ReadonlySet<PlanRefusal> = new Set([PlanRefusal.NoPackage, PlanRefusal.NoScript]);
 
 async function staticSite(root: string, folder: string, launcherSource: string, hooks: StartHooks): Promise<Running> {
-  const site = await serveStatic(join(root, folder));
+  const site = await serveStatic(join(root, folder), (page, path) => stampFile(page, posix.join(folder, path)));
   const bridgeDir = join(root, LAUNCHER_DIR);
   await copyLauncher(launcherSource, bridgeDir);
   const proxy = await devProxy(site.url, bridgeDir);
@@ -346,7 +347,7 @@ async function userServer(appRoot: string, launch: Launch, framework: Framework,
 async function attachedTo(url: string, plan: RunPlan, appRoot: string, launcherSource: string): Promise<Running> {
   const bridgeDir = join(appRoot, LAUNCHER_DIR);
   await copyLauncher(launcherSource, bridgeDir);
-  const proxy = await devProxy(url, bridgeDir);
+  const proxy = await devProxy(url, bridgeDir, textStamp(appRoot));
   return { url: proxy.url, upstream: url, plan, launch: LAUNCH[plan.framework], attached: true, pid: null, command: `already running on ${url}`, stop: proxy.close, exited: () => undefined };
 }
 
@@ -488,7 +489,7 @@ async function attempt(root: string, launcherSource: string, hooks: StartHooks, 
     hooks.log(`feega: ${appErrorReport(reply.status, recent)}\n`, LogStream.Err);
   }
   const shown = launch === Launch.Command ? command : launch === Launch.Vite ? 'vite (Feega launcher)' : commandShown(planned.dev, planned.port);
-  const proxy = row.proxied ? await devProxy(ready, bridgeDir) : null;
+  const proxy = row.proxied ? await devProxy(ready, bridgeDir, textStamp(appRoot)) : null;
   const stop = () => (proxy?.close(), stopGroup(child));
   time.done('started');
   return { url: proxy?.url ?? ready, upstream: ready, plan: planned, launch, attached: false, pid: child.pid ?? null, command: shown, stop, exited: exitReporter(child) };

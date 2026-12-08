@@ -23,7 +23,7 @@ describe('a folder of plain pages', () => {
   it('is served as a site when it has no package.json', async () => {
     const out = (await startDev(folder({ 'index.html': '<h1>hi</h1>' }), LAUNCHER, hooks())) as Running;
 
-    expect(await (await fetch(out.upstream)).text()).toBe('<h1>hi</h1>');
+    expect(await (await fetch(out.upstream)).text()).toBe('<h1 data-feega-src="index.html:1:1">hi</h1>');
     expect(out).toMatchObject({ attached: false, pid: null });
     out.stop();
   });
@@ -31,7 +31,7 @@ describe('a folder of plain pages', () => {
   it('is served from src when the project has a package.json with no dev script', async () => {
     const out = (await startDev(folder({ 'package.json': JSON.stringify({ scripts: { build: 'x' } }), 'src/index.html': '<p>src</p>' }), LAUNCHER, hooks())) as Running;
 
-    expect(await (await fetch(out.upstream)).text()).toBe('<p>src</p>');
+    expect(await (await fetch(out.upstream)).text()).toBe('<p data-feega-src="src/index.html:1:1">src</p>');
     out.stop();
   });
 
@@ -39,6 +39,13 @@ describe('a folder of plain pages', () => {
     const out = (await startDev(folder({ 'index.html': '<html><body>hi</body></html>' }), LAUNCHER, hooks())) as Running;
 
     expect(await (await fetch(out.url)).text()).toContain('hi');
+    out.stop();
+  });
+
+  it('stamps each element so the editor can select it and write the edit back to the file', async () => {
+    const out = (await startDev(folder({ 'public/index.html': '<html><body>\n<h1>hi</h1>\n</body></html>' }), LAUNCHER, hooks())) as Running;
+
+    expect(await (await fetch(out.upstream)).text()).toContain('<h1 data-feega-src="public/index.html:2:1">hi</h1>');
     out.stop();
   });
 

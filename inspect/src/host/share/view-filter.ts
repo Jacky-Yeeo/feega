@@ -74,6 +74,7 @@ type Treatment = Show | Filter;
 
 export const VIEW_RULES: Record<ToView, Treatment> = {
   [ToView.App]: toVisitorApp,
+  [ToView.Apps]: Show.Nobody,
   [ToView.Account]: toSelf,
   [ToView.Server]: toVisitorServer,
   [ToView.Preview]: toAuthor,
