@@ -12,7 +12,8 @@ export type PgPort = { run: (url: string, sql: string, params: unknown[], mode: 
 
 export function pinnedConfig(url: string, address: string): pg.ClientConfig {
   const { host, ssl, port, database, ...rest } = parse(url);
-  const encrypted = ssl ? { ssl: { ...(typeof ssl === 'object' ? ssl : {}), servername: host ?? undefined } } : {};
+  const certified = typeof ssl === 'object' ? { ...ssl, cert: ssl.cert ?? undefined } : {};
+  const encrypted = ssl ? { ssl: { ...certified, servername: host ?? undefined } } : {};
 
   return { ...rest, database: database ?? undefined, host: address, port: port ? Number(port) : undefined, ...encrypted };
 }
