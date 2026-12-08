@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import EditorGuide from '../home/EditorGuide.svelte';
-import { GUIDE_FEATURES, GuideId } from '.';
+import { GUIDE_FEATURES, GuideId, SHARED_DOCS_URL } from '.';
 import { FRAGMENTS } from './mock/registry';
 
 const STATIC_DIR = resolve(import.meta.dirname, '../../../../static');
@@ -54,6 +54,11 @@ describe('editor guide', () => {
     it('gives every feature a heading and its description for screen readers', () => {
       expect(body.match(/<h3[ >]/g)).toHaveLength(GUIDE_FEATURES.length);
       GUIDE_FEATURES.forEach((feature) => expect(body, feature.id).toContain(`>${feature.alt}</figcaption>`));
+    });
+
+    it('links the shared components card to its docs page', () => {
+      expect(body).toContain(`href="${SHARED_DOCS_URL}"`);
+      expect(body.match(/data-docs-link/g)).toHaveLength(1);
     });
 
     it('hides the fragments from assistive tech', () => {

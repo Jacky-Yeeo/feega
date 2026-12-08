@@ -3,6 +3,7 @@ import { DOWNLOAD_META, HOME_META, PLUGINS_META, PRICING_META } from './seo';
 import { ICONS_PATH, PLUGINS, PLUGINS_PATH, pluginPage, pluginPath } from './plugins/plugins';
 import { COFFEE_URL, DOWNLOAD_PATH, EDITORS, EXTENSION_PUBLISHED, GITHUB_URL, SITE_URL } from './links';
 import { PRICING_PATH, SITE_PATHS } from './paths';
+import { AGENCIES_META, AGENCIES_PATH } from './agencies';
 import { CLAUDE_CODE_COMMAND, MCP_CLIENT_CONFIG, MCP_URL, PLUGIN_INSTALL_COMMAND, PLUGIN_MARKETPLACE_COMMAND, claudeConnectorLink } from '../../../../packages/connect/src/connect';
 import { LEGAL_DOCS } from './legal';
 import { ALTERNATIVES, ALTERNATIVES_INDEX, ALTERNATIVES_PATH, alternativePath } from './alternatives';
@@ -65,6 +66,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/': HOME_META.title,
   [PRICING_PATH]: PRICING_META.title,
   [DOWNLOAD_PATH]: DOWNLOAD_META.title,
+  [AGENCIES_PATH]: AGENCIES_META.title,
   [PLUGINS_PATH]: PLUGINS_META.title,
   [ICONS_PATH]: 'Icon and logo plugins',
   ...Object.fromEntries(PLUGINS.filter((p) => pluginPage(p.id)).map((p) => [pluginPath(p.id), `${p.name} plugin`])),

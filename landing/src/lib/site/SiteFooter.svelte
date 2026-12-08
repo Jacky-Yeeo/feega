@@ -4,6 +4,7 @@
   import Mark from './Mark.svelte';
   import { COFFEE_URL, DOCS_URL, GITHUB_URL, SOCIAL_LINKS, STORY_URL } from './links';
   import { PRICING_PATH } from './paths';
+  import { AGENCIES_PATH } from './agencies';
   import { DOWNLOAD_PATH } from './links';
   import { ALTERNATIVES_PATH } from './alternatives';
   import { HUBS } from './topics';
@@ -34,6 +35,7 @@
       <a href={DOWNLOAD_PATH} {...eventAttrs('download_click', { target: 'download_page', place: 'footer' })}>download</a>
       <a href={PRICING_PATH}>pricing</a>
       <a href={TEMPLATES_PATH}>templates</a>
+      <a href={AGENCIES_PATH}>agencies</a>
       <a href="/changelog">changelog</a>
       <a href={GITHUB_URL} {...eventAttrs('github_click', { place: 'footer' })}>star on github</a>
       <a href={COFFEE_URL}>support with a coffee</a>

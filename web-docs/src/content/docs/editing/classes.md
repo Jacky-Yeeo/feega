@@ -28,7 +28,7 @@ An edit to a class used in more than one element opens the preview first, with t
 
 The state and breakpoint you pick apply to the class rule too: Hover writes `.card:hover`, a breakpoint writes inside its media query.
 
-Click This element to go back to editing the element.
+Click This element to go back to editing the element. To see where an edit to a shared component lands, or to change one instance only, read [Edit a shared component everywhere or one instance only](/editing/edit-shared-component-or-one-instance/).
 
 ## Limits
 

@@ -1,3 +1,7 @@
+import { DOCS_URL } from '../links';
+
+export const SHARED_DOCS_URL = `${DOCS_URL}/editing/edit-shared-component-or-one-instance/`;
+
 export enum GuideId {
   Shared = 'shared',
   States = 'states',
@@ -12,6 +16,7 @@ export type GuideFeature = {
   readonly title: string;
   readonly text: string;
   readonly alt: string;
+  readonly docs?: string;
 };
 
 export const GUIDE_COPY = {
@@ -25,7 +30,8 @@ export const GUIDE_FEATURES: readonly GuideFeature[] = [
     id: GuideId.Shared,
     title: 'Shared components',
     text: 'See how many instances an edit reaches before it spreads. Detach one usage to change only that one.',
-    alt: 'The scope toggle of the Feega editor set to This element ×3, a bar reading Edits 3 instances with Detach, and the three files that use the component'
+    alt: 'The scope toggle of the Feega editor set to This element ×3, a bar reading Edits 3 instances with Detach, and the three files that use the component',
+    docs: SHARED_DOCS_URL
   },
   {
     id: GuideId.States,

@@ -13,6 +13,7 @@
   </ul>
 
   <a class="templates" href="/templates">free sections and UI templates for Svelte, React, Vue and Astro →</a>
+  <a class="templates" href="/agencies">for agencies: clients edit their site, you keep the code →</a>
 </section>
 
 <style>

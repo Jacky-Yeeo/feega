@@ -1,0 +1,80 @@
+---
+title: "Feega Studio: let clients edit the live site"
+description: Clients change their own copy on the live site. The edit lands in your repo as a normal commit. No CMS migration.
+date: 2026-12-08
+cover: /covers/feega-studio.png
+coverAlt: "Cover: Feega Studio"
+tags: [announcement, cms]
+---
+
+The client wants to change two lines. A price, a headline, a typo in the footer. So they write to the developer.
+
+The developer stops what they are doing, opens the repo, finds the line, edits it, commits, waits for the deploy and answers "done". Twenty minutes for two lines. Then the client sees it live and wants a comma moved.
+
+This happens in every agency, every week. Feega Studio is our answer.
+
+## What Studio is
+
+Feega Studio is the client side of Feega. The client opens their own site, clicks a piece of text and types. The page changes as they type. They see the real site, not a form and not a preview that looks a bit different.
+
+There are two ways in. You add one script line to the site, once. Or the client uses the Chrome extension, which loads the same script into the page and shows the same panel. Same product either way.
+
+Studio only edits content. Structure and design stay in the Feega editor, with the developer.
+
+## Nothing goes live by accident
+
+Press Enter and the edit is saved as a draft, shared with the whole team. The developer and the client both see what changed and who changed it, within seconds.
+
+Nothing reaches the live site until someone clicks Publish. Or Schedule, to publish at a time you pick. Publish commits all drafts in one commit, and the commit names the person who published.
+
+## The site stays in the code
+
+You connect GitHub once, as a team. Clients never touch GitHub and never see a token. They are invited into your team and see Studio, on the sites you registered.
+
+An edit becomes a normal commit in your repository. Your host builds it the way it always does. There is no second copy of the content, no database to keep in sync, and no export if you ever leave. It is a diff in your history.
+
+Before it writes anything, Feega reads the branch again. If the text changed in the repo since the site was deployed, or now appears in a different number of places, it writes nothing. Better a refusal than a wrong line.
+
+## Who can do what
+
+Four roles, plus the team owner:
+
+- **Admin** connects GitHub, registers sites and invites people.
+- **Developer** uses the full editor.
+- **Content editor** edits content in Studio.
+- **Viewer** looks, and comments.
+
+Only developers take a paid seat. Content editors and viewers are free and unlimited, so you can invite every client without thinking about the bill. See [team roles](https://docs.feega.app/more/team-roles/) and [team GitHub](https://docs.feega.app/more/team-github/).
+
+## Hand off in one step
+
+In the next editor update, the top bar gets a **Handoff** button, right of Share. Enter the live site address and, if you want, one or more client emails. Feega registers the site, adds the script and sends the invites.
+
+No emails? The button reads **Set up Studio**. You get the same setup and nobody is invited yet. Details in [Invite client](https://docs.feega.app/more/invite-client/).
+
+Your sites live on the **Studios** page at oh.feega.app/app/studios.
+
+## Data views, without handing out keys
+
+Some sites show data from a service. Prices from a store, rows from a database. A data view lets a client browse and fix that data in Studio. The keys are stored encrypted in a vault and the client never sees them. They see rows, not credentials.
+
+## How this differs from a Sanity style CMS
+
+A headless CMS is a good answer to a real problem. You move the content into a database, define the schemas and rewrite the components to read from it. After that, editors have a nice place to work.
+
+That is a lot of work for a site whose real problem is "change two lines". It also moves your content out of the repo.
+
+Studio takes the other road. The text already sits in your code. Feega matches each text on the live page to its literal in the source, including Markdown, front matter, JSON and YAML, and edits it there. No migration. No rewrite. If your content really is relational and large, a CMS is still the right tool. Studio is for the site where the content is the code.
+
+## Honest limits
+
+- Text that comes from a database or a CMS stays locked. Studio shows it with a grey outline and does not edit it. Dynamic text needs a data view, or the system that owns it.
+- Some text appears in several places, like a header and a footer. Studio marks it with a dotted outline, and editing it changes every place.
+- Publishing waits for your host. The commit is instant. The site updates when your build finishes.
+- The Chrome extension is not in the Chrome Web Store yet. You load it by hand for now.
+
+## Try it
+
+Register a site, add the script line, invite a client. The setup steps are in the [docs](https://docs.feega.app/more/site-editor-extension/). Studio lives at oh.feega.app/studio.
+
+The next time a client asks for two lines, they can make the change themselves.
