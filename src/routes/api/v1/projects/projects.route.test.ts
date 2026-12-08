@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { json } from '@sveltejs/kit';
 
-const mocks = vi.hoisted(() => ({ call: null as unknown }));
+const mocks = vi.hoisted(() => ({ call: null as unknown, qualify: vi.fn(async () => {}) }));
+
+vi.mock('$lib/server/referrals/referrals', () => ({ qualifyReferral: mocks.qualify }));
 
 vi.mock('$lib/server/cli-auth', () => ({
   openOrg: async () => (mocks.call ? { call: mocks.call } : { error: json({ error: 'Missing or invalid Authorization header' }, { status: 401 }) })
@@ -47,6 +49,23 @@ beforeEach(() => {
 describe('POST /api/v1/projects/seen', () => {
   it('answers 401 without credentials', async () => {
     expect((await markSeen({ name: 'shop' })).status).toBe(401);
+  });
+
+  it('qualifies the referral of the account that opened the editor', async () => {
+    as('ada', seed());
+
+    await markSeen({ name: 'shop' });
+
+    expect(mocks.qualify).toHaveBeenCalledWith('ada');
+  });
+
+  it('qualifies nothing when the project is refused', async () => {
+    as('ada', seed());
+    mocks.qualify.mockClear();
+
+    await markSeen('not json');
+
+    expect(mocks.qualify).not.toHaveBeenCalled();
   });
 
   it('creates the project in the caller org and returns its id', async () => {

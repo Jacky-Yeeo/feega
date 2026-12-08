@@ -13,7 +13,7 @@ vi.mock('$lib/server/tenancy/entry', async (orig) => ({
 
 const { load, actions } = await import('./+page.server');
 
-type Profile = { name: string | null };
+type Profile = { name: string | null; onboarding_profile_at?: string | null };
 
 function fakeDb(profile: Profile) {
   const updates: Record<string, unknown>[] = [];
@@ -120,6 +120,16 @@ describe('onboarding save action', () => {
     expect(updates[0]).toMatchObject({ name: 'Ada Lovelace' });
     expect(renameOrg).toHaveBeenCalledWith({ orgId: 'org1', name: 'Analytical' });
     expect(result).toEqual({ status: 303, location: '/cli/callback?cli_port=1&cli_state=x' });
+  });
+
+  it('goes on to the profile questions, keeping next, while they are pending', async () => {
+    const result = await redirected(() =>
+      (actions.save as any)(
+        event('/onboarding?next=/cli/callback%3Fcli_port%3D1%26cli_state%3Dx', googleUser, fakeDb({ name: null, onboarding_profile_at: null }).db, { first: 'Ada', last: 'Lovelace', orgName: 'Analytical' })
+      )
+    );
+
+    expect(result).toEqual({ status: 303, location: '/onboarding/profile?next=%2Fcli%2Fcallback%3Fcli_port%3D1%26cli_state%3Dx' });
   });
 
   it('refuses an empty last name', async () => {

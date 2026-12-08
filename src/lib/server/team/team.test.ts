@@ -9,6 +9,8 @@ const repo = vi.hoisted(() => ({
   listInvites: vi.fn()
 }));
 
+const referrals = vi.hoisted(() => ({ recordInvite: vi.fn(async () => {}) }));
+
 vi.mock('$lib/server/repos/orgs', () => ({
   memberRole: repo.memberRole,
   listMembers: repo.listMembers,
@@ -33,10 +35,13 @@ vi.mock('$lib/server/team/seat-billing', () => ({
   seatStatus: vi.fn(async () => null),
   syncedOrLogged: vi.fn()
 }));
+vi.mock('$lib/server/referrals/referrals', () => ({ recordInvite: referrals.recordInvite }));
 vi.mock('$lib/server/tenancy/landing', () => ({ INVITE_PARAM: 'invite_token' }));
 vi.mock('$lib/server/product-events/track', () => ({ ProductEvent: { TeamInviteSent: 'x' }, track: vi.fn() }));
 
 const { listTeam, runTeamOp, TeamOp, TeamRefusal } = await import('./team');
+const { createInvite } = await import('$lib/server/repos/invites');
+const { editorSeatGate } = await import('$lib/server/team/seat-billing');
 
 const ctx = { db: {}, writer: { tag: 'writer' }, userId: 'u1', orgId: 'o1', origin: 'https://oh.feega.app', mail: vi.fn() } as never;
 
@@ -111,5 +116,28 @@ describe('team listing', () => {
 
     expect(team?.invites).toEqual([]);
     expect(repo.listInvites).not.toHaveBeenCalled();
+  });
+});
+
+describe('invite records the referral', () => {
+  it('ties the invite to who sent it, with the writer client', async () => {
+    repo.memberRole.mockResolvedValue(OrgRoleName.Owner);
+    repo.listMembers.mockResolvedValue([]);
+    repo.orgName.mockResolvedValue('Acme');
+    vi.mocked(editorSeatGate).mockResolvedValue('included' as never);
+    vi.mocked(createInvite).mockResolvedValue({ invite: { id: 'i1' }, token: 't' } as never);
+
+    const result = await runTeamOp({ ...(ctx as object), mail: async () => true } as never, { op: TeamOp.Invite, email: 'Ada@Example.com', role: 'developer' });
+
+    expect(result.ok).toBe(true);
+    expect(referrals.recordInvite).toHaveBeenCalledWith({ tag: 'writer' }, { inviterId: 'u1', orgId: 'o1', email: 'ada@example.com', inviteId: 'i1' });
+  });
+
+  it('records nothing when the invite is refused', async () => {
+    repo.memberRole.mockResolvedValue(OrgRoleName.Owner);
+
+    await runTeamOp(ctx, { op: TeamOp.Invite, email: 'not-an-email', role: 'developer' });
+
+    expect(referrals.recordInvite).not.toHaveBeenCalled();
   });
 });

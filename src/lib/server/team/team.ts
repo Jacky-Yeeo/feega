@@ -12,6 +12,7 @@ import {
   revokeInvite,
   type Invite
 } from '$lib/server/repos/invites';
+import { recordInvite } from '$lib/server/referrals/referrals';
 import { isBypassOrg } from '$lib/server/cloud/plan';
 import { BILLING_ONLY_DETAIL, editorSeatsLeft, editorsUsed, needsSeat, PAST_DUE_DETAIL, seatLimitDetail, SeatPlan } from '$lib/server/team/seats';
 import { MAX_TEAM_NAME } from '$lib/team/name';
@@ -162,6 +163,7 @@ async function invite(ctx: TeamCtx, actor: OrgRole, input: { email: string; role
   try {
     const { invite: created, token } = await createInvite(ctx.writer, { orgId: ctx.orgId, email, role: input.role, invitedBy: ctx.userId });
     await track(ProductEvent.TeamInviteSent, { userId: ctx.userId, orgId: ctx.orgId }, { role: input.role, via: 'email' });
+    await recordInvite(ctx.writer, { inviterId: ctx.userId, orgId: ctx.orgId, email, inviteId: created.id });
     return done({ invite_id: created.id, email, ...(await sendInvite(ctx, email, input.role, token)) });
   } catch (e) {
     if ((e as { code?: string } | null)?.code === UNIQUE_VIOLATION) {

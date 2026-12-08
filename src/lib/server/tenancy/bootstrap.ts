@@ -8,6 +8,7 @@ import type { OrgRole } from '$lib/server/repos/orgs';
 import { assertFreeOrgLimit } from '$lib/server/tenancy/free-org-limit';
 import { OrgRoleName } from '$lib/org-roles';
 import { needsSeat } from '$lib/server/team/seats';
+import { markAccepted } from '$lib/server/referrals/referrals';
 import { orgIdentify } from '$lib/server/core-usage';
 
 const FREE_PLAN = 'free';
@@ -214,6 +215,8 @@ export async function acceptInviteWith(
   if (markError) {
     throw markError;
   }
+
+  await markAccepted(db, { inviteId: invite.id, userId: input.userId, now });
 
   return { outcome: 'accepted', orgId: invite.org_id, role: role as OrgRole, already: false };
 }

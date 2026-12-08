@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import { openOrg } from '$lib/server/cli-auth';
 import { Endpoint, refuseUnless } from '$lib/server/org-access';
 import { bodyOf, Http, reject } from '$lib/server/cloud/access';
+import { qualifyReferral } from '$lib/server/referrals/referrals';
 import { beat, BeatOutcome, seenProject } from './store';
 import { isProjectId, parsePresence, parseSeen } from './validate';
 import { whoIs } from './who';
@@ -24,6 +25,8 @@ export async function markSeen(request: Request): Promise<Response> {
 
   const { supabase, user, orgId } = opened.call;
   const id = await seenProject(supabase, orgId, await whoIs(supabase, user.id), input, new Date());
+
+  await qualifyReferral(user.id);
 
   return json({ id }, { status: Http.Ok });
 }
