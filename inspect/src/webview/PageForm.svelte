@@ -3,6 +3,7 @@
   import Lock from '@lucide/svelte/icons/lock';
   import type { AgentPresent, Present } from '../../../packages/share-protocol/src/frame';
   import Byline from './Byline.svelte';
+  import { LOCKED_TIP } from './content-outline';
   import { FormKind, Patch, type FormItem, type FormSection } from './page-form';
   import { HISTORY_LABEL, agoOf, type Trail } from './page-trail';
 
@@ -87,7 +88,7 @@
         <div class="pf-field" class:locked={item.locked} data-field-at={item.at}>
           <div class="head">
             <label for={`pf-${item.key}`}>{item.label}</label>
-            {#if item.locked}<span class="lock" title="Set by the developer"><Lock size={10} />Set by the developer</span>{/if}
+            {#if item.locked}<span class="lock" title={item.lockNote ?? LOCKED_TIP}><Lock size={10} />{item.lockNote ?? LOCKED_TIP}</span>{/if}
           </div>
           {#if trailOf(item)}
             {@const trail = trailOf(item)!}

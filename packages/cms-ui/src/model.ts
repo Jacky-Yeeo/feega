@@ -14,15 +14,18 @@ export type Remote = { original: string; text: string; by: string; at: string; s
 
 const PUBLISHED = 'published';
 
+export const WAITING_FOR_SITE = 'Published, waiting for the site to update';
+
 const LONG_TEXT = 60;
 const SECTION = 'Texts';
 const LABEL = 'Text';
 
-export function itemsOf(fields: Field[], drafts: Drafts): FormItem[] {
+export function itemsOf(fields: Field[], drafts: Drafts, remote: Remote[] = []): FormItem[] {
   return fields.map((field) => {
     const locked = field.verdict === Verdict.Locked;
+    const waiting = locked && remote.some((draft) => draft.status === PUBLISHED && draft.original === field.text);
 
-    return { key: field.id, at: field.id, tag: 'p', section: SECTION, label: LABEL, kind: field.text.length > LONG_TEXT ? FormKind.Long : FormKind.Short, value: drafts[field.id] ?? field.text, locked, patch: locked ? Patch.None : Patch.Text };
+    return { key: field.id, at: field.id, tag: 'p', section: SECTION, label: LABEL, kind: field.text.length > LONG_TEXT ? FormKind.Long : FormKind.Short, value: drafts[field.id] ?? field.text, locked, ...(waiting && { lockNote: WAITING_FOR_SITE }), patch: locked ? Patch.None : Patch.Text };
   });
 }
 

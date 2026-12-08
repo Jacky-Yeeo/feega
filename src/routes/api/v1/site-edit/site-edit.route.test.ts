@@ -29,6 +29,7 @@ const TABLES = () => ({
   orgs_members: [
     { org_id: 'org-1', user_id: 'bea', role: 'content_editor' },
     { org_id: 'org-1', user_id: 'ada', role: 'admin' },
+    { org_id: 'org-1', user_id: 'dev', role: 'developer' },
     { org_id: 'org-1', user_id: 'vic', role: 'viewer' },
     { org_id: 'org-2', user_id: 'bea', role: 'content_editor' }
   ],
@@ -163,6 +164,28 @@ describe('/api/v1/site-edit/sites', () => {
 
     expect(body.sites[0]).toMatchObject({ repo: REPO, branch: 'main' });
     expect(body.teams[0].github.login).toBe('agency');
+  });
+
+  it('shows a developer whether the team connected GitHub, without letting them manage it', async () => {
+    as('dev');
+    mocks.db.tables.org_github_connections = [{ org_id: 'org-1', login: 'agency', github_user_id: 1, avatar_url: '', installation_ids: [] }];
+
+    const body = await (await list()).json();
+
+    expect(body.teams).toEqual([{ orgId: 'org-1', canManage: false, github: { login: 'agency', avatar: '' } }]);
+    expect(body.sites[0].repo).toBeUndefined();
+  });
+
+  it('tells a developer the team has no GitHub yet', async () => {
+    as('dev');
+
+    expect((await (await list()).json()).teams).toEqual([{ orgId: 'org-1', canManage: false, github: null }]);
+  });
+
+  it('tells an admin they can manage it', async () => {
+    as('ada');
+
+    expect((await (await list()).json()).teams[0].canManage).toBe(true);
   });
 
   it('lets an admin register a site and refuses a client', async () => {
