@@ -7,9 +7,9 @@
   import { fromHost, toHost } from './host';
   import { KEYS_COPY, NO_REPLY, PREPARE_LIMIT_MS, RESULT_MARK, STEP_LABEL, canSubmit, withStep } from './invite-view';
 
-  type Props = { open: boolean; onclose: () => void };
+  type Props = { open: boolean; request?: { site: string; email: string } | null; onclose: () => void };
 
-  let { open, onclose }: Props = $props();
+  let { open, request = null, onclose }: Props = $props();
 
   let prepared = $state<Prepared | null>(null);
   let problem = $state('');
@@ -67,8 +67,13 @@
     fromHost((m) => {
       if (m.kind === ToView.InvitePrepared) {
         prepared = m.state;
-        site = m.state.site ?? '';
+        site = request?.site ?? m.state.site ?? '';
+        email = request?.email ?? email;
         problem = m.problem ?? '';
+        if (request && canSubmit({ email, site }, m.state)) {
+          running = true;
+          toHost({ kind: ToHost.InviteRun, email: email.trim(), site: site.trim(), uploadKeys: false });
+        }
       }
       if (m.kind === ToView.InviteStep) {
         steps = withStep(steps, m.report);
