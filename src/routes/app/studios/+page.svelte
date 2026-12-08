@@ -2,6 +2,10 @@
   import { FRAME_ANCESTORS_HEADER, snippetOf } from '$lib/studio/snippet';
   import { invalidateAll } from '$app/navigation';
   import { onMount } from 'svelte';
+  import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+  import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
+  import * as Dialog from '$lib/components/ui/dialog';
+  import AppHead from '$lib/components/app/AppHead.svelte';
   import { apiCall } from '$lib/api/client';
   import { dotenvOf, varsFor } from '$lib/studio/dotenv';
 
@@ -10,23 +14,28 @@
   type Status = { state: 'ready' | 'waiting' | 'unreachable'; snippet: boolean; framing: boolean } | 'checking';
   type Request = { id: string; repo: string; origin: string };
   type KeyState = { name: string; published: boolean };
-  type Member = { role: string };
-  type Invite = { role: string };
+  type Member = { role: string; name?: string | null; email: string; avatarUrl?: string | null };
+  type Invite = { role: string; email: string };
+  type Person = { label: string; avatar: string | null };
+  type Panel = { kind: 'invite' | 'settings'; site: Site };
 
   const DEFAULT_BRANCH = 'main';
   const OK = 200;
   const KEYS_PATH = '/api/v1/site-edit/keys';
   const CONTENT_EDITOR = 'content_editor';
-  const STATUS_TEXT = { ready: 'Ready', waiting: 'Waiting for the snippet to go live', unreachable: 'Cannot reach the site' };
+  const STATUS_TEXT = { ready: 'Ready', waiting: 'Waiting for the snippet', unreachable: 'Not set up' };
+  const AVATARS_SHOWN = 3;
+  const DOCS_URL = 'https://docs.feega.app/more/invite-client/';
+  const SKELETONS = [0, 1, 2];
 
   let sites = $state<Site[]>([]);
   let teams = $state<Team[]>([]);
   let requests = $state<Request[]>([]);
   let statuses = $state<Record<string, Status>>({});
-  let people = $state<Record<string, number>>({});
+  let people = $state<Record<string, Person[]>>({});
   let loaded = $state(false);
-  let inviting = $state<string | null>(null);
-  let settingsOf = $state<string | null>(null);
+  let panel = $state<Panel | null>(null);
+  let menuHost = $state<HTMLElement | null>(null);
   let inviteEmail = $state('');
   let inviteNote = $state('');
   const feegaOrigin = $derived(typeof location === 'undefined' ? 'https://oh.feega.app' : location.origin);
@@ -51,8 +60,9 @@
 
   async function countPeople(site: Site) {
     const { body } = await apiCall<{ members?: Member[]; invites?: Invite[] }>(`/api/v1/orgs/${site.orgId}/team`);
-    const editors = (body.members ?? []).filter((one) => one.role === CONTENT_EDITOR).length + (body.invites ?? []).filter((one) => one.role === CONTENT_EDITOR).length;
-    people[site.orgId] = editors;
+    const members = (body.members ?? []).filter((one) => one.role === CONTENT_EDITOR).map((one) => ({ label: one.name || one.email, avatar: one.avatarUrl ?? null }));
+    const invited = (body.invites ?? []).filter((one) => one.role === CONTENT_EDITOR).map((one) => ({ label: one.email, avatar: null }));
+    people[site.orgId] = [...members, ...invited];
   }
 
   async function load() {
@@ -75,15 +85,27 @@
     status === OK && void countPeople(site);
   }
 
+  function openInvite(site: Site) {
+    inviteNote = '';
+    panel = { kind: 'invite', site };
+  }
+
   async function openSettings(site: Site) {
-    settingsOf = settingsOf === site.origin ? null : site.origin;
     keyMessage = '';
     pasted = '';
-    if (settingsOf) {
-      const { body } = await apiCall<{ keys?: KeyState[]; error?: string }>(`${KEYS_PATH}?origin=${encodeURIComponent(site.origin)}`);
-      keys = body.keys ?? [];
-      keyMessage = body.error ?? '';
-    }
+    keys = [];
+    panel = { kind: 'settings', site };
+    const { body } = await apiCall<{ keys?: KeyState[]; error?: string }>(`${KEYS_PATH}?origin=${encodeURIComponent(site.origin)}`);
+    keys = body.keys ?? [];
+    keyMessage = body.error ?? '';
+  }
+
+  function hostOf(site: Site) {
+    return new URL(site.origin).host;
+  }
+
+  function initialOf(label: string) {
+    return label.trim().charAt(0).toUpperCase();
   }
 
   async function uploadKeys(site: Site) {
@@ -117,14 +139,16 @@
     await invalidateAll();
   }
 
-  onMount(load);
+  onMount(() => {
+    menuHost = document.querySelector<HTMLElement>('.fd .menu-host');
+    void load();
+  });
 </script>
 
 <svelte:head><title>Studios · Feega</title></svelte:head>
 
-<div class="page">
-  <h1>Studios</h1>
-  <p class="lead">Invite a client from your editor: open the CMS tab and press Invite client. Feega sets the site up and sends the invite.</p>
+<div class="page" data-testid="studios">
+  <AppHead title="Studios" lead="Sites your clients edit without touching code." />
 
   {#each requests as one (one.id)}
     <p class="request" data-testid="admin-request">A teammate asked you to connect GitHub for <strong>{one.repo}</strong>.</p>
@@ -132,60 +156,77 @@
 
   <section data-testid="team-sites">
     {#if !loaded}
-      <p>Loading</p>
+      <div class="grid" aria-busy="true">
+        {#each SKELETONS as one (one)}
+          <div class="card skeleton"><div class="preview"></div><div class="body"></div></div>
+        {/each}
+      </div>
     {:else if sites.length === 0}
-      <p>No studios yet.</p>
+      <div class="empty" data-testid="studios-empty">
+        <h2>No studios yet</h2>
+        <p>Hand a site off to a client and it shows up here.</p>
+        <ol>
+          <li>Open the project in the Feega editor.</li>
+          <li>Press <strong>Handoff</strong> in the top bar.</li>
+          <li>Add your client's email. Feega sets the site up and sends the invite.</li>
+        </ol>
+        <a class="docs" href={DOCS_URL} target="_blank" rel="noreferrer">how to hand off a site</a>
+      </div>
     {:else}
-      <ul class="sites">
-        <li class="head"><span>Studio</span><span>Public site</span><span>Status</span><span>People</span><span>Actions</span></li>
+      <div class="grid">
         {#each sites as site (site.origin)}
           {@const status = statuses[site.origin]}
-          <li data-testid="site-row">
-            <span class="studio">{new URL(site.origin).host}</span>
-            <a class="origin" href={site.origin} target="_blank" rel="noreferrer">{site.origin}</a>
-            <span class="status" data-testid="site-status" data-state={typeof status === 'object' ? status.state : 'checking'}>
-              {#if !status || status === 'checking'}Checking{:else}{STATUS_TEXT[status.state]}{/if}
-              {#if status && status !== 'checking' && status.state !== 'ready'}<button type="button" class="link" data-testid="recheck" onclick={() => void check(site)}>Check again</button>{/if}
-            </span>
-            <span data-testid="site-people">{people[site.orgId] ?? 0}</span>
-            <span class="actions">
-              <a href={`/studio/${site.slug}`} data-testid="preview-as-editor">Open</a>
-              <button type="button" data-testid="invite-toggle" onclick={() => ((inviting = inviting === site.origin ? null : site.origin), (inviteNote = ''))}>Invite</button>
-              <button type="button" data-testid="settings-toggle" onclick={() => void openSettings(site)}>Settings</button>
-            </span>
-            {#if inviting === site.origin}
-              <form class="panel" onsubmit={(event) => void invite(event, site)} data-testid="invite-form">
-                <label>Client email<input type="email" required bind:value={inviteEmail} /></label>
-                <button type="submit" class="primary">Send invite</button>
-                {#if inviteNote}<p data-testid="invite-note">{inviteNote}</p>{/if}
-              </form>
-            {/if}
-            {#if settingsOf === site.origin}
-              <div class="panel keys" data-testid="keys">
-                {#if site.repo}<p class="repo">{site.repo} · {site.branch}</p>{/if}
-                {#if keys.length === 0}
-                  <p>No data view of this site uses a key.</p>
-                {:else}
-                  <ul>
-                    {#each keys as one (one.name)}
-                      <li data-testid="key-row" data-published={one.published}><code>{one.name}</code> {one.published ? 'published' : 'missing'}</li>
-                    {/each}
-                  </ul>
-                  <label>Paste the matching lines of your local .env<textarea rows="4" data-testid="keys-paste" bind:value={pasted}></textarea></label>
-                  <button type="button" class="primary" data-testid="keys-upload" disabled={!pasted.trim()} onclick={() => void uploadKeys(site)}>Upload to Feega (encrypted)</button>
-                  <p class="hint">These keys are uploaded encrypted. Your client will never see them.</p>
+          {@const state = typeof status === 'object' ? status.state : 'checking'}
+          {@const team = people[site.orgId] ?? []}
+          <article class="card" data-testid="site-row">
+            <a class="preview" href={`/studio/${site.slug}`} tabindex="-1" aria-hidden="true">
+              <span class="thumb">
+                <img src={`${site.origin}/favicon.ico`} alt="" loading="lazy" onerror={(event) => ((event.currentTarget as HTMLElement).style.display = 'none')} />
+                <span class="host">{hostOf(site)}</span>
+              </span>
+            </a>
+            <div class="body">
+              <h2 title={hostOf(site)}>{hostOf(site)}</h2>
+              <a class="origin" href={site.origin} target="_blank" rel="noreferrer">{site.origin}</a>
+              <div class="line">
+                <span class="status" data-testid="site-status" data-state={state}>
+                  <span class="dot"></span>
+                  {#if state === 'checking'}Checking{:else}{STATUS_TEXT[state]}{/if}
+                </span>
+                {#if state === 'waiting' || state === 'unreachable'}
+                  <button type="button" class="link" data-testid="recheck" onclick={() => void check(site)}>Check again</button>
                 {/if}
-                {#if keyMessage}<p data-testid="keys-message">{keyMessage}</p>{/if}
               </div>
-            {/if}
-          </li>
+              <div class="people">
+                <span class="faces">
+                  {#each team.slice(0, AVATARS_SHOWN) as person (person.label)}
+                    <span class="face" title={person.label}>
+                      {#if person.avatar}<img src={person.avatar} alt="" referrerpolicy="no-referrer" />{:else}{initialOf(person.label)}{/if}
+                    </span>
+                  {/each}
+                </span>
+                <span class="count"><span data-testid="site-people">{team.length}</span> {team.length === 1 ? 'person' : 'people'}</span>
+              </div>
+              <div class="actions">
+                <a class="open" href={`/studio/${site.slug}`} data-testid="preview-as-editor">Open</a>
+                <button type="button" class="ghost" data-testid="invite-toggle" onclick={() => openInvite(site)}>Invite</button>
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger class="more" aria-label="More" data-testid="settings-toggle"><EllipsisIcon size={18} /></DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end" class="fd-menu" portalProps={{ to: menuHost ?? undefined }}>
+                    <DropdownMenu.Item onSelect={() => void openSettings(site)}><span class="entry">Settings</span></DropdownMenu.Item>
+                    <DropdownMenu.Item onSelect={() => void check(site)}><span class="entry">Check again</span></DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              </div>
+            </div>
+          </article>
         {/each}
-      </ul>
+      </div>
     {/if}
   </section>
 
   {#if seesTeam}
-    <details class="advanced" open={loaded && sites.length === 0} data-testid="page-settings">
+    <details class="advanced" data-testid="page-settings">
       <summary>Settings</summary>
 
       <section data-testid="team-github">
@@ -194,7 +235,7 @@
           <p>Loading</p>
         {:else if github}
           <p data-testid="github-connected">Connected as <strong>{github.login}</strong>. Every change is committed with this connection. Content editors never connect GitHub.</p>
-          {#if admin}<button type="button" onclick={disconnect}>Disconnect</button>{/if}
+          {#if admin}<button type="button" class="ghost" onclick={disconnect}>Disconnect</button>{/if}
         {:else if !admin}
           <p data-testid="github-missing">Your team has not connected GitHub yet. Ask an owner or admin to connect it.</p>
         {:else}
@@ -205,7 +246,7 @@
 
       <section>
         <h2>Add a site by hand</h2>
-        <form onsubmit={register} data-testid="site-form">
+        <form class="register" onsubmit={register} data-testid="site-form">
           <label>Site address<input name="origin" type="url" required placeholder="https://client.com" bind:value={origin} /></label>
           <label>Repository<input name="repo" required placeholder="owner/repository" bind:value={repo} /></label>
           <label>Branch<input name="branch" required bind:value={branch} /></label>
@@ -217,136 +258,446 @@
       <section data-testid="site-snippet">
         <h2>Add Feega to a site by hand</h2>
         <pre data-testid="snippet-code">{snippet}</pre>
-        <button type="button" data-testid="copy-snippet" onclick={() => navigator.clipboard.writeText(snippet)}>Copy</button>
+        <button type="button" class="ghost" data-testid="copy-snippet" onclick={() => navigator.clipboard.writeText(snippet)}>Copy</button>
         <p>The site must also allow Studio to frame it. Send this header: <code>{FRAME_ANCESTORS_HEADER(feegaOrigin)}</code></p>
       </section>
     </details>
   {/if}
 </div>
 
+<Dialog.Root open={panel !== null} onOpenChange={(next) => !next && (panel = null)}>
+  <Dialog.Content class="fd-dialog studios-dialog" portalProps={{ to: menuHost ?? undefined }}>
+    {#if panel?.kind === 'invite'}
+      {@const site = panel.site}
+      <div class="dialog-head">
+        <Dialog.Title>Invite a client</Dialog.Title>
+        <Dialog.Description>{hostOf(site)}</Dialog.Description>
+      </div>
+      <form class="stack" onsubmit={(event) => void invite(event, site)} data-testid="invite-form">
+        <label>Client email<input type="email" required bind:value={inviteEmail} /></label>
+        <button type="submit" class="primary">Send invite</button>
+        {#if inviteNote}<p class="note" data-testid="invite-note">{inviteNote}</p>{/if}
+      </form>
+    {:else if panel?.kind === 'settings'}
+      {@const site = panel.site}
+      <div class="dialog-head">
+        <Dialog.Title>Settings</Dialog.Title>
+        <Dialog.Description>{hostOf(site)}{#if site.repo} · {site.repo} · {site.branch}{/if}</Dialog.Description>
+      </div>
+      <div class="stack" data-testid="keys">
+        {#if keys.length === 0}
+          <p>No data view of this site uses a key.</p>
+        {:else}
+          <ul class="keylist">
+            {#each keys as one (one.name)}
+              <li data-testid="key-row" data-published={one.published}><code>{one.name}</code> {one.published ? 'published' : 'missing'}</li>
+            {/each}
+          </ul>
+          <label>Paste the matching lines of your local .env<textarea rows="4" data-testid="keys-paste" bind:value={pasted}></textarea></label>
+          <button type="button" class="primary" data-testid="keys-upload" disabled={!pasted.trim()} onclick={() => void uploadKeys(site)}>Upload to Feega (encrypted)</button>
+          <p class="hint">These keys are uploaded encrypted. Your client will never see them.</p>
+        {/if}
+        {#if keyMessage}<p class="note" data-testid="keys-message">{keyMessage}</p>{/if}
+      </div>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>
+
 <style>
   .page {
-    max-width: 960px;
-    padding: 32px 24px;
-  }
-
-  h1 {
-    margin: 0 0 6px;
-    font-size: 24px;
-    letter-spacing: -0.02em;
+    min-width: 0;
   }
 
   h2 {
-    margin: 28px 0 8px;
-    font-size: 15px;
-  }
-
-  .lead {
     margin: 0;
-    opacity: 0.7;
   }
 
-  ul {
-    padding: 0;
-    list-style: none;
+  .request {
+    margin: 0 0 14px;
+    padding: 12px 16px;
+    border-radius: var(--sx-radius-md);
+    background: var(--sx-tint-accent);
+    font-size: 14px;
   }
 
-  .sites > li {
+  .grid {
     display: grid;
-    grid-template-columns: 1.4fr 2fr 2fr 0.6fr auto;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--sx-line);
+    border-radius: var(--sx-radius-xl);
+    background: var(--fd-card);
+  }
+
+  .preview {
+    display: block;
+    aspect-ratio: 16 / 9;
+    border-bottom: 1px solid var(--sx-line);
+    background: linear-gradient(135deg, var(--sx-tint-blue), var(--sx-tint-accent));
+    color: #fff;
+    text-decoration: none;
+  }
+
+  .thumb {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 12px;
-    padding: 10px 0;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+    justify-content: center;
+    gap: 10px;
+    height: 100%;
+    padding: 0 16px;
   }
 
-  .head {
-    opacity: 0.6;
+  .thumb img {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--sx-radius-md);
+    object-fit: contain;
+  }
+
+  .host {
+    max-width: 100%;
+    overflow: hidden;
+    font-family: var(--sx-mono);
+    font-size: 13px;
+    color: var(--sx-ink-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 16px;
+  }
+
+  .card h2 {
+    overflow: hidden;
+    font-size: 22px;
+    font-weight: var(--sx-w-body);
+    letter-spacing: var(--sx-track-title);
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    text-transform: lowercase;
+    white-space: nowrap;
+  }
+
+  .origin {
+    overflow: hidden;
+    font-family: var(--sx-mono);
     font-size: 12px;
+    color: var(--sx-ink-3);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .panel {
-    grid-column: 1 / -1;
-    display: grid;
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
     gap: 8px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--sx-pill);
+    font-size: 13px;
+    text-transform: lowercase;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--sx-ink-3);
+  }
+
+  .status[data-state='ready'] .dot {
+    background: var(--sx-blue);
+  }
+
+  .status[data-state='waiting'] .dot {
+    background: var(--sx-accent);
+  }
+
+  .link {
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    color: var(--sx-ink-2);
+    font: inherit;
+    font-size: 13px;
+    text-decoration: underline;
+    text-transform: lowercase;
+    cursor: pointer;
+  }
+
+  .people {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 28px;
+    font-size: 13px;
+    color: var(--sx-ink-2);
+  }
+
+  .faces {
+    display: flex;
+  }
+
+  .face {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin-left: -8px;
+    overflow: hidden;
+    border: 2px solid var(--fd-card);
+    border-radius: 50%;
+    background: var(--sx-blue);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .face:first-child {
+    margin-left: 0;
+  }
+
+  .face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .actions {
     display: flex;
-    gap: 8px;
     align-items: center;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 6px;
   }
 
-  .link {
-    padding: 0 0 0 8px;
+  .open,
+  .ghost,
+  .primary,
+  .docs,
+  .actions :global(.more) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid rgb(255 255 255 / 0.3);
+    border-radius: 999px;
     background: none;
-    text-decoration: underline;
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    text-transform: lowercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 150ms var(--fd-ease);
   }
 
-  .status[data-state='ready'] {
-    color: #1f9d55;
+  .ghost:hover,
+  .actions :global(.more:hover),
+  .docs:hover {
+    border-color: #fff;
   }
 
-  .request {
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: rgba(255, 90, 31, 0.12);
+  .open,
+  .primary {
+    border-color: transparent;
+    background: var(--sx-blue);
+  }
+
+  .primary:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .actions :global(.more) {
+    width: 40px;
+    margin-left: auto;
+    padding: 0;
+  }
+
+  .open:focus-visible,
+  .ghost:focus-visible,
+  .primary:focus-visible,
+  .link:focus-visible,
+  .actions :global(.more:focus-visible) {
+    outline: 2px solid var(--sx-accent);
+    outline-offset: 2px;
+  }
+
+  .entry {
+    display: block;
+    color: inherit;
+    text-transform: lowercase;
+  }
+
+  .skeleton .preview {
+    background: var(--sx-pill);
+  }
+
+  .skeleton .body {
+    min-height: 190px;
+  }
+
+  .empty {
+    max-width: 560px;
+    padding: 28px;
+    border: 1px solid var(--sx-line);
+    border-radius: var(--sx-radius-xl);
+    background: var(--fd-card);
+  }
+
+  .empty h2 {
+    font-size: 26px;
+    font-weight: var(--sx-w-body);
+    letter-spacing: var(--sx-track-title);
+    text-transform: lowercase;
+  }
+
+  .empty p {
+    margin: 10px 0 0;
+    color: var(--sx-ink-2);
+  }
+
+  .empty ol {
+    margin: 16px 0 22px;
+    padding-left: 20px;
+    list-style: decimal;
+    color: var(--sx-ink-2);
+    line-height: 1.7;
+  }
+
+  .advanced {
+    margin-top: 32px;
+    padding: 4px 20px;
+    border: 1px solid var(--sx-line);
+    border-radius: var(--sx-radius-xl);
   }
 
   .advanced summary {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    font-size: 15px;
+    text-transform: lowercase;
     cursor: pointer;
-    margin-top: 24px;
   }
 
-  .repo {
-    opacity: 0.7;
+  .advanced section {
+    padding-bottom: 20px;
   }
 
-  form {
+  .advanced h2 {
+    margin: 12px 0 8px;
+    font-size: 17px;
+    text-transform: lowercase;
+  }
+
+  .advanced p {
+    color: var(--sx-ink-2);
+    font-size: 14px;
+  }
+
+  pre {
+    overflow-x: auto;
+    padding: 12px;
+    border-radius: var(--sx-radius-md);
+    background: var(--sx-pill);
+    font-size: 12px;
+  }
+
+  code {
+    overflow-wrap: anywhere;
+  }
+
+  .register {
     display: grid;
-    grid-template-columns: 2fr 2fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
     gap: 12px;
-    margin-top: 16px;
+  }
+
+  .stack {
+    display: grid;
+    gap: 12px;
+  }
+
+  .stack .primary {
+    justify-self: start;
+  }
+
+  .dialog-head {
+    display: grid;
+    gap: 4px;
+  }
+
+  .note,
+  .hint {
+    margin: 0;
+    font-size: 13px;
+    color: var(--sx-ink-2);
+  }
+
+  .keylist {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
   }
 
   label {
     display: grid;
-    gap: 4px;
-    font-size: 12px;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--sx-ink-2);
   }
 
-  input {
-    padding: 8px 10px;
-    border: 1px solid rgba(128, 128, 128, 0.4);
-    border-radius: 6px;
+  input,
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--sx-line-strong);
+    border-radius: var(--sx-radius-md);
     background: transparent;
-    color: inherit;
-    font: inherit;
-  }
-
-  button,
-  .primary {
-    display: inline-block;
-    padding: 8px 14px;
-    border: 0;
-    border-radius: 999px;
-    background: rgba(128, 128, 128, 0.2);
-    color: inherit;
-    font: inherit;
-    text-decoration: none;
-    cursor: pointer;
-  }
-
-  .primary {
-    justify-self: start;
-    background: #ff5a1f;
     color: #fff;
-    font-weight: 600;
+    font: inherit;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--sx-accent);
+    outline-offset: 1px;
   }
 
   .error {
     grid-column: 1 / -1;
     margin: 0;
-    color: #d63a3a;
+    color: var(--sx-accent);
   }
 </style>
