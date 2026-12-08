@@ -1,13 +1,10 @@
+import { Code, type HandoffFacts } from './handoff-types';
 import { planCode } from './invite/code-plan';
 import type { Files } from './invite/files';
+import { keyNamesOf } from './invite/project-facts';
 import { detectSite } from './invite/site-detect';
 
-export enum Code {
-  Installed = 'installed',
-  Missing = 'missing'
-}
-
-export type HandoffFacts = { site: string | null; studio: string | null; role: string | null; code: Code };
+export { Code, type HandoffFacts };
 
 export type FactsPorts = {
   signedIn: () => Promise<boolean>;
@@ -26,11 +23,11 @@ async function codeOf(files: Files, feega: string): Promise<Code> {
 }
 
 export async function handoffFacts(ports: FactsPorts): Promise<HandoffFacts> {
-  const [site, code] = await Promise.all([detectSite(ports.files), codeOf(ports.files, ports.feega)]);
+  const [site, code, keyNames] = await Promise.all([detectSite(ports.files), codeOf(ports.files, ports.feega), keyNamesOf(ports.files).catch(() => [])]);
   if (!(await ports.signedIn())) {
-    return { site, studio: null, role: null, code };
+    return { site, studio: null, role: null, code, keyNames };
   }
   const [studio, role] = await Promise.all([orNone(ports.studio), orNone(ports.role)]);
 
-  return { site, studio, role, code };
+  return { site, studio, role, code, keyNames };
 }

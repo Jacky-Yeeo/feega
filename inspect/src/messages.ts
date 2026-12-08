@@ -695,7 +695,7 @@ export type HostMessage =
   | { kind: ToHost.InvitePrepare }
   | { kind: ToHost.HandoffFacts }
   | { kind: ToHost.InviteAccount }
-  | { kind: ToHost.InviteRun; email: string; site?: string; uploadKeys: boolean }
+  | { kind: ToHost.InviteRun; emails: string[]; site?: string; uploadKeys: boolean }
   | { kind: ToHost.ContentUndo; commit: string }
   | { kind: ToHost.ContentApprove; branch: string }
   | { kind: ToHost.ContentReject; branch: string }

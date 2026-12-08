@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-In the editor, open **Handoff** in the top bar, right of **Share**, and fill two fields: **Live site address** (prefilled when Feega finds it, otherwise paste the public URL) and **Client email**. Press **Hand off to client** and Feega does the rest. The **CMS** tab has an **Invite client** button too.
+In the editor, open **Handoff** in the top bar, right of **Share**, and fill **Live site address** (prefilled when Feega finds it, otherwise paste the public URL). **Client emails** is optional: type none, one or several, separated by commas, spaces, semicolons or new lines. Press **Set up Studio** (no emails), **Hand off to client** (one) or **Hand off to N clients** and Feega does the rest. The **CMS** tab has an **Invite client** button too.
 
 ## What it does
 
@@ -17,9 +17,9 @@ In the editor, open **Handoff** in the top bar, right of **Share**, and fill two
 | GitHub | Checks that the team GitHub is connected. An admin connects it from the dialog. A developer sends a request to the admins instead. |
 | Studio site | Registers the site for your team. |
 | View keys | Optional. Uploads the keys your data views use, read from your local `.env`, encrypted. Your client never sees them. |
-| Invite | Sends the invite with the Content editor role. |
+| Invite | Sends one invite per email with the Content editor role. A failed email does not stop the others. With no emails this step is skipped and nothing is sent. |
 
-When it finishes, **Open in Studio** opens the site the way your client will see it.
+When it finishes, **Open in Studio** opens the site the way your client will see it. Owners, admins and developers can open it themselves, so you can set a Studio up without inviting anyone.
 
 ## Where the site address comes from
 
@@ -46,9 +46,9 @@ If a header already sets another `frame-ancestors`, Feega leaves it alone and te
 
 | State | What you see |
 |---|---|
-| Not set up | **Live site address** and **Client email**. **Hand off to client** turns on once both are valid. |
-| Waiting for deploy | "Almost there: deploy your site so the change goes live." Press **Check again** after you deploy. |
-| Ready | "Your client can edit this site", **Open in Studio**, and **Invite someone else** by email. |
+| Not set up | **Live site address** and **Client emails (optional)**. Invalid emails are listed under the field. When your data views use keys from `.env`, a checkbox (on by default) uploads them encrypted; your client never sees them. |
+| Waiting for deploy | "Almost there: deploy your site so the change goes live." Press **Check again** after you deploy, or **Run setup again** to redo the setup. |
+| Ready | "Your client can edit this site", **Open in Studio**, and **Invite someone else** by one or more emails. |
 
 Signed out, the menu says "Sign in to hand this site off to a client." The editor works without an account. Only owners and admins hand a site off; everyone else sees "Ask a team admin to hand this site off."
 

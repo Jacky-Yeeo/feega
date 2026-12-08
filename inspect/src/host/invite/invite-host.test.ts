@@ -84,7 +84,7 @@ describe('inviteHost', () => {
 
   it('opens the GitHub page and waits until the team is connected', async () => {
     const { host, log } = setup({ github: [false, false, false, true] });
-    await host.run({ email: 'bea@client.com', uploadKeys: false });
+    await host.run({ emails: ['bea@client.com'], uploadKeys: false });
 
     expect(log.opened).toEqual(['https://oh.feega.app/api/cloud/github']);
     expect(log.steps.find((report) => report.step === Step.Github)?.result).toBe(Result.Done);
@@ -93,7 +93,7 @@ describe('inviteHost', () => {
 
   it('gives up waiting for GitHub after the limit', async () => {
     const { host, log } = setup({ github: [false] });
-    await host.run({ email: 'bea@client.com', uploadKeys: false });
+    await host.run({ emails: ['bea@client.com'], uploadKeys: false });
 
     expect(log.steps.find((report) => report.step === Step.Github)?.result).toBe(Result.Waiting);
     expect(log.done).toEqual([null]);
@@ -108,7 +108,7 @@ describe('inviteHost', () => {
 
   it('ends the run with a failed step when Feega never answers', async () => {
     const { host, log } = setup({ status: () => new Promise(() => {}) });
-    await host.run({ email: 'bea@client.com', uploadKeys: false });
+    await host.run({ emails: ['bea@client.com'], uploadKeys: false });
 
     expect(log.steps.at(-1)?.result).toBe(Result.Failed);
     expect(log.steps.at(-1)?.text).toBe(RULES[Problem.Unreachable].message);

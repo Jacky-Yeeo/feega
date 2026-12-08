@@ -1,6 +1,6 @@
 import { OrgAction, can, isOrgRole } from '../../../src/lib/org-roles';
 import { AccountState } from '../messages';
-import { Code, type HandoffFacts } from '../host/handoff-facts';
+import { Code, type HandoffFacts } from '../host/handoff-types';
 import { Role } from './content-chrome';
 
 export enum Gate {
@@ -13,7 +13,8 @@ export enum Item {
   Setup = 'setup',
   Invite = 'invite',
   OpenStudio = 'open-studio',
-  Recheck = 'recheck'
+  Recheck = 'recheck',
+  Rerun = 'rerun'
 }
 
 export enum StudioState {
@@ -41,9 +42,43 @@ export const STUDIO_HINT: Record<StudioState, string> = {
   [StudioState.Ready]: 'Your client can edit this site'
 };
 
-export type Handoff = { site: string; email: string };
+export type Handoff = { site: string; emails: string; uploadKeys: boolean };
 
-export const canHandoff = (handoff: Handoff): boolean => /^https?:\/\/[^\s/]+\.[^\s/]+/.test(handoff.site.trim()) && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(handoff.email.trim());
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const SEPARATORS = /[\s,;]+/;
+
+export function parseEmails(raw: string): { valid: string[]; invalid: string[] } {
+  const seen = new Set<string>();
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  for (const word of raw.split(SEPARATORS).filter(Boolean)) {
+    const key = word.toLowerCase();
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    (EMAIL.test(word) ? valid : invalid).push(word);
+  }
+
+  return { valid, invalid };
+}
+
+const validSite = (site: string): boolean => /^https?:\/\/[^\s/]+\.[^\s/]+/.test(site.trim());
+
+type Target = Pick<Handoff, 'site' | 'emails'>;
+
+export const canHandoff = (target: Target): boolean => validSite(target.site) && parseEmails(target.emails).invalid.length === 0;
+
+export const canInvite = (target: Target): boolean => canHandoff(target) && parseEmails(target.emails).valid.length > 0;
+
+export function submitLabel(emails: string): string {
+  const count = parseEmails(emails).valid.length;
+  if (count === 0) {
+    return 'Set up Studio';
+  }
+
+  return count === 1 ? 'Hand off to client' : `Hand off to ${count} clients`;
+}
 
 export type MenuInput = { account: AccountState; visitor: Role; facts: HandoffFacts | null };
 
@@ -52,6 +87,7 @@ export type Menu = {
   studio: StudioState;
   note: string;
   items: Record<Item, Gate>;
+  keyNames: string[];
 };
 
 type Context = { input: MenuInput; signedIn: boolean; studio: StudioState };
@@ -71,6 +107,7 @@ const RULES: Record<Item, (context: Context) => Gate> = {
   [Item.Setup]: (c) => gate(manages(c) && c.studio === StudioState.NotSetUp),
   [Item.Invite]: (c) => gate(manages(c) && c.studio === StudioState.Ready),
   [Item.Recheck]: (c) => gate(manages(c) && c.studio === StudioState.WaitingForSnippet),
+  [Item.Rerun]: (c) => gate(manages(c) && c.studio === StudioState.WaitingForSnippet),
   [Item.OpenStudio]: (c) => gate(c.signedIn && c.studio !== StudioState.NotSetUp && allowed(c, OrgAction.UseStudio))
 };
 
@@ -93,5 +130,5 @@ export function menuOf(input: MenuInput): Menu {
 
   const note = signedIn && !manages(context) ? ASK_ADMIN : STUDIO_HINT[studio];
 
-  return { site: input.facts?.site ?? null, studio, note, items };
+  return { site: input.facts?.site ?? null, studio, note, items, keyNames: input.facts?.keyNames ?? [] };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Files } from './invite/files';
+import { memoryFiles } from './invite/memory-files';
 import { Code, handoffFacts, type FactsPorts } from './handoff-facts';
 
 const files = (map: Record<string, string>): Files => ({ read: async (path) => map[path] ?? null, list: async () => Object.keys(map) });
@@ -17,6 +18,13 @@ const ports = (over: Partial<FactsPorts> = {}): FactsPorts => ({
 });
 
 describe('handoffFacts', () => {
+  it('lists the key names the data views use', async () => {
+    const view = JSON.stringify({ title: 'O', source: { kind: 'http', url: 'https://a.com', headers: { authorization: 'Bearer ${API_TOKEN}' } }, show: { shape: 'table' } });
+
+    expect((await handoffFacts(ports({ files: memoryFiles({ 'package.json': PKG, '.feega/views/o.json': view }) }))).keyNames).toEqual(['API_TOKEN']);
+    expect((await handoffFacts(ports())).keyNames).toEqual([]);
+  });
+
   it('reads the live site, the Studio and the role', async () => {
     expect(await handoffFacts(ports())).toMatchObject({ site: 'https://client.com', studio: 'https://oh.feega.app/studio/client.com', role: 'admin' });
   });

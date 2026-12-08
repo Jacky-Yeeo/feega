@@ -28,7 +28,7 @@ const shot = async (name: string) => {
   await page.screenshot({ path: join(SHOTS, `${name}-${SUFFIX}.png`) });
 };
 const account = (state: AccountState) => panel.reply({ kind: ToView.Account, state, email: state === AccountState.SignedIn ? 'agency@example.com' : undefined });
-const facts = (studio: string | null, code: 'installed' | 'missing', role: string | null = 'admin', site: string | null = LIVE) => panel.reply({ kind: ToView.HandoffFacts, facts: { site, studio, role, code } });
+const facts = (studio: string | null, code: 'installed' | 'missing', role: string | null = 'admin', site: string | null = LIVE) => panel.reply({ kind: ToView.HandoffFacts, facts: { site, studio, role, code, keyNames: ['API_TOKEN'] } });
 const open = async (studio: string | null, code: 'installed' | 'missing', role: string | null = 'admin', site: string | null = LIVE) => {
   await page.locator('[data-testid=handoff-button]').click();
   await page.locator('[data-testid=handoff-popover]').waitFor();
@@ -57,10 +57,16 @@ await account(AccountState.SignedIn);
 await open(null, 'missing');
 assert.equal(await text('handoff-studio-state'), 'Not set up');
 assert.equal(await page.locator('[data-testid=handoff-site]').inputValue(), LIVE);
-assert.equal(await page.locator('[data-testid=handoff-setup]').isDisabled(), true);
-assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'handoff-email', 'focus lands on the first empty input');
-await page.locator('[data-testid=handoff-email]').fill('name@client.com');
 assert.equal(await page.locator('[data-testid=handoff-setup]').isDisabled(), false);
+assert.equal(await text('handoff-setup'), 'Set up Studio');
+assert.equal(await page.locator('[data-testid=handoff-keys]').isChecked(), true);
+assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'handoff-email', 'focus lands on the first empty input');
+await shot('v3-1-empty-email');
+await page.locator('[data-testid=handoff-email]').fill('a@client.com, b@client.com, nope');
+assert.equal(await page.locator('[data-testid=handoff-setup]').isDisabled(), true);
+assert.equal(await count('handoff-email-invalid'), 1);
+await page.locator('[data-testid=handoff-email]').fill('a@client.com, b@client.com');
+assert.equal(await text('handoff-setup'), 'Hand off to 2 clients');
 await shot('v2-2-not-set-up');
 await close();
 
@@ -73,6 +79,7 @@ await close();
 await open(STUDIO, 'missing');
 assert.equal(await count('handoff-recheck'), 1);
 assert.equal(await count('handoff-studio'), 1);
+assert.equal(await count('handoff-rerun'), 1);
 await shot('v2-4-waiting');
 await close();
 
