@@ -2,17 +2,11 @@ import { readFile, realpath } from 'node:fs/promises';
 import { dirname, join, normalize, relative, sep } from 'node:path';
 import { Access, protectedPath } from '../../share-protocol/src/file-path';
 import { LiveProp, type Side } from './live-fields';
-import type { LiveAt } from './class-patch';
 import { liveTheme, tokenFor } from './live-tokens';
 
 export type LiveEditAsk = { at: string; prop: LiveProp; family?: string; value?: string; token?: string; side?: Side; was?: string; instance?: number; rem?: number; viewport?: number };
 
-const AT = /^(.+):(\d+):(\d+)$/;
-
-export function liveAtOf(raw: string): LiveAt | null {
-  const m = raw.match(AT);
-  return m ? { file: m[1].replace(/^\.?\//, ''), line: Number(m[2]), col: Number(m[3]) } : null;
-}
+export { liveAtOf } from './live-at';
 
 export const inside = (root: string, path: string) => {
   const full = normalize(join(root, path));

@@ -1,13 +1,13 @@
-import { liveAtOf } from '@feega/live-edit/live-ask';
-import { routeOfPath } from '@feega/site-text/routes';
+import { liveAtOf } from '@feega/live-edit/live-at';
 import type { GitRun } from '../git-panel';
 import type { ChangedField, FieldView } from './content-state';
 import { FieldType } from './field-types';
 import type { Manifest } from './manifest';
+import { routeOfField, type TeamDraft } from './team-route';
+
+export { routeOfField, type TeamDraft };
 
 export type TeamSite = { origin: string; slug: string };
-
-export type TeamDraft = { route: string; original: string; text: string; by: string; at: string; status: string };
 
 export type TeamApi = {
   match: (repo: string, branch: string) => Promise<TeamSite | null>;
@@ -27,8 +27,6 @@ const OPEN = new Set(['draft', 'pending']);
 const MEMORY = new Map<string, Remembered>();
 
 export const repoOf = (remote: string): string | null => GITHUB_REMOTE.exec(remote.trim())?.[1] ?? null;
-
-export const routeOfField = (at: string): string | null => routeOfPath(liveAtOf(at)?.file ?? '');
 
 const openDraft = (drafts: TeamDraft[], route: string | null, original: string | null) => drafts.find((draft) => OPEN.has(draft.status) && draft.route === route && draft.original === original);
 

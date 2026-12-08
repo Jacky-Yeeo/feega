@@ -1,4 +1,4 @@
-import { routeOfField, type TeamDraft } from '../host/content/team-mode';
+import { routeOfField, type TeamDraft } from '../host/content/team-route';
 import { FormKind, type FormItem } from './page-form';
 
 const OPEN = new Set(['draft', 'pending']);
