@@ -122,3 +122,7 @@ perf-results/
 /static/vendor/corepack-pack.bin
 /static/vendor/.packs-ref
 dist-tools/
+
+# site extension
+site-extension/dist-tools/
+site-extension/*.zip
