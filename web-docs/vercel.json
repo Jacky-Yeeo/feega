@@ -37,7 +37,7 @@
       "permanent": true
     },
     {
-      "source": "/getting-started/:path((?!what-is-feega|install|quick-start|desktop|library|new-project).*)",
+      "source": "/getting-started/:path((?!what-is-feega|install|quick-start|desktop|library|new-project|move-from-lovable).*)",
       "destination": "/getting-started/what-is-feega/",
       "permanent": true
     },

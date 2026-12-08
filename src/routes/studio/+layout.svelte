@@ -12,9 +12,12 @@
   .studio {
     display: flex;
     flex-direction: column;
-    height: 100vh;
-    background: #fff;
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--vscode-editor-background);
     color: var(--ui-text);
-    font-family: system-ui, sans-serif;
+    font-family: -apple-system, system-ui, sans-serif;
+    font-size: var(--ui-text-md);
   }
 </style>

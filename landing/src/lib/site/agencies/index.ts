@@ -104,4 +104,7 @@ export const AGENCIES_CTA = {
   command: 'npx feega'
 } as const;
 
-export const AGENCIES_VIDEO: { src: string; poster: string } | null = null;
+export const AGENCIES_VIDEO: { src: string; poster: string } | null = {
+  src: '/video/studio-client-demo.mp4',
+  poster: '/video/studio-client-demo-poster.webp'
+};

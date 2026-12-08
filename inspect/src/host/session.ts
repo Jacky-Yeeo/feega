@@ -105,6 +105,7 @@ import { projectLive } from './project-live';
 import { execGit } from './review-link';
 import { deviceNameOf, factsOf as projectFactsOf, projectsSync } from './projects-sync';
 import { githubHost } from './github-account';
+import { profileHost } from './onboarding-profile';
 import { teamsHost } from './teams-host';
 import { CLOUD_BASE } from './cloud-api';
 import { diskFiles } from './invite/disk-files';
@@ -315,6 +316,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     device: deviceNameOf(hostname())
   });
   const teams = teamsHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), shown: (list) => post({ kind: ToView.Teams, teams: list, manageUrl: platform.teams?.teamUrl ?? null }), openExternal: platform.openExternal, reseen: projects.reseen });
+  const profile = profileHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), shown: (view) => post({ kind: ToView.Profile, profile: view }), invited: (results) => post({ kind: ToView.TeamInvited, results }) });
   const github = githubHost({ api: platform.teams, signedIn: async () => Boolean(await platform.account.read()), shown: (menu) => post({ kind: ToView.Github, menu }), openExternal: platform.openExternal });
   let lastImpact: string | undefined;
   let onboardingStep: string | undefined;
@@ -708,6 +710,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await postAccount(AccountState.SignedIn, outcome.account.user.email);
     await teams.show();
     await github.show();
+    await profile.show();
     await sharing.show();
     await platform.notify(`Signed in as ${outcome.account.user.email}`);
     return true;
@@ -791,6 +794,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await postAccount(AccountState.SignedOut);
     await teams.show();
     await github.show();
+    await profile.show();
   }
 
   async function wiringShown(at: string, instance?: number) {
@@ -1238,7 +1242,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
 
   const handlers: { [K in ToHost]: (m: Extract<HostMessage, { kind: K }>) => unknown } = {
     [ToHost.LogsClear]: () => (logs.clear(), postLogs()),
-    [ToHost.Ready]: () => (showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), showAccount(), teams.show(), github.show(), showOnboarding(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), sharing.show(), pluginList?.show(), agentSteps.replay()),
+    [ToHost.Ready]: () => (showApp(), showServer(), offered && post(offered), postLogs(), postSettings(), postHistory(), showAccount(), teams.show(), github.show(), profile.show(), showOnboarding(), showNotices(), stopShown && showStop(stopShown), showSupport(), showAgents(), showSkillHint(), comments.show(), sharing.show(), pluginList?.show(), agentSteps.replay()),
     [ToHost.Edit]: (m) => edit(m.ask, m.gate),
     [ToHost.MotionScan]: showMotion,
     [ToHost.MotionEdit]: (m) => edits.motion(m.edit).then((out) => edited(out, null)).then(showMotion),
@@ -1284,6 +1288,9 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.ChooseTeam]: (m) => teams.choose(m.id),
     [ToHost.ManageTeam]: teams.manage,
     [ToHost.ManageGithub]: github.open,
+    [ToHost.ProfileAnswer]: (m) => profile.answer({ role: m.role, audience: m.audience, other: m.other }),
+    [ToHost.ProfileSkip]: profile.skip,
+    [ToHost.TeamInvite]: (m) => profile.invite({ emails: m.emails, role: m.role }),
     [ToHost.OnboardingStep]: (m) => ((onboardingStep = m.step), usage?.track(UsageKind.OnboardingStep, { step: m.step, outcome: 'viewed' }), m.step === OnboardingStep.Agents && void ai.prepare()),
     [ToHost.OnboardingDone]: (m) => (onboardingStep && usage?.track(UsageKind.OnboardingStep, { step: onboardingStep, outcome: ONBOARDING_OUTCOME[m.outcome] }), usage?.track(ONBOARDING_END[m.outcome]), platform.onboarding.markSeen()),
     [ToHost.Support]: (m) => supportAct(m.item, m.by),

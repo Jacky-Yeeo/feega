@@ -8,6 +8,19 @@ describe('peers', () => {
     expect(PEER_COLOURS).toContain(colourOf('ada'));
   });
 
+  it('never uses a purple or pink colour', () => {
+    const hueOf = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+      const max = Math.max(r, g, b);
+      const delta = max - Math.min(r, g, b);
+      const hue = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+
+      return (hue * 60 + 360) % 360;
+    };
+
+    PEER_COLOURS.forEach((colour) => expect(hueOf(colour) > 260 && hueOf(colour) < 345).toBe(false));
+  });
+
   it('spreads people over the palette', () => {
     const people = Array.from({ length: 24 }, (_, i) => `user-${i}`);
 

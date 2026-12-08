@@ -3,7 +3,7 @@ import { PixelIcon } from '@feega/pixel-icons/pixel';
 import { AGENT_PROMPT, CLAUDE_CODE_COMMAND, PLUGIN_INSTALL_COMMAND, PLUGIN_MARKETPLACE_COMMAND, claudeConnectorLink } from '../../../packages/connect/src/connect';
 
 export type CopyRow = { key: string; label: string; detail: string; text: string };
-export type Slide = { step: OnboardingStep; icon: PixelIcon; title: string; body: string; more?: string };
+export type Slide = { step: OnboardingStep; icon: PixelIcon; title: string; body: string; more?: string; afterSignIn?: boolean };
 
 export const MCP_COMMAND = 'claude mcp add feega -- npx -y feega mcp';
 export const LOCAL_EMPTY = 'No coding agent found on this machine yet.';
@@ -46,6 +46,20 @@ export const SLIDES: Slide[] = [
     icon: PixelIcon.SignIn,
     title: 'sign in',
     body: 'Sign in to share your projects and collaborate with your team. Optional.'
+  },
+  {
+    step: OnboardingStep.Profile,
+    icon: PixelIcon.Components,
+    title: 'tell us about you',
+    body: 'Two taps. We use them to show you the right place to start.',
+    afterSignIn: true
+  },
+  {
+    step: OnboardingStep.Team,
+    icon: PixelIcon.Grid,
+    title: 'invite your team',
+    body: 'They get a month of Feega Cloud free when they join.',
+    afterSignIn: true
   },
   {
     step: OnboardingStep.LiveShare,
@@ -97,5 +111,7 @@ export const PEERS = [
   { name: 'Sara', side: 'left' },
   { name: 'Luca', side: 'right' }
 ];
+
+export const slidesShown = (signedInPending: boolean): Slide[] => SLIDES.filter((slide) => !slide.afterSignIn || signedInPending);
 
 export const slideIndexOf = (step: OnboardingStep): number => SLIDES.findIndex((slide) => slide.step === step);

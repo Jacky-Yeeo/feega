@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     "./CmsSite.svelte": "./src/CmsSite.svelte",
+    "./Studio.svelte": "./src/Studio.svelte",
+    "./StudioBar.svelte": "./src/StudioBar.svelte",
     "./tokens.css": "./src/tokens.css",
     "./*": "./src/*.ts"
   }

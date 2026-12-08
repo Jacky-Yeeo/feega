@@ -87,6 +87,7 @@
   import { CLOUD_STARTING, envPageUrlOf, sandboxCloudOf } from './cloud-menu';
   import { previewLockedOf } from './client-preview-view';
   import type { GithubMenu } from '../host/github-account';
+  import type { InviteResult, ProfileView } from '../host/onboarding-profile';
   import type { Team } from '../host/teams';
   import PluginBrowser from './PluginBrowser.svelte';
   import RevertDialog from './RevertDialog.svelte';
@@ -657,6 +658,8 @@
   const openGithub = () => external.page(github?.settingsUrl, { kind: ToHost.ManageGithub });
   const manageTeam = () => external.page(teamsUrl, { kind: ToHost.ManageTeam });
   let github = $state<GithubMenu | null>(null);
+  let profileView = $state<ProfileView | null>(null);
+  let teamInvited = $state<InviteResult[] | null>(null);
   let onboarding = $state(Onboarding.Seen);
   function accountAction(kind: ToHost.SignIn | ToHost.CancelSignIn | ToHost.SignOut) {
     const route = accountRouteOf(account);
@@ -1340,6 +1343,8 @@
     [ToView.Account]: (m) => (account = { state: m.state, email: m.email, visitor: m.visitor }),
     [ToView.Teams]: (m) => ((teams = m.teams), (teamsUrl = m.manageUrl)),
     [ToView.Github]: (m) => (github = m.menu),
+    [ToView.Profile]: (m) => (profileView = m.profile),
+    [ToView.TeamInvited]: (m) => (teamInvited = m.results),
     [ToView.Share]: (m) => (share = m),
     [ToView.ClientPreview]: (m) => (clientPreview = m),
     [ToView.CloudState]: (m) => (cloudState = m.state),
@@ -2776,7 +2781,7 @@
 {/if}
 
 {#if onboarding === Onboarding.Pending || reopened}
-  <OnboardingDialog start={reopened ? OnboardingStep.Agents : OnboardingStep.Welcome} {account} {support} {agents} local={ai.agents} {adapters} oncopy={copyText} onlink={(url) => external.link(url)} onaccount={(kind) => toHost({ kind })} onsupport={external.support} onstep={heardStep} ondone={finishOnboarding} />
+  <OnboardingDialog start={reopened ? OnboardingStep.Agents : OnboardingStep.Welcome} {account} profile={profileView} invited={teamInvited} onprofile={(answer) => toHost({ kind: ToHost.ProfileAnswer, ...answer })} onskipprofile={() => toHost({ kind: ToHost.ProfileSkip })} oninvite={(invite) => toHost({ kind: ToHost.TeamInvite, ...invite })} {support} {agents} local={ai.agents} {adapters} oncopy={copyText} onlink={(url) => external.link(url)} onaccount={(kind) => toHost({ kind })} onsupport={external.support} onstep={heardStep} ondone={finishOnboarding} />
 {/if}
 
 <style>

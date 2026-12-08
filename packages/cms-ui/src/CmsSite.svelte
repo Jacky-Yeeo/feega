@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import Upload from '@lucide/svelte/icons/upload';
-  import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+    import CalendarClock from '@lucide/svelte/icons/calendar-clock';
   import type { Field } from '@feega/site-text/fields';
   import ChangedList from '../../../inspect/src/webview/ChangedList.svelte';
   import CollectionsBar from '../../../inspect/src/webview/CollectionsBar.svelte';
@@ -15,9 +14,9 @@
 
   type PageState = { fields: Field[]; drafts: Drafts; preview: Preview };
 
-  type Props = { port: SitePort; layout?: Layout; route?: string };
+  type Props = { port: SitePort; layout?: Layout; route?: string; pagesOpen?: boolean };
 
-  let { port, layout = Layout.Wide, route = '/' }: Props = $props();
+  let { port, layout = Layout.Wide, route = '/', pagesOpen = true }: Props = $props();
 
   const POLL_MS = 2000;
   const MS_PER_MINUTE = 60_000;
@@ -33,6 +32,7 @@
   let message = $state('');
   let loading = $state(true);
   let drawer = $state(false);
+  let changesOpen = $state(false);
   let remote = $state<Saved[]>([]);
   let scheduled = $state<Scheduled[]>([]);
   let scheduling = $state(false);
@@ -252,7 +252,7 @@
   });
 </script>
 
-<div class="cms" data-layout={layout} data-testid="cms-site" bind:this={root} onfocusin={focused}>
+<div class="cms" data-layout={layout} data-pages={pagesOpen} data-testid="cms-site" bind:this={root} onfocusin={focused}>
   <aside class="pages" data-open={drawer}>
     {#if layout === Layout.Narrow}
       <button type="button" class="drawer" aria-expanded={drawer} data-testid="pages-toggle" onclick={() => (drawer = !drawer)}>{viewOpen ? 'Data' : pageTitle(here)}<ChevronDown size={14} /></button>
@@ -271,33 +271,15 @@
   </aside>
 
   <main>
-    <div class="scroll">
-      {#if viewOpen}
-        <section class="data" data-testid="view-table">
-          <h2>{viewRows?.title ?? 'Loading'}</h2>
-          {#if viewRows?.error}
-            <p class="note" data-testid="view-error">{viewRows.error}</p>
-          {:else if viewRows}
-            <table>
-              <thead><tr>{#each columnsOf(viewRows.rows) as column (column)}<th>{column}</th>{/each}</tr></thead>
-              <tbody>
-                {#each viewRows.rows as row, at (at)}
-                  <tr>{#each columnsOf(viewRows.rows) as column (column)}<td>{row[column] ?? ''}</td>{/each}</tr>
-                {/each}
-              </tbody>
-            </table>
-            <p class="total">{viewRows.total} {viewRows.total === 1 ? 'row' : 'rows'}</p>
-          {/if}
-        </section>
-      {:else}
-        {#if page?.preview === Preview.Unavailable}
-          <p class="note" data-testid="no-preview">The live page is not connected. Add the Feega script to the site or install the Feega extension to edit on the page. You can still change the texts below.</p>
-        {/if}
-        <PageForm title={pageTitle(here)} lead={DRAFT_LEAD} sections={sectionsOf(items)} base="" ready={!loading} uploads={false} onset={edit} onsrc={() => undefined} onalt={() => undefined} onupload={() => undefined} ontyping={typing} />
-      {/if}
+    <div class="cms-bar" data-testid="send-bar" data-phase={phase}>
+      {#if message}<span class="msg" data-testid="send-message">{message}</span>{/if}
+      <span class="spacer"></span>
+      <button type="button" class="chip" class:on={changesOpen} aria-expanded={changesOpen} data-testid="changes-toggle" onclick={() => (changesOpen = !changesOpen)}>Changes{#if changes.length > 0}<span class="chip-count" data-testid="change-count">{changes.length}</span>{/if}</button>
+      <button type="button" class="chip" disabled={idle} onclick={() => void discard()}>Discard</button>
+      <button type="button" class="chip" data-testid="schedule" disabled={idle} onclick={() => (scheduling = !scheduling)}><CalendarClock size={13} />Schedule</button>
+      <button type="button" class="publish" data-testid="publish" disabled={idle} onclick={() => void publish()}>{phase === Phase.Sending ? 'Publishing' : 'Publish'}</button>
     </div>
-
-    <footer data-testid="send-bar" data-phase={phase}>
+    <div class="banners">
       {#if notice}
         <p class="alert" data-testid="schedule-failed">A scheduled publish failed: {notice}</p>
       {/if}
@@ -329,9 +311,6 @@
           {/if}
         </div>
       {/if}
-      {#if changes.length > 0}
-        <div class="list"><ChangedList changed={changes} /></div>
-      {/if}
       {#if scheduling}
         <div class="row plan">
           <input type="datetime-local" bind:value={runAt} data-testid="schedule-at" />
@@ -339,26 +318,55 @@
           <button type="button" class="ghost" onclick={() => (scheduling = false)}>Close</button>
         </div>
       {/if}
-      <div class="row">
-        <span class="count" data-testid="change-count">{changes.length} {changes.length === 1 ? 'change' : 'changes'}</span>
-        {#if message}<span class="msg" data-testid="send-message">{message}</span>{/if}
-        <button type="button" class="ghost" disabled={idle} onclick={() => void discard()}>Discard</button>
-        <button type="button" class="ghost" data-testid="schedule" disabled={idle} onclick={() => (scheduling = !scheduling)}><CalendarClock size={13} />Schedule</button>
-        <button type="button" class="send" data-testid="publish" disabled={idle} onclick={() => void publish()}><Upload size={13} />{phase === Phase.Sending ? 'Publishing' : 'Publish'}</button>
-      </div>
-    </footer>
+    </div>
+    <div class="scroll">
+      {#if viewOpen}
+        <section class="data" data-testid="view-table">
+          <h2>{viewRows?.title ?? 'Loading'}</h2>
+          {#if viewRows?.error}
+            <p class="note" data-testid="view-error">{viewRows.error}</p>
+          {:else if viewRows}
+            <table>
+              <thead><tr>{#each columnsOf(viewRows.rows) as column (column)}<th>{column}</th>{/each}</tr></thead>
+              <tbody>
+                {#each viewRows.rows as row, at (at)}
+                  <tr>{#each columnsOf(viewRows.rows) as column (column)}<td>{row[column] ?? ''}</td>{/each}</tr>
+                {/each}
+              </tbody>
+            </table>
+            <p class="total">{viewRows.total} {viewRows.total === 1 ? 'row' : 'rows'}</p>
+          {/if}
+        </section>
+      {:else}
+        {#if page?.preview === Preview.Unavailable}
+          <p class="note" data-testid="no-preview">The live page is not connected. Add the Feega script to the site or install the Feega extension to edit on the page. You can still change the texts below.</p>
+        {/if}
+        <PageForm title={pageTitle(here)} lead={DRAFT_LEAD} sections={sectionsOf(items)} base="" ready={!loading} uploads={false} onset={edit} onsrc={() => undefined} onalt={() => undefined} onupload={() => undefined} ontyping={typing} />
+      {/if}
+    </div>
+    {#if changesOpen}
+      <div class="cms-changes" data-testid="cms-changes"><ChangedList changed={changes} /></div>
+    {/if}
   </main>
 </div>
 
 <style>
   .cms {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 232px minmax(0, 1fr);
     height: 100%;
     min-height: 0;
     background: var(--ui-panel);
     color: var(--ui-text);
-    font-family: system-ui, sans-serif;
+    font-size: var(--ui-text-md);
+  }
+
+  .cms[data-pages='false'] {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+
+  .cms[data-pages='false'] .pages {
+    display: none;
   }
 
   .cms[data-layout='narrow'] {
@@ -372,6 +380,11 @@
     min-height: 0;
     overflow: auto;
     border-right: 1px solid var(--ui-divider);
+  }
+
+  .pages :global(.search) {
+    max-width: calc(100% - 20px);
+    box-sizing: border-box;
   }
 
   [data-layout='narrow'] .pages {
@@ -399,10 +412,113 @@
   }
 
   main {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+  }
+
+  .cms-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    height: 44px;
+    padding: 0 14px 0 20px;
+    border-bottom: 1px solid var(--ui-divider);
+  }
+
+  [data-layout='narrow'] .cms-bar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 44px;
+    padding: 6px 14px;
+  }
+
+  [data-layout='narrow'] .msg {
+    order: -1;
+    flex: 1 0 100%;
+  }
+
+  .spacer {
+    flex: 1;
+  }
+
+  .banners:not(:empty) {
+    padding: 10px 14px 0;
+  }
+
+  .cms-changes {
+    position: absolute;
+    top: 44px;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    width: 340px;
+    overflow: auto;
+    padding: 10px 14px;
+    box-sizing: border-box;
+    border-left: 1px solid var(--ui-divider);
+    background: var(--ui-panel);
+    box-shadow: -12px 0 24px rgb(0 0 0 / 0.12);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input);
+    color: var(--ui-text-2);
+    font: inherit;
+    font-size: var(--ui-text-sm);
+    cursor: pointer;
+  }
+
+  .chip:hover:not(:disabled) {
+    color: var(--ui-text);
+  }
+
+  .chip.on {
+    background: color-mix(in srgb, var(--ui-accent) 16%, transparent);
+    color: var(--ui-accent);
+  }
+
+  .chip:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .chip-count {
+    min-width: 16px;
+    padding: 0 5px;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+  }
+
+  .publish {
+    height: 26px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+    font: inherit;
+    font-size: var(--ui-text-sm);
+    cursor: pointer;
+  }
+
+  .publish:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
 
   .scroll {
@@ -424,19 +540,6 @@
     font-size: var(--ui-text-sm);
   }
 
-  footer {
-    flex: none;
-    padding: 10px 14px;
-    border-top: 1px solid var(--ui-divider);
-    background: var(--ui-panel);
-  }
-
-  .list {
-    max-height: 120px;
-    margin-bottom: 8px;
-    overflow: auto;
-  }
-
   .row {
     display: flex;
     align-items: center;
@@ -449,7 +552,6 @@
   }
 
   .msg {
-    flex: 1;
     min-width: 0;
     overflow: hidden;
     color: var(--ui-text-3);

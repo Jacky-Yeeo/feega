@@ -1832,3 +1832,7 @@ Segnale: `node test/x.mts` fallisce con `TypeScript enum is not supported`, oppu
 ## The invite dialog waits forever when a host call never answers
 
 **Signal:** "Invite client" stays on "Reading this project" with no error. **Move:** the form renders from local reads at once; the account call runs after it and posts `InviteAccountState`. Every account failure is a `Problem` in `invite-problems.ts` (one rule table: message and action); `invite-api.ts` types 404 on `/site-edit/*` as `NotAvailable` (production lacks those routes until Studio ships). A new host step that awaits the network goes through `within(stepMs, ...)` and a `Problem`.
+
+## Studio on a site inside a monorepo finds texts in the other apps, or none
+
+**Signal:** a text of the site shows as shared with another app of the repo, or as "Not found as plain text" though it is in the code (the repo has more than 800 text files, so the snapshot drops the site's). **Move:** register the site with `root` (`landing`): the snapshot, the routes and the commit only see files under it (`underRoot`, `withinRoot` in `repo-port.ts`). Tests, specs, `e2e`, `scripts` never count as sources. A site that builds its text in code (`lower(HERO)`) stays locked: the rendered text is not the literal.

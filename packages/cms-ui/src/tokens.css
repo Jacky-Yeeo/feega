@@ -1,22 +1,99 @@
-:root {
-  --ui-accent: #ff5a1f;
+.studio {
+  --vscode-editor-background: #1f1f1f;
+  --vscode-sideBar-background: #181818;
+  --vscode-foreground: #cccccc;
+  --ui-accent: #0a84ff;
   --ui-accent-ink: #ffffff;
   --ui-orange: #ff9f0a;
-  --ui-panel: #ffffff;
-  --ui-text: #161616;
-  --ui-text-2: color-mix(in srgb, var(--ui-text) 62%, transparent);
-  --ui-text-3: color-mix(in srgb, var(--ui-text) 42%, transparent);
-  --ui-divider: color-mix(in srgb, var(--ui-text) 12%, transparent);
-  --ui-input: color-mix(in srgb, var(--ui-text) 6%, var(--ui-panel));
-  --ui-input-hover: color-mix(in srgb, var(--ui-text) 12%, transparent);
-  --ui-field-border: color-mix(in srgb, var(--ui-text) 16%, transparent);
-  --ui-radius-sm: 6px;
-  --ui-radius-md: 8px;
-  --ui-radius-full: 9999px;
-  --ui-text-xs: 11px;
-  --ui-text-sm: 12.5px;
-  --ui-text-md: 13.5px;
   --ui-success: #2a9d4a;
   --ui-warning: #d9a400;
-  color-scheme: light;
+  --ui-panel: var(--vscode-sideBar-background);
+  --ui-text: var(--vscode-foreground);
+  --ui-text-2: color-mix(in srgb, var(--ui-text) 60%, transparent);
+  --ui-text-3: color-mix(in srgb, var(--ui-text) 40%, transparent);
+  --ui-ink: var(--ui-text);
+  --ui-ink-2: var(--ui-text-2);
+  --ui-ink-3: var(--ui-text-3);
+  --ui-divider: color-mix(in srgb, var(--ui-text) 12%, transparent);
+  --ui-line-strong: color-mix(in srgb, var(--ui-text) 24%, transparent);
+  --ui-input: color-mix(in srgb, var(--ui-text) 9%, var(--ui-panel));
+  --ui-field-border: color-mix(in srgb, var(--ui-text) 14%, transparent);
+  --ui-field-border-hover: color-mix(in srgb, var(--ui-text) 28%, transparent);
+  --ui-input-hover: color-mix(in srgb, var(--ui-text) 14%, transparent);
+  --ui-radius-xs: 2px;
+  --ui-radius-sm: 4px;
+  --ui-radius-md: 6px;
+  --ui-radius-lg: 10px;
+  --ui-radius-full: 9999px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-row: 32px;
+  --ui-hit: 24px;
+  --ui-header-h: 40px;
+  --ui-text-xs: 11px;
+  --ui-text-sm: 12px;
+  --ui-text-md: 13px;
+  --ui-dur-fast: 120ms;
+  --ui-backdrop: color-mix(in srgb, var(--ui-text) 6%, var(--vscode-editor-background));
+  --ui-thumb: #5a5a5e;
+  --ui-thumb-ink: #ffffff;
+  --ui-float: color-mix(in srgb, var(--ui-panel) 92%, transparent);
+  --ui-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='rgb(204 204 204 / 0.6)' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  .studio {
+    --vscode-editor-background: #ffffff;
+    --vscode-sideBar-background: #f8f8f8;
+    --vscode-foreground: #1f1f1f;
+    --ui-thumb: #ffffff;
+    --ui-thumb-ink: #111111;
+    --ui-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='rgb(51 51 51 / 0.6)' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    color-scheme: light;
+  }
+}
+
+.studio .field,
+.studio select,
+.studio input[type='text'],
+.studio input[type='number'] {
+  box-shadow: inset 0 0 0 1px var(--ui-field-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio .field:hover,
+.studio select:hover,
+.studio input[type='text']:hover,
+.studio input[type='number']:hover {
+  box-shadow: inset 0 0 0 1px var(--ui-field-border-hover);
+}
+
+.studio .field:focus-within,
+.studio select:focus-visible,
+.studio input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--ui-accent);
+}
+
+.studio :focus {
+  outline: none;
+}
+
+.studio :focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
+
+.studio select {
+  appearance: none;
+  padding-right: 16px !important;
+  background-image: var(--ui-chevron) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 4px center !important;
+  background-size: 10px !important;
 }

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { cp, mkdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -6,6 +7,9 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const DIST = here('dist/');
+const MANIFEST = process.argv.includes('--dev') ? 'manifest.dev.json' : 'manifest.json';
+
+execFileSync('npx', ['svelte-kit', 'sync'], { cwd: here('..'), stdio: 'ignore' });
 
 await rm(DIST, { recursive: true, force: true });
 await mkdir(DIST, { recursive: true });
@@ -29,7 +33,8 @@ await build({
   alias: { $lib: here('../src/lib'), '$env/dynamic/public': here('local-target/env-stub.ts'), '$env/dynamic/private': here('local-target/env-stub.ts'), '$app/environment': here('local-target/env-stub.ts') },
   logLevel: 'warning'
 });
-await cp(here('manifest.json'), `${DIST}manifest.json`);
+await cp(here(MANIFEST), `${DIST}manifest.json`);
+await cp(here('icons'), `${DIST}icons`, { recursive: true });
 await vite({
   configFile: false,
   root: here('.'),

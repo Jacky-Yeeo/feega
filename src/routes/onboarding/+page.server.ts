@@ -1,7 +1,9 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import { ORG_COOKIE } from '$lib/server/tenancy/context';
-import { NEXT_PARAM, OnboardingSave, readOnboarding, safeNext, saveOnboarding } from '$lib/server/onboarding/onboarding';
+import { NEXT_PARAM, OnboardingSave, PROFILE_PATH, readOnboarding, safeNext, saveOnboarding, stepUrl } from '$lib/server/onboarding/onboarding';
+import { profilePending } from '$lib/server/onboarding/profile';
+import type { Db } from '$lib/server/db/client';
 import type { Actions, PageServerLoad } from './$types';
 
 const SEE_OTHER = 303;
@@ -16,13 +18,17 @@ async function signedIn({ locals }: RequestEvent) {
   return { user, db };
 }
 
+async function nextStep(db: Db, userId: string, next: string): Promise<string> {
+  return (await profilePending(db, userId)) ? stepUrl(PROFILE_PATH, next) : next;
+}
+
 export const load: PageServerLoad = async (event) => {
   const { user, db } = await signedIn(event);
   const next = safeNext(event.url.searchParams.get(NEXT_PARAM));
   const state = await readOnboarding(db, user, event.cookies.get(ORG_COOKIE) ?? null);
 
   if (!state.needsName && !state.needsOrg) {
-    throw redirect(SEE_OTHER, next);
+    throw redirect(SEE_OTHER, await nextStep(db, user.id, next));
   }
 
   return { next, needsName: state.needsName, needsOrg: state.needsOrg, first: state.first, last: state.last, orgName: state.orgName };
@@ -46,6 +52,6 @@ export const actions: Actions = {
       return fail(BAD_REQUEST, { error: outcome, ...input });
     }
 
-    throw redirect(SEE_OTHER, next);
+    throw redirect(SEE_OTHER, await nextStep(db, user.id, next));
   }
 };

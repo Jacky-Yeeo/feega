@@ -3,6 +3,7 @@ import type { Db } from '$lib/server/db/client';
 import { isGithubNickname, namesFromAuth } from '$lib/onboarding/provider-name';
 import { listMemberships } from '$lib/server/repos/orgs';
 import { saveName } from '$lib/server/repos/profiles';
+import { profilePending } from '$lib/server/onboarding/profile';
 import { ENTRY_DEPS, enterApp, workspaceNameFor } from '$lib/server/tenancy/entry';
 import { chooseOrg } from '$lib/server/tenancy/context';
 import { renameOrg } from '$lib/server/tenancy/rename-org';
@@ -11,6 +12,8 @@ import { DASHBOARD_PATH } from '$lib/app-routes';
 
 export const ONBOARDING_PATH = '/onboarding';
 export const NEXT_PARAM = 'next';
+export const PROFILE_PATH = `${ONBOARDING_PATH}/profile`;
+export const TEAM_PATH = `${ONBOARDING_PATH}/team`;
 
 const MAX_PART = 80;
 const MAX_ORG_NAME = 80;
@@ -54,6 +57,8 @@ export function safeNext(value: string | null | undefined): string {
 export function onboardingUrl(next: string): string {
   return `${ONBOARDING_PATH}?${NEXT_PARAM}=${encodeURIComponent(next)}`;
 }
+
+export const stepUrl = (path: string, next: string): string => `${path}?${NEXT_PARAM}=${encodeURIComponent(next)}`;
 
 export function orgPrefill(first: string): string {
   return first ? `${first}'s team` : FALLBACK_ORG_NAME;
@@ -125,5 +130,9 @@ export async function onboardingPathFor(
   deps: OnboardingDeps = ONBOARDING_DEPS
 ): Promise<string | null> {
   const state = await readOnboarding(db, user, chosenOrgId, deps);
-  return state.needsName || state.needsOrg ? onboardingUrl(next) : null;
+  if (state.needsName || state.needsOrg) {
+    return onboardingUrl(next);
+  }
+
+  return (await profilePending(db, user.id)) ? stepUrl(PROFILE_PATH, next) : null;
 }

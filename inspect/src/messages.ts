@@ -10,6 +10,7 @@ import type { ContentState } from './host/content/content-state';
 import type { PublishPolicy } from './host/content/publish-policy';
 import type { ShareVisibility } from './host/share-port';
 import type { GithubMenu } from './host/github-account';
+import type { InviteResult, ProfileView } from './host/onboarding-profile';
 import type { Team } from './host/teams';
 import type { Collection } from '../../packages/library/src/collections';
 import type { SupportItem } from './support';
@@ -289,6 +290,9 @@ export enum ToHost {
   ChooseTeam = 'choose-team',
   ManageTeam = 'manage-team',
   ManageGithub = 'manage-github',
+  ProfileAnswer = 'profile-answer',
+  ProfileSkip = 'profile-skip',
+  TeamInvite = 'team-invite',
   OnboardingDone = 'onboarding-done',
   OnboardingStep = 'onboarding-step',
   Support = 'support',
@@ -505,6 +509,8 @@ export enum ToView {
   Account = 'account',
   Teams = 'teams',
   Github = 'github',
+  Profile = 'profile',
+  TeamInvited = 'team-invited',
   Onboarding = 'onboarding',
   Support = 'support',
   Agents = 'agents',
@@ -577,6 +583,8 @@ export enum OnboardingStep {
   LocalAgents = 'local_agents',
   Agents = 'agents',
   SignIn = 'sign_in',
+  Profile = 'profile',
+  Team = 'team',
   LiveShare = 'live_share',
   Relay = 'relay',
   Support = 'support'
@@ -660,6 +668,9 @@ export type HostMessage =
   | { kind: ToHost.ChooseTeam; id: string }
   | { kind: ToHost.ManageTeam }
   | { kind: ToHost.ManageGithub }
+  | { kind: ToHost.ProfileAnswer; role: string; audience: string; other?: string }
+  | { kind: ToHost.ProfileSkip }
+  | { kind: ToHost.TeamInvite; emails: string; role: string }
   | { kind: ToHost.OnboardingDone; outcome: OnboardingOutcome }
   | { kind: ToHost.OnboardingStep; step: OnboardingStep }
   | { kind: ToHost.Support; item: SupportItem; by?: OpensIn }
@@ -775,6 +786,8 @@ export type ViewMessage =
   | { kind: ToView.Account; state: AccountState; email?: string; visitor?: { role: VisitorRole; kind: VisitorKind; url: string; host?: string } }
   | { kind: ToView.Teams; teams: Team[]; manageUrl: string | null }
   | { kind: ToView.Github; menu: GithubMenu }
+  | { kind: ToView.Profile; profile: ProfileView | null }
+  | { kind: ToView.TeamInvited; results: InviteResult[] }
   | { kind: ToView.Onboarding; state: Onboarding }
   | { kind: ToView.Support; done: SupportItem[] }
   | { kind: ToView.Agents; found: AgentId[] }
