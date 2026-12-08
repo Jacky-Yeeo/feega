@@ -2,13 +2,14 @@ import { Audience, FileFormat, ROW_PAGE, Shape, SourceKind, ViewMode, type DataR
 import type { Env } from '../../../../inspect/src/host/data/env-file';
 import { at, rowsOf } from '../../../../inspect/src/host/data/json-rows';
 import { exportedLiteral } from '../../../../inspect/src/host/data/literal';
-import { realPg, type PgPort } from '../../../../inspect/src/host/data/pg-port';
+import { pinnedPg, realPg, type PgPort } from '../../../../inspect/src/host/data/pg-port';
 import { csvRows, markdownRow } from '../../../../inspect/src/host/data/source-files';
 import type { HttpPort } from '../../../../inspect/src/host/data/source-http';
 import { readSource } from '../../../../inspect/src/host/data/sources';
 import { parseView } from '../../../../inspect/src/host/data/view-spec';
 import { cellOf } from '../../../../inspect/src/host/data/cells';
-import { HostPolicy, policyOf, resolvesPublic } from './live-page';
+import { HostPolicy, policyOf, publicAddress, type Fetch, type Lookup } from './live-page';
+import { pinnedFetch } from './pinned-fetch';
 import type { SiteHub } from './repo-port';
 import type { Site } from './sites';
 
@@ -79,28 +80,48 @@ export function envFrom(values: Record<string, string>): Env {
 
 const UNREACHABLE = 'This address is not reachable from Feega';
 
-const reachable = async (host: string) => policyOf(process.env) === HostPolicy.AnyHost || (await resolvesPublic(host));
+type Guard = { policy: () => HostPolicy; resolve?: Lookup };
 
-export const guardedHttp: HttpPort = async (url, headers) => {
-  const target = new URL(url);
-  if (!/^https?:$/.test(target.protocol) || !(await reachable(target.host))) {
+async function pinOf(host: string, { policy, resolve }: Guard): Promise<string | undefined> {
+  if (policy() === HostPolicy.AnyHost) {
+    return undefined;
+  }
+  const address = await publicAddress(host, resolve);
+  if (!address) {
     throw new Error(UNREACHABLE);
   }
-  const response = await fetch(target, { headers: { accept: 'application/json', ...headers }, signal: AbortSignal.timeout(HTTP_TIMEOUT_MS), redirect: 'manual' });
+
+  return address;
+}
+
+export const guardedHttpWith = (guard: Guard & { send: Fetch }): HttpPort => async (url, headers) => {
+  const target = new URL(url);
+  if (!/^https?:$/.test(target.protocol)) {
+    throw new Error(UNREACHABLE);
+  }
+  const pin = await pinOf(target.host, guard);
+  const response = await guard.send(target, { pin, headers: { accept: 'application/json', ...headers }, signal: AbortSignal.timeout(HTTP_TIMEOUT_MS), redirect: 'manual' });
 
   return { status: response.status, text: (await response.text()).slice(0, HTTP_MAX_BYTES) };
 };
 
-export const guardedPg: PgPort = {
+export const guardedPgWith = (guard: Guard & { connect: (address: string) => PgPort }): PgPort => ({
   async run(url, sql, params, mode) {
     const host = URL.canParse(url) ? new URL(url).host : '';
-    if (!host || !(await reachable(host))) {
+    if (!host) {
       throw new Error(UNREACHABLE);
     }
+    const pin = await pinOf(host, guard);
 
-    return realPg.run(url, sql, params, mode);
+    return (pin ? guard.connect(pin) : realPg).run(url, sql, params, mode);
   }
-};
+});
+
+const envPolicy = () => policyOf(process.env);
+
+export const guardedHttp = guardedHttpWith({ policy: envPolicy, send: pinnedFetch });
+
+export const guardedPg = guardedPgWith({ policy: envPolicy, connect: pinnedPg });
 
 async function repoRows(spec: Extract<SourceSpec, { kind: SourceKind.Files }>, hub: SiteHub, site: Site): Promise<Row[]> {
   if (!SAFE_PATH.test(spec.path)) {

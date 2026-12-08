@@ -20,13 +20,20 @@ export const GET: RequestHandler = async ({ request }) => {
   const { supabase, user } = opened.call;
   const { sites, roles } = await usableSites(supabase, user.id);
   const managed = [...roles].filter(([, role]) => can(role, OrgAction.ManageSites)).map(([orgId]) => orgId);
-  const connections = await Promise.all(managed.map(async (orgId) => (await adoptTeamGrant(orgId), [orgId, await orgConnectionOf(supabase, orgId)] as const)));
+  const seeing = [...roles].filter(([, role]) => can(role, OrgAction.Edit)).map(([orgId]) => orgId);
+  const connections = await Promise.all(
+    seeing.map(async (orgId) => {
+      managed.includes(orgId) && (await adoptTeamGrant(orgId));
+
+      return [orgId, await orgConnectionOf(supabase, orgId)] as const;
+    })
+  );
 
   return json(
     {
       ok: true,
       sites: sites.map((site) => ({ origin: site.origin, slug: slugOf(site.origin), orgId: site.orgId, ...(managed.includes(site.orgId) && { repo: site.repo, branch: site.branch }) })),
-      teams: connections.map(([orgId, connection]) => ({ orgId, github: connection ? { login: connection.login, avatar: connection.avatar } : null }))
+      teams: connections.map(([orgId, connection]) => ({ orgId, canManage: managed.includes(orgId), github: connection ? { login: connection.login, avatar: connection.avatar } : null }))
     },
     { status: Http.Ok }
   );

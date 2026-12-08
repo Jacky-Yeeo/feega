@@ -9,6 +9,7 @@ import { GIT_MISSING, gitPanel } from './git-panel';
 import { agencyContent } from './content/agency-content';
 import { MediaAttribute } from './content/agency-types';
 import { contentHost } from './content/content-host';
+import { teamMode } from './content/team-mode';
 import { dataHost } from './data/data-host';
 import { audienceOf } from './content/content-role';
 import { realPg } from './data/pg-port';
@@ -614,6 +615,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
   const contentNow = () =>
     contentHost({
       root,
+      team: platform.teams?.siteEdit && teamMode({ api: platform.teams.siteEdit, git: async (args) => (platform.git ? platform.git(root)(args) : { code: GIT_MISSING, out: '', err: '' }), root }),
       edits: { edit: (ask) => edits.edit(ask), attribute: (at, name, value) => edits.attribute(at, name, value), link: (at, edit) => edits.link(at, edit), agentWrite: (path, text, agent) => edits.agentWrite(path, text, agent) },
       editsAt: (dir) => fileEdits(dir),
       git: async (args) => (platform.git ? platform.git(root)(args) : { code: GIT_MISSING, out: '', err: '' }),

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:dns/promises', () => ({ lookup: async () => [{ address: '93.184.216.34', family: 4 }] }));
-import { fetchLive, HostPolicy, isPublicHost, resolvesPublic } from './live-page';
+import { fetchLive, HostPolicy, isPublicHost, publicAddress, resolvesPublic } from './live-page';
 
 const html = (body: string, status = 200, headers: Record<string, string> = { 'content-type': 'text/html; charset=utf-8' }) => new Response(body, { status, headers });
 
@@ -73,5 +73,29 @@ describe('fetchLive', () => {
     expect((await fetchLive('https://cliente.com', '/', HostPolicy.PublicOnly, async () => html('{}', 200, { 'content-type': 'application/json' }))).ok).toBe(false);
     expect((await fetchLive('https://cliente.com', '/', HostPolicy.PublicOnly, async () => html('x'.repeat(3_000_000)))).ok).toBe(false);
     expect((await fetchLive('https://cliente.com', '/', HostPolicy.PublicOnly, async () => html('nope', 404))).ok).toBe(false);
+  });
+});
+
+describe('address pinning', () => {
+  it('hands the validated address to the connection', async () => {
+    const pins: (string | undefined)[] = [];
+    await fetchLive('https://cliente.com', '/', HostPolicy.PublicOnly, async (_, init) => (pins.push(init?.pin), html('x')));
+
+    expect(pins).toEqual(['93.184.216.34']);
+  });
+
+  it('does not pin when private hosts are allowed', async () => {
+    const pins: (string | undefined)[] = [];
+    await fetchLive('http://127.0.0.1:8080', '/', HostPolicy.AnyHost, async (_, init) => (pins.push(init?.pin), html('x')));
+
+    expect(pins).toEqual([undefined]);
+  });
+
+  it('keeps the first answer when the name is rebound afterwards', async () => {
+    const answers = [['93.184.216.34'], ['127.0.0.1']];
+    const resolve = async () => (answers.shift() ?? ['127.0.0.1']).map((address) => ({ address }));
+
+    expect(await publicAddress('rebind.example', resolve)).toBe('93.184.216.34');
+    expect(await publicAddress('rebind.example', resolve)).toBeNull();
   });
 });

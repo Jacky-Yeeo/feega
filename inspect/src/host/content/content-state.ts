@@ -1,5 +1,6 @@
 import type { FieldType, Input } from './field-types';
 import type { PublishPolicy } from './publish-policy';
+import type { TeamDraft, TeamSite } from './team-mode';
 
 export enum Review {
   Editing = 'editing',
@@ -36,4 +37,6 @@ export type ContentState = {
   deploy: string;
   site: SiteHost | null;
   remote: boolean;
+  team: TeamSite | null;
+  drafts: TeamDraft[];
 };

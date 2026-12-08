@@ -9,7 +9,7 @@ The GitHub connection belongs to the team, not to a person. An admin connects it
 
 ## Connect and disconnect
 
-An admin opens `oh.feega.app/app/settings/github` (or **Sites**) and chooses **Connect GitHub**, then installs the Feega GitHub App on the accounts and repositories the team works on. **Refresh from GitHub** updates the installations. **Disconnect** removes the connection for the whole team. Only admins can do any of this; other roles see who connected and are asked to ask an admin.
+An admin opens `oh.feega.app/app/settings/github` (or **Sites**) and chooses **Connect GitHub**, then installs the Feega GitHub App on the accounts and repositories the team works on. **Refresh from GitHub** updates the installations. **Disconnect** removes the connection for the whole team. Only owners and admins can do any of this. Developers and other roles see on **Sites** whether the team is connected and who connected it, and are asked to ask an admin when it is not.
 
 ## Who uses it
 

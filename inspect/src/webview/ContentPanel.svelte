@@ -5,6 +5,7 @@
   import ContentField from './ContentField.svelte';
   import CopyButton from './CopyButton.svelte';
   import PublishList from './PublishList.svelte';
+  import ScheduleBox from './ScheduleBox.svelte';
   import { SendState, afterSend, groupsOf, liveNotice, sendState, type Outcome } from './content-view';
 
   type Props = {
@@ -21,10 +22,11 @@
     oncommit: (id: string, value: string) => void;
     onnote: (value: string) => void;
     onsend: () => void;
+    onschedule?: (runAt: string) => void;
     onundo?: (commit: string) => void;
   };
 
-  let { content, title, drafts, outcomes, active, site, note, merge = '', onfocus, ondraft, oncommit, onnote, onsend, onundo = () => undefined }: Props = $props();
+  let { content, title, drafts, outcomes, active, site, note, merge = '', onfocus, ondraft, oncommit, onnote, onsend, onschedule = () => undefined, onundo = () => undefined }: Props = $props();
 
   const fields = $derived(content?.fields ?? []);
   const groups = $derived(groupsOf(fields));
@@ -34,7 +36,9 @@
 <aside class="panel" data-testid="content-panel">
   <header>
     <h1>{title}</h1>
-    {#if content?.branch}
+    {#if content?.team}
+      <p class="status" data-testid="content-team">Drafts are shared with your team. Nothing goes live until you publish.</p>
+    {:else if content?.branch}
       <p class="status" data-testid="content-status"><span class="dot" class:sent={sending === SendState.Sent}></span>{sending === SendState.Sent ? 'Sent for review' : 'Draft, not live yet'}</p>
     {:else}
       <p class="status">Changes wait for your agency before going live.</p>
@@ -73,7 +77,8 @@
         <p class="sent" data-testid="content-sent">{afterSend(content)}</p>
       {:else}
         <input class="note" type="text" placeholder="Add a note for your agency" value={note} oninput={(e) => onnote(e.currentTarget.value)} disabled={sending === SendState.Nothing} />
-        <button type="button" class="send" data-action="send-for-review" disabled={sending !== SendState.Ready} onclick={onsend}><Send size={14} />Send for review</button>
+        <button type="button" class="send" data-action="publish" disabled={sending !== SendState.Ready} onclick={onsend}><Send size={14} />Publish</button>
+        {#if content.team}<ScheduleBox disabled={sending !== SendState.Ready} onschedule={onschedule} />{/if}
       {/if}
     </footer>
   {/if}

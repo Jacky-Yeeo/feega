@@ -1,6 +1,7 @@
 import { CHANNEL, isMessage, Msg, type ToPage } from '@feega/site-overlay/messages';
 import type { OverlayField } from '@feega/site-overlay/overlay';
 import type { Field } from '@feega/site-text/fields';
+import { Surface } from '@feega/site-text/service';
 import type { Decision, Done, Loaded, Saved, Scheduled, Sent, SitePort, ViewItem, ViewRows } from '@feega/cms-ui/port';
 
 type Answer = { status: number; body: Record<string, any> };
@@ -12,6 +13,7 @@ export type WebDeps = {
   listen: (handler: (data: unknown) => void) => () => void;
   show: (url: string) => void;
   waitMs?: number;
+  surface?: Surface;
 };
 
 const API = '/api/v1/site-edit';
@@ -23,7 +25,7 @@ const PAGE_WAIT_MS = 4000;
 
 export type StudioPort = SitePort & { loaded: () => void; follow: (route: string) => void; at: () => string };
 
-export function webPort({ origin, call, post, listen, show, waitMs = PAGE_WAIT_MS }: WebDeps): StudioPort {
+export function webPort({ origin, call, post, listen, show, waitMs = PAGE_WAIT_MS, surface = Surface.Studio }: WebDeps): StudioPort {
   let heard: (texts: string[]) => void = () => undefined;
   let texts = Promise.resolve<string[]>([]);
   let ready = false;
@@ -114,7 +116,7 @@ export function webPort({ origin, call, post, listen, show, waitMs = PAGE_WAIT_M
     saveDraft: (route, original, text) => settled(() => call(`${API}/drafts`, json({ origin, route, original, text }, 'PUT'))),
     async publish(routes): Promise<Sent> {
       try {
-        const { body } = await call(`${API}/publish`, json({ origin, routes }));
+        const { body } = await call(`${API}/publish`, json({ origin, routes, surface }));
 
         return body.ok ? { ok: true, sha: body.sha ?? '' } : { ok: false, error: body.error ?? UNREACHABLE };
       } catch {
@@ -124,8 +126,8 @@ export function webPort({ origin, call, post, listen, show, waitMs = PAGE_WAIT_M
     async reviewer(): Promise<boolean> {
       return (await call(`${API}/drafts?${query()}`)).body.reviewer === true;
     },
-    review: (decision: Decision) => settled(() => call(`${API}/review`, json({ origin, decision }))),
-    schedule: (runAt) => settled(() => call(`${API}/schedules`, json({ origin, runAt }))),
+    review: (decision: Decision) => settled(() => call(`${API}/review`, json({ origin, decision, surface }))),
+    schedule: (runAt) => settled(() => call(`${API}/schedules`, json({ origin, runAt, surface }))),
     async schedules(): Promise<Scheduled[]> {
       return (await call(`${API}/schedules?${query()}`)).body.schedules ?? [];
     },

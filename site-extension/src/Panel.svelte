@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import CmsSite from '@feega/cms-ui/CmsSite.svelte';
   import { Layout, type SitePort } from '@feega/cms-ui/port';
+  import { Surface } from '@feega/site-text/service';
   import { webPort, type StudioPort } from '$lib/studio/web-port';
   import { Ask, SITES_PATH, type AccountReply, type ApiReply, type SiteInfo } from './protocol';
   import { Stage } from './panel-stage';
@@ -49,6 +50,7 @@
     await inject(tab.id);
     opened = webPort({
       origin,
+      surface: Surface.Chrome,
       call,
       post: (message) => void chrome.tabs.sendMessage(tab.id, { ask: Ask.Relay, message }),
       listen: (handler) => {

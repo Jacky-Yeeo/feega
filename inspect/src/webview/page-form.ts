@@ -16,7 +16,7 @@ export enum Patch {
   None = 'none'
 }
 
-export type FormItem = { field?: string; key: string; at: string; tag: string; section: string; label: string; kind: FormKind; value: string; locked: boolean; patch: Patch; alt?: string; choices?: string[] };
+export type FormItem = { field?: string; key: string; at: string; tag: string; section: string; label: string; kind: FormKind; value: string; locked: boolean; lockNote?: string; source?: string; patch: Patch; alt?: string; choices?: string[] };
 
 export type FormSection = { title: string; items: FormItem[] };
 

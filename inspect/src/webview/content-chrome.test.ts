@@ -36,7 +36,7 @@ describe('looksOf', () => {
   });
 
   it('a client cannot publish, an agency cannot send for review', () => {
-    expect(looksOf(EditorMode.Cms, Role.Client).finish).toBe('Send for review');
+    expect(looksOf(EditorMode.Cms, Role.Client).finish).toBe('Publish');
     expect(looksOf(EditorMode.Cms, Role.Agency).finish).toBe('Publish');
   });
 });

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Editor } from '@feega/site-text/service';
+import type { Editor, Surface } from '@feega/site-text/service';
 import type { Change, DraftWho } from './drafts';
 import type { Site } from './sites';
 
@@ -13,11 +13,11 @@ export enum ScheduleStatus {
 
 export type Schedule = { id: string; status: ScheduleStatus; runAt: string; by: string; error: string | null; changes: number };
 
-export type Claimed = { id: string; orgId: string; origin: string; by: Editor; snapshot: Change[] };
+export type Claimed = { id: string; orgId: string; origin: string; by: Editor; surface: Surface; snapshot: Change[] };
 
 type Scope = Site & { orgId: string };
 
-type Row = { id: string; org_id: string; origin: string; status: ScheduleStatus; run_at: string; created_by_name: string; created_by_email: string; error: string | null; snapshot: Change[] };
+type Row = { id: string; org_id: string; origin: string; status: ScheduleStatus; run_at: string; created_by_name: string; created_by_email: string; surface: Surface; error: string | null; snapshot: Change[] };
 
 const TABLE = 'site_schedules';
 const MAX_LISTED = 50;
@@ -29,8 +29,8 @@ const failed = (what: string, message: string) => new Error(`schedules ${what}: 
 
 const scheduleOf = (row: Row): Schedule => ({ id: row.id, status: row.status, runAt: row.run_at, by: row.created_by_name, error: row.error, changes: row.snapshot.length });
 
-export async function createSchedule(db: SupabaseClient, scope: Scope, who: DraftWho & { email: string }, runAt: string, snapshot: Change[]): Promise<void> {
-  const { error } = await db.from(TABLE).insert({ org_id: scope.orgId, origin: scope.origin, snapshot, run_at: runAt, status: ScheduleStatus.Scheduled, created_by: who.userId, created_by_name: who.name, created_by_email: who.email });
+export async function createSchedule(db: SupabaseClient, scope: Scope, who: DraftWho & { email: string }, surface: Surface, runAt: string, snapshot: Change[]): Promise<void> {
+  const { error } = await db.from(TABLE).insert({ org_id: scope.orgId, origin: scope.origin, snapshot, run_at: runAt, status: ScheduleStatus.Scheduled, created_by: who.userId, created_by_name: who.name, created_by_email: who.email, surface });
   if (error) {
     throw failed('create', error.message);
   }
@@ -63,7 +63,7 @@ export async function rescheduleSchedule(db: SupabaseClient, scope: Scope, id: s
   return (data ?? []).length > 0;
 }
 
-const CLAIMED = 'id, org_id, origin, created_by_name, created_by_email, snapshot';
+const CLAIMED = 'id, org_id, origin, created_by_name, created_by_email, surface, snapshot';
 
 export async function claimDue(db: SupabaseClient, now: Date): Promise<Claimed[]> {
   const running = { status: ScheduleStatus.Running, started_at: now.toISOString() };
@@ -74,7 +74,7 @@ export async function claimDue(db: SupabaseClient, now: Date): Promise<Claimed[]
     throw failed('claim', error.message);
   }
 
-  return ([...(due.data ?? []), ...(stale.data ?? [])] as Row[]).map((row) => ({ id: row.id, orgId: row.org_id, origin: row.origin, by: { name: row.created_by_name, email: row.created_by_email }, snapshot: row.snapshot }));
+  return ([...(due.data ?? []), ...(stale.data ?? [])] as Row[]).map((row) => ({ id: row.id, orgId: row.org_id, origin: row.origin, by: { name: row.created_by_name, email: row.created_by_email }, surface: row.surface, snapshot: row.snapshot }));
 }
 
 export async function settleSchedule(db: SupabaseClient, id: string, outcome: ScheduleStatus.Published | ScheduleStatus.Failed, reason?: string): Promise<void> {

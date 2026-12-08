@@ -1,4 +1,4 @@
-import { isTextBearing } from '@feega/site-text/kinds';
+import { isTextBearing } from './kinds';
 
 type Rule = { pattern: RegExp; route: (match: RegExpMatchArray) => string };
 

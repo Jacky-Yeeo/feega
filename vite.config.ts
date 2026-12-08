@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import { sentrySvelteKit } from '@sentry/sveltekit';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { ssrNoExternalForDeploy } from './scripts/ssr-no-external';
 import { vercelAnalyticsDefine } from './scripts/vercel-analytics';
 import { devCrons } from './scripts/dev-crons';
@@ -69,6 +69,7 @@ export default defineConfig({
       'desktop/src/**/*.test.ts'
     ],
     alias: { 'bun:test': 'vitest' },
+    exclude: [...configDefaults.exclude, '**/*.dom.test.ts'],
     setupFiles: ['src/test/no-live-supabase.ts']
   }
 });

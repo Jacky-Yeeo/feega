@@ -1,6 +1,6 @@
 ---
 title: CMS
-description: Edit the pages of your project as a form with a live preview, edit in place, and send changes for review.
+description: Edit the pages of your project as a form with a live preview, edit in place, and publish changes.
 sidebar:
   order: 16
 ---
@@ -10,6 +10,19 @@ CMS mode is for the words and media of your pages. Switch to CMS in the top bar.
 ## Edit as a form
 
 Each text, image, video and link of the page is an input, grouped by the sections of the page. Edit one and press Enter or click away: it is written to your source, like an edit in the preview. Text that comes from code is shown as Set by the developer and cannot be edited.
+
+## Team sites and drafts
+
+When the project's GitHub `origin` remote is a site your team registered in Feega, and you are signed in, CMS mode works like Studio. The panel says that drafts are shared with your team.
+
+- Press Enter or click away: the change is saved as a draft on the team. Your files and git are not touched, and nothing goes live.
+- Drafts that teammates save in Studio, the Chrome extension or another editor show up here within a few seconds, with who made them. Yours show up there.
+- **Publish** sends all the team's drafts through Feega, which commits with the team's GitHub connection. **Schedule** does the same at the time you pick. Pull the branch to get the commit in your project.
+- The commit says `Edited-with: Feega editor`.
+
+The site is found from the remote and the branch you are on. If the team registered several sites for the repository, the one on your branch wins. Links and images are not team drafts yet: change them in the code.
+
+Without a registered site, or when signed out, edits are written to your source as described below. Nothing is published until you press **Publish**.
 
 ## Live preview while you type
 
@@ -91,7 +104,7 @@ The choice is saved in `feega.content.json`, so it is reviewed and versioned wit
 
 ## What happens when a client sends
 
-When a client clicks Send for review, Feega splits the changes by the policy:
+When a client clicks Publish in a project that is not a team site, Feega splits the changes by the policy:
 
 - Changes that go live become one small commit on the deploy branch, with a message such as `Content: changed headline on Hero`. It is pushed to the remote. If the push is refused, nothing is lost: those changes wait for approval instead.
 - The rest go to a branch, `feega/content-` plus the date. The deploy branch is not touched.

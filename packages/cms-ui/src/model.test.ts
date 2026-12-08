@@ -1,11 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { fieldsOf } from '@feega/site-text/fields';
-import { changesOf, dotsOf, entriesOf, itemsOf, publishedBy, remoteDrafts, setDraft } from './model';
+import { changesOf, dotsOf, entriesOf, itemsOf, publishedBy, remoteDrafts, setDraft, WAITING_FOR_SITE } from './model';
 import { PageStatus } from '../../../inspect/src/host/content/page-status';
 import { FormKind } from '../../../inspect/src/webview/page-form';
 
 const FILES = [{ path: 'a.html', text: '<h1>Build faster</h1><p>Welcome to the studio where we make long and thoughtful things for people</p><p>Hi</p><p>Hi</p>' }];
 const FIELDS = fieldsOf(['Build faster', 'Welcome to the studio where we make long and thoughtful things for people', 'Hi', 'Hi', 'Ghost'], FILES);
+
+describe('a field published but not yet live', () => {
+  const published = [{ original: 'Ghost', text: 'Spirit', by: 'ada', at: '', status: 'published' }];
+  const ghost = () => itemsOf(FIELDS, {}, published).find((item) => item.value === 'Ghost')!;
+
+  it('says it waits for the site instead of saying the developer set it', () => {
+    expect(ghost()).toMatchObject({ locked: true, lockNote: WAITING_FOR_SITE });
+  });
+
+  it('keeps the developer note for a field nobody published', () => {
+    expect(itemsOf(FIELDS, {}, []).find((item) => item.value === 'Ghost')!.lockNote).toBeUndefined();
+  });
+
+  it('does not wait on a field that can still be edited', () => {
+    expect(itemsOf(FIELDS, {}, [{ original: 'Build faster', text: 'x', by: 'ada', at: '', status: 'published' }])[0].lockNote).toBeUndefined();
+  });
+});
 
 describe('itemsOf', () => {
   it('turns fields into form items, long texts into areas and locked ones into locked items', () => {

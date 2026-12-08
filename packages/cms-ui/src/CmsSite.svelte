@@ -49,7 +49,7 @@
   const page = $derived(states[here]);
   const fields = $derived(page?.fields ?? []);
   const drafts = $derived(page?.drafts ?? {});
-  const items = $derived(itemsOf(fields, drafts));
+  const items = $derived(itemsOf(fields, drafts, remote.filter((one) => one.route === here)));
   const everyField = $derived(Object.values(states).flatMap((state) => state.fields));
   const everyDraft = $derived(Object.assign({}, ...Object.values(states).map((state) => state.drafts)) as Drafts);
   const changes = $derived(changesOf(everyField, everyDraft, remote));

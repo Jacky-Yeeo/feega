@@ -21,9 +21,15 @@ Open `oh.feega.app/studio`, choose the site, then a page. Click an outlined text
 
 Press Enter or leave the field and the change is saved as a **draft** on the team, per site, page and field. A draft is never published. Everyone on the team who has the site open sees it within a couple of seconds, with who edited it and when, in Studio and in the extension. You can edit a field again as many times as you like. Putting the original text back removes the draft.
 
-**Publish** commits all drafts in one commit through the team's GitHub connection, then clears them for everyone. The commit carries a `Feega-Editor` trailer with the name and email of the person who published. Text and link changes are committed directly. Other kinds of change (images, colours) are marked as waiting for approval and are not committed. An owner, admin or developer sees them under **Waiting for approval** and chooses **Approve and publish**, which commits them, or **Reject**, which sends them back to draft. If the branch moved since the site was deployed, nothing is written and the drafts stay.
+**Publish** commits all drafts in one commit through the team's GitHub connection, then clears them for everyone. The commit carries a `Feega-Editor` trailer with the name and email of the person who published, and an `Edited-with` trailer that names where the edit came from: `Feega Studio`, `Feega Chrome extension` or `Feega editor`. Text and link changes are committed directly. Other kinds of change (images, colours) are marked as waiting for approval and are not committed. An owner, admin or developer sees them under **Waiting for approval** and chooses **Approve and publish**, which commits them, or **Reject**, which sends them back to draft. If the branch moved since the site was deployed, nothing is written and the drafts stay.
+
+After a publish the live site still shows the old text until it redeploys. Until then the field says **Published, waiting for the site to update**, not "Set by the developer".
 
 Without the script the panel still lists the page's texts from the repository and says the live page is not connected, so the form still works.
+
+## Drafts from the Feega editor
+
+In the Feega editor (VS Code extension, `npx feega` or the desktop app), a project whose GitHub `origin` remote is a site your team registered, with you signed in, uses the same drafts. See [CMS](/editing/content/#team-sites-and-drafts). Drafts you save there appear in Studio and the extension, and the other way round.
 
 ## Schedule a publish
 
