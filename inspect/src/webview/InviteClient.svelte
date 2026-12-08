@@ -8,7 +8,7 @@
   import { fromHost, toHost } from './host';
   import { KEYS_COPY, NO_REPLY, PREPARE_LIMIT_MS, RESULT_MARK, STEP_LABEL, blockedBy, canSubmit, withStep } from './invite-view';
 
-  type Props = { open: boolean; request?: { site: string; email: string } | null; onclose: () => void };
+  type Props = { open: boolean; request?: { site: string; emails: string[]; uploadKeys: boolean } | null; onclose: () => void };
 
   let { open, request = null, onclose }: Props = $props();
 
@@ -64,7 +64,7 @@
   function start() {
     waiting = false;
     running = true;
-    toHost({ kind: ToHost.InviteRun, email: email.trim(), site: site.trim(), uploadKeys });
+    toHost({ kind: ToHost.InviteRun, emails: email.trim() ? [email.trim()] : [], site: site.trim(), uploadKeys });
   }
 
   function submit(event: SubmitEvent) {
@@ -103,11 +103,10 @@
       if (m.kind === ToView.InvitePrepared) {
         prepared = m.state;
         site = request?.site ?? m.state?.site ?? '';
-        email = request?.email ?? email;
         problem = m.problem?.message ?? '';
-        if (request && m.state && canSubmit({ email, site }, m.state)) {
+        if (request && m.state && canSubmit({ email: '', site }, m.state)) {
           running = true;
-          toHost({ kind: ToHost.InviteRun, email: email.trim(), site: site.trim(), uploadKeys: false });
+          toHost({ kind: ToHost.InviteRun, emails: request.emails, site: site.trim(), uploadKeys: request.uploadKeys });
         }
       }
       if (m.kind === ToView.InviteAccountState) {
@@ -130,7 +129,7 @@
     <h2>Invite client</h2>
     {#if showing}
       <ol class="steps" data-testid="invite-steps">
-        {#each steps as one (one.step)}
+        {#each steps as one (`${one.step}${one.who ?? ''}`)}
           <li data-step={one.step} data-result={one.result}>
             <strong>{STEP_LABEL[one.step]}</strong>
             <span class="mark">{RESULT_MARK[one.result]}</span>

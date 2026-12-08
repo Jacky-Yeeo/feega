@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { Popover } from 'bits-ui';
-  import { Gate, INTRO, Item, STUDIO_LABEL, StudioState, canHandoff, type Handoff, type Menu } from './handoff-menu';
+  import { Gate, INTRO, Item, STUDIO_LABEL, StudioState, canHandoff, canInvite, parseEmails, submitLabel, type Handoff, type Menu } from './handoff-menu';
 
   export type HandoffMenuProps = {
     menu: Menu;
@@ -15,13 +15,15 @@
 
   let open = $state(false);
   let typed = $state<string | null>(null);
-  let email = $state('');
+  let emails = $state('');
+  let upload = $state(true);
   let siteInput = $state<HTMLInputElement | null>(null);
   let emailInput = $state<HTMLInputElement | null>(null);
 
   const site = $derived(typed ?? menu.site ?? '');
   const ready = $derived(menu.items[Item.Invite] === Gate.Open);
-  const handoff = $derived<Handoff>({ site: ready ? (menu.site ?? '') : site, email });
+  const target = $derived({ site: ready ? (menu.site ?? '') : site, emails });
+  const invalid = $derived(parseEmails(emails).invalid);
 
   async function focusFirstEmpty(event: Event) {
     event.preventDefault();
@@ -30,14 +32,26 @@
     first?.focus();
   }
 
+  function send(handoff: Handoff) {
+    oninvite(handoff);
+    emails = '';
+    open = false;
+  }
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (!canHandoff(handoff)) {
+    if (!canHandoff(target)) {
       return;
     }
-    oninvite({ site: handoff.site.trim(), email: handoff.email.trim() });
-    email = '';
-    open = false;
+    send({ site: target.site.trim(), emails, uploadKeys: upload && menu.keyNames.length > 0 });
+  }
+
+  function invite(event: SubmitEvent) {
+    event.preventDefault();
+    if (!canInvite(target)) {
+      return;
+    }
+    send({ site: target.site.trim(), emails, uploadKeys: false });
   }
 </script>
 
@@ -66,10 +80,14 @@
             <span class="help" data-testid="handoff-site-help">{menu.site ? 'Where this site is published.' : "We couldn't find it in your project. Paste the public URL."}</span>
           </label>
           <label>
-            Client email
-            <input type="email" placeholder="name@client.com" bind:value={email} bind:this={emailInput} data-testid="handoff-email" />
+            Client emails (optional)
+            <input type="text" placeholder="name@client.com, other@client.com" bind:value={emails} bind:this={emailInput} data-testid="handoff-email" />
+            {#if invalid.length}<span class="help bad" data-testid="handoff-email-invalid">Not an email: {invalid.join(', ')}</span>{/if}
           </label>
-          <button type="submit" class="primary" disabled={!canHandoff(handoff)} data-testid="handoff-setup">Hand off to client</button>
+          {#if menu.keyNames.length}
+            <label class="check"><input type="checkbox" bind:checked={upload} data-testid="handoff-keys" /><span>Upload {menu.keyNames.join(', ')} from .env, encrypted. Your client never sees them.</span></label>
+          {/if}
+          <button type="submit" class="primary" disabled={!canHandoff(target)} data-testid="handoff-setup">{submitLabel(emails)}</button>
           <p class="foot">Feega adds one line to your site and uses your team's GitHub. Your client gets an email to sign in.</p>
         </form>
       {/if}
@@ -78,17 +96,22 @@
         <button type="button" class="secondary" data-testid="handoff-recheck" onclick={onshow}>Check again</button>
       {/if}
 
+      {#if menu.items[Item.Rerun] === Gate.Open && menu.site}
+        <button type="button" class="secondary" data-testid="handoff-rerun" onclick={() => send({ site: menu.site ?? '', emails: '', uploadKeys: false })}>Run setup again</button>
+      {/if}
+
       {#if menu.items[Item.OpenStudio] === Gate.Open}
         <button type="button" class="secondary" data-testid="handoff-studio" onclick={() => { onstudio(); open = false; }}>Open in Studio</button>
       {/if}
 
       {#if ready}
-        <form onsubmit={submit} data-testid="handoff-invite-form">
+        <form onsubmit={invite} data-testid="handoff-invite-form">
           <label>
             Invite someone else
-            <input type="email" placeholder="name@client.com" bind:value={email} bind:this={emailInput} data-testid="handoff-email" />
+            <input type="text" placeholder="name@client.com, other@client.com" bind:value={emails} bind:this={emailInput} data-testid="handoff-email" />
+            {#if invalid.length}<span class="help bad" data-testid="handoff-email-invalid">Not an email: {invalid.join(', ')}</span>{/if}
           </label>
-          <button type="submit" class="secondary" disabled={!canHandoff(handoff)} data-testid="handoff-invite">Send invite</button>
+          <button type="submit" class="secondary" disabled={!canInvite(target)} data-testid="handoff-invite">Send invite</button>
         </form>
       {/if}
     </Popover.Content>
@@ -185,6 +208,22 @@
     font-size: var(--ui-text-xs);
     font-weight: 400;
     line-height: 1.4;
+  }
+
+  .help.bad {
+    color: #ff453a;
+  }
+
+  .check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-weight: 400;
+  }
+
+  .check input {
+    height: auto;
+    margin-top: 2px;
   }
 
   .primary,

@@ -16,6 +16,6 @@ export enum Result {
   Skipped = 'skipped'
 }
 
-export type StepReport = { step: Step; result: Result; text: string };
+export type StepReport = { step: Step; result: Result; text: string; who?: string };
 
 export type Prepared = { repo: string | null; branch: string; site: string | null; keyNames: string[] };

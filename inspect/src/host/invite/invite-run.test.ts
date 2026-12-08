@@ -42,7 +42,7 @@ function setup(options: { files?: Record<string, string>; role?: string; github?
   return { ports, calls };
 }
 
-async function run(options: Parameters<typeof setup>[0], input: { email: string; site?: string; uploadKeys?: boolean }) {
+async function run(options: Parameters<typeof setup>[0], input: { emails: string[]; site?: string; uploadKeys?: boolean }) {
   const { ports, calls } = setup(options);
   const reports: StepReport[] = [];
   const outcome = await runInvite(ports, { uploadKeys: false, ...input }, (report) => reports.push(report));
@@ -53,7 +53,7 @@ async function run(options: Parameters<typeof setup>[0], input: { email: string;
 
 describe('runInvite', () => {
   it('does every step and returns the Studio link', async () => {
-    const { calls, of, outcome } = await run({}, { email: 'bea@client.com' });
+    const { calls, of, outcome } = await run({}, { emails: ['bea@client.com'] });
 
     expect(calls.written).toEqual(['src/layouts/Layout.astro', 'public/_headers']);
     expect(calls.registered).toEqual(['https://client.com acme/site main']);
@@ -63,13 +63,13 @@ describe('runInvite', () => {
   });
 
   it('uses the address typed in when none is detected', async () => {
-    const { calls } = await run({ files: { ...ASTRO, 'package.json': JSON.stringify({ dependencies: { astro: '1' } }) } }, { email: 'a@b.com', site: 'https://typed.com/' });
+    const { calls } = await run({ files: { ...ASTRO, 'package.json': JSON.stringify({ dependencies: { astro: '1' } }) } }, { emails: ['a@b.com'], site: 'https://typed.com/' });
 
     expect(calls.registered).toEqual(['https://typed.com acme/site main']);
   });
 
   it('stops and asks for the address when none is detected or typed', async () => {
-    const { calls, of, outcome } = await run({ files: { ...ASTRO, 'package.json': JSON.stringify({ dependencies: { astro: '1' } }) } }, { email: 'a@b.com' });
+    const { calls, of, outcome } = await run({ files: { ...ASTRO, 'package.json': JSON.stringify({ dependencies: { astro: '1' } }) } }, { emails: ['a@b.com'] });
 
     expect(of(Step.Site)?.result).toBe(Result.Failed);
     expect(calls.written).toEqual([]);
@@ -77,7 +77,7 @@ describe('runInvite', () => {
   });
 
   it('stops when the project has no GitHub remote', async () => {
-    const { calls, of } = await run({ remote: null }, { email: 'a@b.com' });
+    const { calls, of } = await run({ remote: null }, { emails: ['a@b.com'] });
 
     expect(of(Step.Project)?.result).toBe(Result.Failed);
     expect(calls.registered).toEqual([]);
@@ -85,14 +85,14 @@ describe('runInvite', () => {
 
   it('writes nothing twice: already-installed code reports done', async () => {
     const files = { ...ASTRO, 'src/layouts/Layout.astro': '<body><script src="https://oh.feega.app/feega-site.js" defer></script></body>', 'public/_headers': '/*\n  Content-Security-Policy: frame-ancestors https://oh.feega.app\n' };
-    const { calls, of } = await run({ files }, { email: 'a@b.com' });
+    const { calls, of } = await run({ files }, { emails: ['a@b.com'] });
 
     expect(calls.written).toEqual([]);
     expect(of(Step.Code)?.result).toBe(Result.Done);
   });
 
   it('warns with the manual step when a header cannot be written', async () => {
-    const { of, calls } = await run({ files: { ...ASTRO, 'public/_headers': "/*\n  Content-Security-Policy: frame-ancestors 'none'\n" } }, { email: 'a@b.com' });
+    const { of, calls } = await run({ files: { ...ASTRO, 'public/_headers': "/*\n  Content-Security-Policy: frame-ancestors 'none'\n" } }, { emails: ['a@b.com'] });
 
     expect(of(Step.Code)?.result).toBe(Result.Warn);
     expect(of(Step.Code)?.text).toContain('frame-ancestors');
@@ -100,14 +100,14 @@ describe('runInvite', () => {
   });
 
   it('fails the code step when a file cannot be written', async () => {
-    const { of, calls } = await run({ writeFails: true }, { email: 'a@b.com' });
+    const { of, calls } = await run({ writeFails: true }, { emails: ['a@b.com'] });
 
     expect(of(Step.Code)?.result).toBe(Result.Failed);
     expect(calls.invited).toEqual([]);
   });
 
   it('an admin connects GitHub inline', async () => {
-    const { calls, of } = await run({ github: false }, { email: 'a@b.com' });
+    const { calls, of } = await run({ github: false }, { emails: ['a@b.com'] });
 
     expect(calls.connected).toBe(1);
     expect(of(Step.Github)?.result).toBe(Result.Done);
@@ -115,7 +115,7 @@ describe('runInvite', () => {
   });
 
   it('waits when GitHub does not get connected', async () => {
-    const { calls, of, outcome } = await run({ github: false, connects: false }, { email: 'a@b.com' });
+    const { calls, of, outcome } = await run({ github: false, connects: false }, { emails: ['a@b.com'] });
 
     expect(of(Step.Github)?.result).toBe(Result.Waiting);
     expect(calls.registered).toEqual([]);
@@ -123,7 +123,7 @@ describe('runInvite', () => {
   });
 
   it('a developer asks the admin instead of connecting', async () => {
-    const { calls, of } = await run({ github: false, role: 'developer' }, { email: 'a@b.com' });
+    const { calls, of } = await run({ github: false, role: 'developer' }, { emails: ['a@b.com'] });
 
     expect(calls.connected).toBe(0);
     expect(calls.asked).toEqual(['acme/site']);
@@ -133,14 +133,14 @@ describe('runInvite', () => {
   });
 
   it('a developer with GitHub connected still cannot register or invite', async () => {
-    const { calls, of } = await run({ role: 'developer' }, { email: 'a@b.com' });
+    const { calls, of } = await run({ role: 'developer' }, { emails: ['a@b.com'] });
 
     expect(of(Step.Register)?.result).toBe(Result.Waiting);
     expect(calls.invited).toEqual([]);
   });
 
   it('a content editor writes nothing to the repo and asks nobody', async () => {
-    const { calls, of } = await run({ role: 'content_editor' }, { email: 'a@b.com' });
+    const { calls, of } = await run({ role: 'content_editor' }, { emails: ['a@b.com'] });
 
     expect(calls.written).toEqual([]);
     expect(calls.asked).toEqual([]);
@@ -151,8 +151,8 @@ describe('runInvite', () => {
     const withViews = { ...ASTRO, '.feega/views/o.json': VIEW, '.env': 'API_TOKEN=s3cret\nUNRELATED=1' };
 
     it('uploads only the names the views use, and only when confirmed', async () => {
-      const yes = await run({ files: withViews }, { email: 'a@b.com', uploadKeys: true });
-      const no = await run({ files: withViews }, { email: 'a@b.com', uploadKeys: false });
+      const yes = await run({ files: withViews }, { emails: ['a@b.com'], uploadKeys: true });
+      const no = await run({ files: withViews }, { emails: ['a@b.com'], uploadKeys: false });
 
       expect(yes.calls.keys).toEqual([{ origin: 'https://client.com', vars: [{ key: 'API_TOKEN', value: 's3cret' }] }]);
       expect(yes.of(Step.Keys)?.result).toBe(Result.Done);
@@ -161,27 +161,55 @@ describe('runInvite', () => {
     });
 
     it('never puts a value in a report', async () => {
-      const { reports } = await run({ files: withViews }, { email: 'a@b.com', uploadKeys: true });
+      const { reports } = await run({ files: withViews }, { emails: ['a@b.com'], uploadKeys: true });
 
       expect(JSON.stringify(reports)).not.toContain('s3cret');
     });
 
     it('warns about names missing from the local env', async () => {
-      const { of } = await run({ files: { ...ASTRO, '.feega/views/o.json': VIEW } }, { email: 'a@b.com', uploadKeys: true });
+      const { of } = await run({ files: { ...ASTRO, '.feega/views/o.json': VIEW } }, { emails: ['a@b.com'], uploadKeys: true });
 
       expect(of(Step.Keys)?.result).toBe(Result.Warn);
       expect(of(Step.Keys)?.text).toContain('API_TOKEN');
     });
 
     it('skips when no view uses a key', async () => {
-      const { of } = await run({}, { email: 'a@b.com', uploadKeys: true });
+      const { of } = await run({}, { emails: ['a@b.com'], uploadKeys: true });
 
       expect(of(Step.Keys)?.result).toBe(Result.Skipped);
     });
   });
 
+  it('without an email it sets the Studio up, skips the invite and still returns the link', async () => {
+    const { calls, of, outcome } = await run({}, { emails: [] });
+
+    expect(calls.registered).toEqual(['https://client.com acme/site main']);
+    expect(calls.invited).toEqual([]);
+    expect(of(Step.Invite)?.result).toBe(Result.Skipped);
+    expect(outcome).toEqual({ studio: 'https://oh.feega.app/studio/client.com' });
+  });
+
+  it('sends one invite per email; one failure does not stop the others', async () => {
+    const { ports, calls } = setup();
+    ports.cloud.invite = async (_org, email) => {
+      if (email === 'bad@x.com') {
+        throw new Error('rejected');
+      }
+      calls.invited.push(email);
+
+      return { emailSent: true };
+    };
+    const reports: StepReport[] = [];
+    const outcome = await runInvite(ports, { emails: ['a@x.com', 'bad@x.com', 'c@x.com'], uploadKeys: false }, (report) => reports.push(report));
+    const invites = reports.filter((report) => report.step === Step.Invite);
+
+    expect(calls.invited).toEqual(['a@x.com', 'c@x.com']);
+    expect(invites.map((report) => [report.who, report.result])).toEqual([['a@x.com', Result.Done], ['bad@x.com', Result.Failed], ['c@x.com', Result.Done]]);
+    expect(outcome).toEqual({ studio: 'https://oh.feega.app/studio/client.com' });
+  });
+
   it('warns when the invite email could not be sent', async () => {
-    const { of } = await run({ mailSent: false }, { email: 'a@b.com' });
+    const { of } = await run({ mailSent: false }, { emails: ['a@b.com'] });
 
     expect(of(Step.Invite)?.result).toBe(Result.Warn);
   });
@@ -194,7 +222,7 @@ describe('runInvite failures', () => {
       throw new Error('503 from Feega');
     };
     const reports: StepReport[] = [];
-    const outcome = await runInvite(ports, { email: 'a@b.com', uploadKeys: false }, (report) => reports.push(report));
+    const outcome = await runInvite(ports, { emails: ['a@b.com'], uploadKeys: false }, (report) => reports.push(report));
 
     expect(reports.at(-1)).toEqual({ step: Step.Register, result: Result.Failed, text: '503 from Feega' });
     expect(outcome).toEqual({ studio: null });

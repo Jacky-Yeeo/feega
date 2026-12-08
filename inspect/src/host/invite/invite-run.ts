@@ -33,7 +33,7 @@ export type InvitePorts = {
 
 type LocalPorts = Pick<InvitePorts, 'files' | 'git'>;
 
-export type InviteInput = { email: string; site?: string; uploadKeys: boolean };
+export type InviteInput = { emails: string[]; site?: string; uploadKeys: boolean };
 
 export type Outcome = { studio: string | null };
 
@@ -122,6 +122,20 @@ async function uploadKeys(ports: InvitePorts, origin: string, confirmed: boolean
   report({ step: Step.Keys, result: missing.length > 0 ? Result.Warn : Result.Done, text: [uploaded, absent].filter(Boolean).join(' ') });
 }
 
+async function inviteAll(ports: InvitePorts, orgId: string, emails: string[], report: Report): Promise<void> {
+  if (emails.length === 0) {
+    return report({ step: Step.Invite, result: Result.Skipped, text: 'No invite sent. Invite people from the Studios page' });
+  }
+  for (const who of emails) {
+    try {
+      const sent = await ports.cloud.invite(orgId, who);
+      report({ step: Step.Invite, who, result: sent.emailSent ? Result.Done : Result.Warn, text: sent.emailSent ? `Invite sent to ${who}` : `Invite created for ${who}, but the email could not be sent` });
+    } catch (error) {
+      report({ step: Step.Invite, who, result: Result.Failed, text: `${who}: ${(error as Error).message}` });
+    }
+  }
+}
+
 async function steps(ports: InvitePorts, input: InviteInput, report: Report): Promise<Outcome> {
   const stop: Outcome = { studio: null };
   const { repo, branch } = await targetOf(ports);
@@ -167,8 +181,7 @@ async function steps(ports: InvitePorts, input: InviteInput, report: Report): Pr
 
   await uploadKeys(ports, origin, input.uploadKeys, report);
 
-  const sent = await ports.cloud.invite(status.orgId, input.email);
-  report({ step: Step.Invite, result: sent.emailSent ? Result.Done : Result.Warn, text: sent.emailSent ? `Invite sent to ${input.email}` : `Invite created for ${input.email}, but the email could not be sent` });
+  await inviteAll(ports, status.orgId, input.emails, report);
 
   return { studio: ports.cloud.studioUrl(origin) };
 }

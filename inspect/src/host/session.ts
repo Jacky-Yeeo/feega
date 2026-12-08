@@ -1326,7 +1326,7 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.InvitePrepare]: invite.prepare,
     [ToHost.HandoffFacts]: async () => post({ kind: ToView.HandoffFacts, facts: await handoffNow() }),
     [ToHost.InviteAccount]: invite.account,
-    [ToHost.InviteRun]: (m) => invite.run({ email: m.email, site: m.site, uploadKeys: m.uploadKeys }),
+    [ToHost.InviteRun]: (m) => invite.run({ emails: m.emails, site: m.site, uploadKeys: m.uploadKeys }),
     [ToHost.Content]: (m) => contentNow().handle(m),
     [ToHost.ContentSet]: (m) => contentNow().handle(m),
     [ToHost.ContentSubmit]: (m) => contentNow().handle(m),

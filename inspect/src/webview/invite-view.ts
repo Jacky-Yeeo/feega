@@ -26,12 +26,12 @@ export const RESULT_MARK: Record<Result, string> = {
 const ORDER = Object.values(Step);
 
 export function withStep(steps: StepReport[], next: StepReport): StepReport[] {
-  const rest = steps.filter((one) => one.step !== next.step);
+  const rest = steps.filter((one) => one.step !== next.step || one.who !== next.who);
 
   return [...rest, next].sort((a, b) => ORDER.indexOf(a.step) - ORDER.indexOf(b.step));
 }
 
-export const canSubmit = (input: { email: string; site: string }, prepared: Prepared): boolean => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(input.email.trim()) && input.site.trim() !== '' && prepared.repo !== null;
+export const canSubmit = (input: { email: string; site: string }, prepared: Prepared): boolean => (input.email.trim() === '' || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(input.email.trim())) && input.site.trim() !== '' && prepared.repo !== null;
 
 export const NO_REPLY = RULES[Problem.Unreadable].message;
 
