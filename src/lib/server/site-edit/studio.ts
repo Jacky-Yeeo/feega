@@ -4,7 +4,7 @@ import { segmentsOf } from '@feega/site-text/segments';
 import { isTextBearing } from '@feega/site-text/kinds';
 import { githubRepoPort, type SiteHub } from './repo-port';
 import { fetchLive, Want, type Fetch, type HostPolicy } from './live-page';
-import { mergedRoutes, routeOfPath, routesOf, sitemapRoutes } from './routes';
+import { mergedRoutes, routeOfPath, routesOf, sitemapRoutes } from '@feega/site-text/routes';
 import type { Site } from './sites';
 
 export enum Preview {
