@@ -1,4 +1,5 @@
 import type { StartCause } from './host/start-cause';
+import type { Account, ProblemView } from './host/invite/invite-problems';
 import type { Prepared, StepReport } from './host/invite/invite-types';
 import type { HandoffFacts } from './host/handoff-facts';
 import type { AppOffer } from './host/app-offers';
@@ -321,6 +322,7 @@ export enum ToHost {
   ContentDraft = 'content-draft',
   ContentMake = 'content-make',
   InvitePrepare = 'invite-prepare',
+  InviteAccount = 'invite-account',
   InviteRun = 'invite-run',
   HandoffFacts = 'handoff-facts',
   ContentUndo = 'content-undo',
@@ -547,6 +549,7 @@ export enum ToView {
   ContentState = 'content-state',
   ContentSaved = 'content-saved',
   InvitePrepared = 'invite-prepared',
+  InviteAccountState = 'invite-account-state',
   InviteStep = 'invite-step',
   InviteDone = 'invite-done',
   HandoffFacts = 'handoff-facts',
@@ -691,6 +694,7 @@ export type HostMessage =
   | { kind: ToHost.ContentMake; at: string; label?: string; group?: string }
   | { kind: ToHost.InvitePrepare }
   | { kind: ToHost.HandoffFacts }
+  | { kind: ToHost.InviteAccount }
   | { kind: ToHost.InviteRun; email: string; site?: string; uploadKeys: boolean }
   | { kind: ToHost.ContentUndo; commit: string }
   | { kind: ToHost.ContentApprove; branch: string }
@@ -783,7 +787,8 @@ export type ViewMessage =
   | { kind: ToView.Share; state: ShareState; available: boolean; name: string; visibility: ShareVisibility; orgSharing: boolean; linkSharing: boolean; teamUrl: string; upgradeUrl: string; url?: string; expiresAt?: string; visitors: Present[]; notice: boolean; error?: string; cloudProject?: string }
   | { kind: ToView.Library; items: LibraryEntry[] }
   | { kind: ToView.ContentState; state: ContentState }
-  | { kind: ToView.InvitePrepared; state: Prepared | null; problem?: string }
+  | { kind: ToView.InvitePrepared; state: Prepared | null; problem?: ProblemView }
+  | { kind: ToView.InviteAccountState; account: Account }
   | { kind: ToView.InviteStep; report: StepReport }
   | { kind: ToView.InviteDone; studio: string | null }
   | { kind: ToView.HandoffFacts; facts: HandoffFacts }

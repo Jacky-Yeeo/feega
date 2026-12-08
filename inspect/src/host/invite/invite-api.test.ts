@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inviteApi } from './invite-api';
+import { Problem, InviteProblem } from './invite-problems';
 
 function recorder(answers: Record<string, unknown> = {}) {
   const sent: { verb: string; path: string; body?: unknown }[] = [];
@@ -25,7 +26,7 @@ describe('inviteApi', () => {
   });
 
   it('treats an existing invite as already sent', async () => {
-    const { api } = recorder({ 'POST /orgs/o1/team': new Error('already_invited') });
+    const { api } = recorder({ 'POST /orgs/o1/team': Object.assign(new Error('already_invited'), { status: 409 }) });
 
     expect(await api.invite('o1', 'bea@client.com')).toEqual({ emailSent: true });
   });
@@ -44,5 +45,25 @@ describe('inviteApi', () => {
     expect(await api.status()).toEqual({ orgId: 'o1', role: 'admin', github: true });
     await api.putKeys('https://client.com', [{ key: 'A', value: 'b' }]);
     expect(sent[1]).toEqual({ verb: 'PUT', path: '/site-edit/invite-keys', body: { origin: 'https://client.com', vars: [{ key: 'A', value: 'b' }] } });
+  });
+
+  it.each([
+    [{ status: 404 }, Problem.NotAvailable],
+    [{ status: 401 }, Problem.SignedOut],
+    [{ status: 503 }, Problem.Unreachable],
+    [{ failure: 'not-signed-in' }, Problem.SignedOut],
+    [new TypeError('fetch failed'), Problem.Unreachable]
+  ])('turns %j into a typed problem', async (failure, problem) => {
+    const error = failure instanceof Error ? failure : Object.assign(new Error('raw'), failure);
+    const { api } = recorder({ 'GET /site-edit/invite-status': error });
+
+    await expect(api.status()).rejects.toMatchObject({ problem });
+    await expect(api.status()).rejects.toBeInstanceOf(InviteProblem);
+  });
+
+  it('keeps other failures as they are', async () => {
+    const { api } = recorder({ 'GET /site-edit/invite-status': Object.assign(new Error('forbidden'), { status: 403 }) });
+
+    await expect(api.status()).rejects.toThrow('forbidden');
   });
 });

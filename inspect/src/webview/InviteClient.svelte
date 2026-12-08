@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { ToHost, ToView } from '../messages';
+  import { Action, type Account } from '../host/invite/invite-problems';
   import { Result, type Prepared, type StepReport } from '../host/invite/invite-types';
   import Dialog from './Dialog.svelte';
   import { DialogSize } from './dialog';
   import { fromHost, toHost } from './host';
-  import { KEYS_COPY, NO_REPLY, PREPARE_LIMIT_MS, RESULT_MARK, STEP_LABEL, canSubmit, withStep } from './invite-view';
+  import { KEYS_COPY, NO_REPLY, PREPARE_LIMIT_MS, RESULT_MARK, STEP_LABEL, blockedBy, canSubmit, withStep } from './invite-view';
 
   type Props = { open: boolean; request?: { site: string; email: string } | null; onclose: () => void };
 
@@ -13,6 +14,9 @@
 
   let prepared = $state<Prepared | null>(null);
   let problem = $state('');
+  let account = $state<Account | null>(null);
+  let waiting = $state(false);
+  let signingIn = $state(false);
   let steps = $state<StepReport[]>([]);
   let running = $state(false);
   let finished = $state(false);
@@ -31,6 +35,9 @@
     studio = null;
     prepared = null;
     problem = '';
+    account = null;
+    waiting = false;
+    signingIn = false;
     uploadKeys = false;
   }
 
@@ -54,26 +61,57 @@
     return () => clearTimeout(timer);
   });
 
+  function start() {
+    waiting = false;
+    running = true;
+    toHost({ kind: ToHost.InviteRun, email: email.trim(), site: site.trim(), uploadKeys });
+  }
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!prepared || !canSubmit({ email, site }, prepared)) {
       return;
     }
-    running = true;
-    toHost({ kind: ToHost.InviteRun, email: email.trim(), site: site.trim(), uploadKeys });
+    if (account?.ok) {
+      return start();
+    }
+    waiting = true;
+  }
+
+  $effect(() => {
+    if (waiting && account?.ok) {
+      start();
+    }
+    if (waiting && account && !account.ok) {
+      waiting = false;
+    }
+  });
+
+  function recheck() {
+    account = null;
+    signingIn = false;
+    toHost({ kind: ToHost.InviteAccount });
+  }
+
+  function signIn() {
+    signingIn = true;
+    toHost({ kind: ToHost.SignIn });
   }
 
   onMount(() => {
     fromHost((m) => {
       if (m.kind === ToView.InvitePrepared) {
         prepared = m.state;
-        site = request?.site ?? m.state.site ?? '';
+        site = request?.site ?? m.state?.site ?? '';
         email = request?.email ?? email;
-        problem = m.problem ?? '';
+        problem = m.problem?.message ?? '';
         if (request && m.state && canSubmit({ email, site }, m.state)) {
           running = true;
           toHost({ kind: ToHost.InviteRun, email: email.trim(), site: site.trim(), uploadKeys: false });
         }
+      }
+      if (m.kind === ToView.InviteAccountState) {
+        account = m.account;
       }
       if (m.kind === ToView.InviteStep) {
         steps = withStep(steps, m.report);
@@ -108,12 +146,27 @@
     {:else if prepared}
       <form onsubmit={submit} data-testid="invite-form">
         <p class="where">{prepared.repo ?? 'No GitHub remote'} · {prepared.branch}</p>
+        {#if blockedBy(prepared)}<p class="problem" data-testid="invite-blocked">{blockedBy(prepared)}</p>{/if}
         <label>Client email<input type="email" required bind:value={email} data-testid="invite-email" /></label>
         <label>Site address<input type="url" required placeholder="https://client.com" bind:value={site} data-testid="invite-site" /></label>
         {#if prepared.keyNames.length}
           <label class="check"><input type="checkbox" bind:checked={uploadKeys} data-testid="invite-keys" /><span>Upload {prepared.keyNames.join(', ')} from your .env. {KEYS_COPY}</span></label>
         {/if}
-        <button type="submit" class="go" data-testid="invite-submit" disabled={!canSubmit({ email, site }, prepared)}>Invite client</button>
+        {#if account && !account.ok}
+          <div class="problem" role="alert" data-testid="invite-account-problem">
+            <p>{account.message}</p>
+            {#if account.action === Action.Retry}
+              <button type="button" class="plain" data-testid="invite-recheck" onclick={recheck}>Try again</button>
+            {:else if account.action === Action.SignIn && !signingIn}
+              <button type="button" class="plain" data-testid="invite-sign-in" onclick={signIn}>Sign in</button>
+            {:else if account.action === Action.SignIn}
+              <button type="button" class="plain" data-testid="invite-recheck" onclick={recheck}>I have signed in</button>
+            {/if}
+          </div>
+        {/if}
+        <button type="submit" class="go" data-testid="invite-submit" disabled={waiting || !canSubmit({ email, site }, prepared) || Boolean(account && !account.ok)}>
+          {#if waiting}<span class="spinner" aria-hidden="true"></span>{/if}Invite client
+        </button>
       </form>
     {:else if problem}
       <p data-testid="invite-problem">{problem}</p>
@@ -224,7 +277,21 @@
     }
   }
 
+  .problem {
+    margin: 0;
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-xs);
+  }
+
+  .problem p {
+    margin: 0;
+  }
+
   .go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     height: 30px;
     margin-top: 12px;
     padding: 0 14px;

@@ -1,4 +1,5 @@
 import { prepareInvite, runInvite, type InviteInput, type InvitePorts, type Prepared, type StepReport } from './invite-run';
+import { InviteProblem, Problem, RULES, failed, problemOf, type Account, type ProblemView } from './invite-problems';
 import { Result, Step } from './invite-types';
 import type { Files } from './files';
 import type { InviteApi } from './invite-api';
@@ -12,7 +13,8 @@ export type InviteHostDeps = {
   git: InvitePorts['git'];
   write: (edit: Edit) => Promise<{ ok: true } | { ok: false; reason: string }>;
   openExternal: (url: string) => unknown;
-  prepared: (state: Prepared | null, problem?: string) => unknown;
+  prepared: (state: Prepared | null, problem?: ProblemView) => unknown;
+  account: (account: Account) => unknown;
   step: (report: StepReport) => unknown;
   done: (studio: string | null) => unknown;
   sleep?: (ms: number) => Promise<void>;
@@ -23,23 +25,12 @@ export type InviteHostDeps = {
 const POLL_MS = 2000;
 const WAIT_MS = 120_000;
 const STEP_MS = 15_000;
-const NOT_SIGNED_IN = 'Sign in to Feega first';
-const UNREADABLE = 'Could not read this project';
-const NO_ANSWER = 'Feega did not answer. Check your connection and try again';
-const NO_ACCOUNT_API = 'This editor cannot reach Feega';
-
 const nap = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-class NoAnswer extends Error {
-  constructor() {
-    super(NO_ANSWER);
-  }
-}
-
-function within<T>(ms: number, work: Promise<T>): Promise<T> {
+function within<T>(ms: number, work: Promise<T>, onLate: Problem = Problem.Unreachable): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new NoAnswer()), ms);
+    timer = setTimeout(() => reject(new InviteProblem(onLate)), ms);
   });
 
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
@@ -82,30 +73,44 @@ export function inviteHost(deps: InviteHostDeps) {
     };
   }
 
-  async function ready(): Promise<InviteApi | string> {
+  async function ready(): Promise<InviteApi> {
     if (!deps.api) {
-      return NO_ACCOUNT_API;
+      throw new InviteProblem(Problem.NoAccountApi);
+    }
+    const signedIn = await within(stepMs, deps.signedIn(), Problem.Unreadable).catch((error) => {
+      throw error instanceof InviteProblem ? error : new InviteProblem(Problem.Unreadable);
+    });
+    if (!signedIn) {
+      throw new InviteProblem(Problem.SignedOut);
     }
 
-    return (await deps.signedIn()) ? deps.api : NOT_SIGNED_IN;
+    return deps.api;
+  }
+
+  async function account(): Promise<void> {
+    try {
+      const { role } = await within(stepMs, (await ready()).status());
+      deps.account({ ok: true, role });
+    } catch (error) {
+      deps.account(failed(problemOf(error)));
+    }
   }
 
   async function prepare(): Promise<void> {
     try {
-      const api = await within(stepMs, ready());
-      if (typeof api === 'string') {
-        return void deps.prepared(null, api);
-      }
-      deps.prepared(await within(stepMs, prepareInvite(portsOf(api))));
-    } catch (error) {
-      deps.prepared(null, error instanceof NoAnswer ? NO_ANSWER : UNREADABLE);
+      deps.prepared(await within(stepMs, prepareInvite({ files: deps.files, git: deps.git }), Problem.Unreadable));
+    } catch {
+      deps.prepared(null, RULES[Problem.Unreadable]);
+
+      return;
     }
+    await account();
   }
 
   async function run(input: InviteInput): Promise<void> {
-    const api = await within(stepMs, ready()).catch(() => UNREADABLE);
+    const api = await ready().catch((error) => problemOf(error));
     if (typeof api === 'string') {
-      deps.step({ step: Step.Project, result: Result.Failed, text: api });
+      deps.step({ step: Step.Project, result: Result.Failed, text: RULES[api].message });
       deps.done(null);
 
       return;
@@ -114,5 +119,5 @@ export function inviteHost(deps: InviteHostDeps) {
     deps.done(outcome.studio);
   }
 
-  return { prepare, run };
+  return { prepare, account, run };
 }
