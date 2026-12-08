@@ -106,6 +106,10 @@ import { execGit } from './review-link';
 import { deviceNameOf, factsOf as projectFactsOf, projectsSync } from './projects-sync';
 import { githubHost } from './github-account';
 import { teamsHost } from './teams-host';
+import { CLOUD_BASE } from './cloud-api';
+import { diskFiles } from './invite/disk-files';
+import { gitFacts } from './invite/git-facts';
+import { inviteHost } from './invite/invite-host';
 import { answerEmail, noticesFor } from './whats-new';
 
 const ADAPTER_DIR = 'feega-adapters';
@@ -120,6 +124,7 @@ const SHARE_ATTEMPTS = 4;
 const SHARE_RETRY_MS = 5000;
 const SYNC_SELECTION_DELAY_MS = 200;
 const REMOTE_AGENT = 'Claude (remote)';
+const INVITE_AGENT = 'Feega invite';
 const VIEW_CONTEXT_MS = 4000;
 const FILE_ASKS = { [AgentAsk.Read]: AskKind.ReadFile, [AgentAsk.Write]: AskKind.WriteFile };
 enum Install {
@@ -611,6 +616,18 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     await ai.send(prompt, null, []);
   }
 
+  const invite = inviteHost({
+    api: platform.teams?.invite,
+    signedIn: async () => Boolean(await platform.account.read()),
+    feega: platform.teams?.invite?.origin ?? CLOUD_BASE,
+    files: diskFiles(root),
+    git: gitFacts(async (args) => (platform.git ? platform.git(root)(args) : { code: GIT_MISSING, out: '', err: '' })),
+    write: async (edit) => agentWrote(edit.path, edit.content, INVITE_AGENT).then(() => ({ ok: true as const }), (error: Error) => ({ ok: false as const, reason: error.message })),
+    openExternal: platform.openExternal,
+    prepared: (state, problem) => post({ kind: ToView.InvitePrepared, state, problem }),
+    step: (report) => post({ kind: ToView.InviteStep, report }),
+    done: (studio) => post({ kind: ToView.InviteDone, studio })
+  });
   const comments = commentsHost(platform.cloud, post, () => edits.history());
   const contentNow = () =>
     contentHost({
@@ -1288,6 +1305,8 @@ export function inspectSession(platform: Platform, workspace: string, startApp: 
     [ToHost.ShareStop]: sharing.stop,
     [ToHost.ShareKick]: (m) => sharing.kick(m.userId),
     [ToHost.ShareRole]: (m) => sharing.setRole(m.userId, m.role),
+    [ToHost.InvitePrepare]: invite.prepare,
+    [ToHost.InviteRun]: (m) => invite.run({ email: m.email, site: m.site, uploadKeys: m.uploadKeys }),
     [ToHost.Content]: (m) => contentNow().handle(m),
     [ToHost.ContentSet]: (m) => contentNow().handle(m),
     [ToHost.ContentSubmit]: (m) => contentNow().handle(m),

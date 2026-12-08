@@ -3,39 +3,83 @@
   import { invalidateAll } from '$app/navigation';
   import { onMount } from 'svelte';
   import { apiCall } from '$lib/api/client';
-  import { TEAM_PATH } from '$lib/settings/paths';
   import { dotenvOf, varsFor } from '$lib/studio/dotenv';
 
   type Site = { origin: string; slug: string; orgId: string; repo?: string; branch?: string };
   type Team = { orgId: string; canManage: boolean; github: { login: string } | null };
+  type Status = { state: 'ready' | 'waiting' | 'unreachable'; snippet: boolean; framing: boolean } | 'checking';
+  type Request = { id: string; repo: string; origin: string };
+  type KeyState = { name: string; published: boolean };
+  type Member = { role: string };
+  type Invite = { role: string };
 
   const DEFAULT_BRANCH = 'main';
   const OK = 200;
+  const KEYS_PATH = '/api/v1/site-edit/keys';
+  const CONTENT_EDITOR = 'content_editor';
+  const STATUS_TEXT = { ready: 'Ready', waiting: 'Waiting for the snippet to go live', unreachable: 'Cannot reach the site' };
 
   let sites = $state<Site[]>([]);
   let teams = $state<Team[]>([]);
+  let requests = $state<Request[]>([]);
+  let statuses = $state<Record<string, Status>>({});
+  let people = $state<Record<string, number>>({});
   let loaded = $state(false);
+  let inviting = $state<string | null>(null);
+  let settingsOf = $state<string | null>(null);
+  let inviteEmail = $state('');
+  let inviteNote = $state('');
   const feegaOrigin = $derived(typeof location === 'undefined' ? 'https://oh.feega.app' : location.origin);
   const snippet = $derived(snippetOf(feegaOrigin));
   let origin = $state('');
   let repo = $state('');
   let branch = $state(DEFAULT_BRANCH);
   let error = $state('');
-
-  type KeyState = { name: string; published: boolean };
-
-  const KEYS_PATH = '/api/v1/site-edit/keys';
-
-  let keysOf = $state<string | null>(null);
   let keys = $state<KeyState[]>([]);
   let pasted = $state('');
   let keyMessage = $state('');
 
-  async function openKeys(site: Site) {
-    keysOf = keysOf === site.origin ? null : site.origin;
+  const github = $derived(teams[0]?.github ?? null);
+  const admin = $derived(teams.some((team) => team.canManage));
+  const seesTeam = $derived(teams.length > 0);
+
+  async function check(site: Site) {
+    statuses[site.origin] = 'checking';
+    const { body } = await apiCall<Exclude<Status, 'checking'>>(`/api/v1/site-edit/status?origin=${encodeURIComponent(site.origin)}`);
+    statuses[site.origin] = body.state ? body : { state: 'unreachable', snippet: false, framing: false };
+  }
+
+  async function countPeople(site: Site) {
+    const { body } = await apiCall<{ members?: Member[]; invites?: Invite[] }>(`/api/v1/orgs/${site.orgId}/team`);
+    const editors = (body.members ?? []).filter((one) => one.role === CONTENT_EDITOR).length + (body.invites ?? []).filter((one) => one.role === CONTENT_EDITOR).length;
+    people[site.orgId] = editors;
+  }
+
+  async function load() {
+    const { body } = await apiCall<{ sites: Site[]; teams: Team[] }>('/api/v1/site-edit/sites');
+    sites = body.sites ?? [];
+    teams = body.teams ?? [];
+    loaded = true;
+    sites.forEach((site) => void check(site));
+    [...new Map(sites.map((site) => [site.orgId, site])).values()].forEach((site) => void countPeople(site));
+    if (teams.length > 0) {
+      requests = (await apiCall<{ requests?: Request[] }>('/api/v1/site-edit/admin-requests')).body.requests ?? [];
+    }
+  }
+
+  async function invite(event: SubmitEvent, site: Site) {
+    event.preventDefault();
+    const { status, body } = await apiCall<{ error?: string; email_sent?: boolean }>(`/api/v1/orgs/${site.orgId}/team`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'invite', email: inviteEmail.trim(), role: CONTENT_EDITOR }) });
+    inviteNote = status === OK ? `Invite sent to ${inviteEmail.trim()}` : (body.error ?? 'Could not send the invite');
+    inviteEmail = status === OK ? '' : inviteEmail;
+    status === OK && void countPeople(site);
+  }
+
+  async function openSettings(site: Site) {
+    settingsOf = settingsOf === site.origin ? null : site.origin;
     keyMessage = '';
     pasted = '';
-    if (keysOf) {
+    if (settingsOf) {
       const { body } = await apiCall<{ keys?: KeyState[]; error?: string }>(`${KEYS_PATH}?origin=${encodeURIComponent(site.origin)}`);
       keys = body.keys ?? [];
       keyMessage = body.error ?? '';
@@ -52,18 +96,6 @@
     keys = body.keys ?? keys;
     pasted = '';
     keyMessage = status === OK ? `${vars.length} published to Feega, encrypted` : (body.error ?? 'Could not publish the keys');
-  }
-
-  const github = $derived(teams[0]?.github ?? null);
-  const managed = $derived(sites);
-  const admin = $derived(teams.some((team) => team.canManage));
-  const seesTeam = $derived(teams.length > 0);
-
-  async function load() {
-    const { body } = await apiCall<{ sites: Site[]; teams: Team[] }>('/api/v1/site-edit/sites');
-    sites = body.sites ?? [];
-    teams = body.teams ?? [];
-    loaded = true;
   }
 
   async function register(event: SubmitEvent) {
@@ -92,39 +124,44 @@
 
 <div class="page">
   <h1>Sites</h1>
-  <p class="lead">Register the sites you manage for your clients. Content editors sign in to Feega Studio and edit the content. Changes land in your GitHub repository.</p>
+  <p class="lead">Invite a client from your editor: open the CMS tab and press Invite client. Feega sets the site up and sends the invite.</p>
 
-  {#if seesTeam}
-  <section data-testid="team-github">
-    <h2>GitHub</h2>
-    {#if !loaded}
-      <p>Loading</p>
-    {:else if github}
-      <p data-testid="github-connected">Connected as <strong>{github.login}</strong>. Every change is committed with this connection. Content editors never connect GitHub.</p>
-      {#if admin}<button type="button" onclick={disconnect}>Disconnect</button>{/if}
-    {:else if !admin}
-      <p data-testid="github-missing">Your team has not connected GitHub yet. Ask an owner or admin to connect it.</p>
-    {:else}
-      <p>Connect GitHub once for your whole team. Content editors never connect their own.</p>
-      <a class="primary" href="/api/cloud/github?next=%2Fapp%2Fsites" data-testid="connect-github">Connect GitHub</a>
-    {/if}
-  </section>
-  {/if}
+  {#each requests as one (one.id)}
+    <p class="request" data-testid="admin-request">A teammate asked you to connect GitHub for <strong>{one.repo}</strong>.</p>
+  {/each}
 
   <section data-testid="team-sites">
-    <h2>Registered sites</h2>
-    {#if managed.length === 0}
+    {#if !loaded}
+      <p>Loading</p>
+    {:else if sites.length === 0}
       <p>No sites yet.</p>
     {:else}
-      <ul>
-        {#each managed as site (site.origin)}
+      <ul class="sites">
+        <li class="head"><span>Site</span><span>Status</span><span>People</span><span>Actions</span></li>
+        {#each sites as site (site.origin)}
+          {@const status = statuses[site.origin]}
           <li data-testid="site-row">
             <span class="origin">{site.origin}</span>
-            {#if site.repo}<span class="repo">{site.repo} · {site.branch}</span>{/if}
-            <a href={`/studio/${site.slug}`} data-testid="preview-as-editor">Preview as editor</a>
-            <button type="button" data-testid="keys-toggle" onclick={() => void openKeys(site)}>Data view keys</button>
-            {#if keysOf === site.origin}
-              <div class="keys" data-testid="keys">
+            <span class="status" data-testid="site-status" data-state={typeof status === 'object' ? status.state : 'checking'}>
+              {#if !status || status === 'checking'}Checking{:else}{STATUS_TEXT[status.state]}{/if}
+              {#if status && status !== 'checking' && status.state !== 'ready'}<button type="button" class="link" data-testid="recheck" onclick={() => void check(site)}>Check again</button>{/if}
+            </span>
+            <span data-testid="site-people">{people[site.orgId] ?? 0}</span>
+            <span class="actions">
+              <a href={`/studio/${site.slug}`} data-testid="preview-as-editor">Open in Studio</a>
+              <button type="button" data-testid="invite-toggle" onclick={() => ((inviting = inviting === site.origin ? null : site.origin), (inviteNote = ''))}>Invite</button>
+              <button type="button" data-testid="settings-toggle" onclick={() => void openSettings(site)}>Settings</button>
+            </span>
+            {#if inviting === site.origin}
+              <form class="panel" onsubmit={(event) => void invite(event, site)} data-testid="invite-form">
+                <label>Client email<input type="email" required bind:value={inviteEmail} /></label>
+                <button type="submit" class="primary">Send invite</button>
+                {#if inviteNote}<p data-testid="invite-note">{inviteNote}</p>{/if}
+              </form>
+            {/if}
+            {#if settingsOf === site.origin}
+              <div class="panel keys" data-testid="keys">
+                {#if site.repo}<p class="repo">{site.repo} · {site.branch}</p>{/if}
                 {#if keys.length === 0}
                   <p>No data view of this site uses a key.</p>
                 {:else}
@@ -135,7 +172,7 @@
                   </ul>
                   <label>Paste the matching lines of your local .env<textarea rows="4" data-testid="keys-paste" bind:value={pasted}></textarea></label>
                   <button type="button" class="primary" data-testid="keys-upload" disabled={!pasted.trim()} onclick={() => void uploadKeys(site)}>Upload to Feega (encrypted)</button>
-                  <p class="hint">Keys are published to Feega, stored encrypted, and readable by your team only. Content editors never see them, their names or their values: Studio runs each view on the server and sends content editors the rows.</p>
+                  <p class="hint">These keys are uploaded encrypted. Your client will never see them.</p>
                 {/if}
                 {#if keyMessage}<p data-testid="keys-message">{keyMessage}</p>{/if}
               </div>
@@ -144,32 +181,46 @@
         {/each}
       </ul>
     {/if}
-
-    {#if admin}
-    <form onsubmit={register} data-testid="site-form">
-      <label>Site address<input name="origin" type="url" required placeholder="https://client.com" bind:value={origin} /></label>
-      <label>Repository<input name="repo" required placeholder="owner/repository" bind:value={repo} /></label>
-      <label>Branch<input name="branch" required bind:value={branch} /></label>
-      <button type="submit" class="primary">Register site</button>
-      {#if error}<p class="error" data-testid="site-error">{error}</p>{/if}
-    </form>
-    {/if}
   </section>
 
-  {#if admin}
-  <section data-testid="site-snippet">
-    <h2>Add Feega to the site</h2>
-    <p>Add this once to every page of the site, or install the Chrome extension instead.</p>
-    <pre data-testid="snippet-code">{snippet}</pre>
-    <button type="button" data-testid="copy-snippet" onclick={() => navigator.clipboard.writeText(snippet)}>Copy</button>
-    <p>The site must also allow Studio to frame it. Send this header: <code>{FRAME_ANCESTORS_HEADER(feegaOrigin)}</code></p>
-  </section>
+  {#if seesTeam}
+    <details class="advanced" open={loaded && sites.length === 0} data-testid="page-settings">
+      <summary>Settings</summary>
+
+      <section data-testid="team-github">
+        <h2>GitHub</h2>
+        {#if !loaded}
+          <p>Loading</p>
+        {:else if github}
+          <p data-testid="github-connected">Connected as <strong>{github.login}</strong>. Every change is committed with this connection. Content editors never connect GitHub.</p>
+          {#if admin}<button type="button" onclick={disconnect}>Disconnect</button>{/if}
+        {:else if !admin}
+          <p data-testid="github-missing">Your team has not connected GitHub yet. Ask an owner or admin to connect it.</p>
+        {:else}
+          <p>Connect GitHub once for your whole team. Content editors never connect their own.</p>
+          <a class="primary" href="/api/cloud/github?next=%2Fapp%2Fsites" data-testid="connect-github">Connect GitHub</a>
+        {/if}
+      </section>
+
+      <section>
+        <h2>Add a site by hand</h2>
+        <form onsubmit={register} data-testid="site-form">
+          <label>Site address<input name="origin" type="url" required placeholder="https://client.com" bind:value={origin} /></label>
+          <label>Repository<input name="repo" required placeholder="owner/repository" bind:value={repo} /></label>
+          <label>Branch<input name="branch" required bind:value={branch} /></label>
+          <button type="submit" class="primary">Register site</button>
+          {#if error}<p class="error" data-testid="site-error">{error}</p>{/if}
+        </form>
+      </section>
+
+      <section data-testid="site-snippet">
+        <h2>Add Feega to a site by hand</h2>
+        <pre data-testid="snippet-code">{snippet}</pre>
+        <button type="button" data-testid="copy-snippet" onclick={() => navigator.clipboard.writeText(snippet)}>Copy</button>
+        <p>The site must also allow Studio to frame it. Send this header: <code>{FRAME_ANCESTORS_HEADER(feegaOrigin)}</code></p>
+      </section>
+    </details>
   {/if}
-
-  <section>
-    <h2>Content editors</h2>
-    <p>Invite a client by email with the <strong>Content editor</strong> role. They sign in and see only Studio for these sites. Content editors are free. <a href={TEAM_PATH} data-testid="invite-clients">Invite content editors</a></p>
-  </section>
 </div>
 
 <style>
@@ -199,12 +250,51 @@
     list-style: none;
   }
 
-  li {
+  .sites > li {
     display: grid;
-    grid-template-columns: 1fr 1fr auto;
+    grid-template-columns: 2fr 2fr 0.6fr auto;
+    align-items: center;
     gap: 12px;
     padding: 10px 0;
     border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+  }
+
+  .head {
+    opacity: 0.6;
+    font-size: 12px;
+  }
+
+  .panel {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 8px;
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .link {
+    padding: 0 0 0 8px;
+    background: none;
+    text-decoration: underline;
+  }
+
+  .status[data-state='ready'] {
+    color: #1f9d55;
+  }
+
+  .request {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgba(255, 90, 31, 0.12);
+  }
+
+  .advanced summary {
+    cursor: pointer;
+    margin-top: 24px;
   }
 
   .repo {
