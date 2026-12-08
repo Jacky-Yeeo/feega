@@ -12,7 +12,8 @@ export enum Item {
   SignIn = 'sign-in',
   Setup = 'setup',
   Invite = 'invite',
-  OpenStudio = 'open-studio'
+  OpenStudio = 'open-studio',
+  Recheck = 'recheck'
 }
 
 export enum StudioState {
@@ -22,19 +23,27 @@ export enum StudioState {
   Ready = 'ready'
 }
 
+export const INTRO = "Let your client edit this site's text and images. No code, no access to your repo.";
+
+export const ASK_ADMIN = 'Ask a team admin to hand this site off.';
+
 export const STUDIO_LABEL: Record<StudioState, string> = {
-  [StudioState.Unknown]: 'Sign in to check',
+  [StudioState.Unknown]: 'Signed out',
   [StudioState.NotSetUp]: 'Not set up',
-  [StudioState.WaitingForSnippet]: 'Waiting for the snippet',
+  [StudioState.WaitingForSnippet]: 'Waiting for deploy',
   [StudioState.Ready]: 'Ready'
 };
 
 export const STUDIO_HINT: Record<StudioState, string> = {
-  [StudioState.Unknown]: 'Client Handoff needs a Feega account. Sign in to set it up and invite your client.',
-  [StudioState.NotSetUp]: 'Set up registers the site, adds the Feega script and invites your client.',
-  [StudioState.WaitingForSnippet]: 'The site is registered. Ship the script edits listed in Changes with your next deploy, or run setup again.',
-  [StudioState.Ready]: 'Your client can edit the live site in Studio.'
+  [StudioState.Unknown]: 'Sign in to hand this site off to a client.',
+  [StudioState.NotSetUp]: '',
+  [StudioState.WaitingForSnippet]: 'Almost there: deploy your site so the change goes live.',
+  [StudioState.Ready]: 'Your client can edit this site'
 };
+
+export type Handoff = { site: string; email: string };
+
+export const canHandoff = (handoff: Handoff): boolean => /^https?:\/\/[^\s/]+\.[^\s/]+/.test(handoff.site.trim()) && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(handoff.email.trim());
 
 export type MenuInput = { account: AccountState; visitor: Role; facts: HandoffFacts | null };
 
@@ -59,8 +68,9 @@ const gate = (open: boolean): Gate => (open ? Gate.Open : Gate.Hidden);
 
 const RULES: Record<Item, (context: Context) => Gate> = {
   [Item.SignIn]: (c) => gate(!c.signedIn),
-  [Item.Setup]: (c) => gate(manages(c) && c.studio !== StudioState.Ready),
+  [Item.Setup]: (c) => gate(manages(c) && c.studio === StudioState.NotSetUp),
   [Item.Invite]: (c) => gate(manages(c) && c.studio === StudioState.Ready),
+  [Item.Recheck]: (c) => gate(manages(c) && c.studio === StudioState.WaitingForSnippet),
   [Item.OpenStudio]: (c) => gate(c.signedIn && c.studio !== StudioState.NotSetUp && allowed(c, OrgAction.UseStudio))
 };
 
@@ -81,5 +91,7 @@ export function menuOf(input: MenuInput): Menu {
   const context: Context = { input, signedIn, studio };
   const items = Object.fromEntries(Object.values(Item).map((item) => [item, RULES[item](context)])) as Record<Item, Gate>;
 
-  return { site: input.facts?.site ?? null, studio, note: STUDIO_HINT[studio], items };
+  const note = signedIn && !manages(context) ? ASK_ADMIN : STUDIO_HINT[studio];
+
+  return { site: input.facts?.site ?? null, studio, note, items };
 }

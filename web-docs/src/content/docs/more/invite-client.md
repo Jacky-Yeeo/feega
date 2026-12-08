@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-In the editor, open **Client Handoff** in the top bar, right of **Share**, and choose **Set up and invite client**. The **CMS** tab has the same button. Type the client's email and Feega does the rest.
+In the editor, open **Handoff** in the top bar, right of **Share**, and fill two fields: **Live site address** (prefilled when Feega finds it, otherwise paste the public URL) and **Client email**. Press **Hand off to client** and Feega does the rest. The **CMS** tab has an **Invite client** button too.
 
 ## What it does
 
@@ -40,14 +40,14 @@ If a header already sets another `frame-ancestors`, Feega leaves it alone and te
 
 `oh.feega.app/app/studios` lists each studio with its public site, status, the people invited and three actions: **Open**, **Invite** and **Settings**. The status is **Ready** once the live site serves the script and allows Studio to frame it, and **Waiting for the snippet to go live** until then. Press **Check again** after you deploy. Branch, keys and manual registration live under **Settings**.
 
-## The Client Handoff menu
+## The Handoff menu
 
-**Client Handoff** in the top bar, right of **Share**, shows the live site address and the state of the client version:
+**Handoff** in the top bar, right of **Share**, lets your client edit the site's text and images, with no code and no access to your repo. It adds one line to your site and uses your team's GitHub. The client gets an email to sign in.
 
-| State | Meaning |
+| State | What you see |
 |---|---|
-| Not set up | The site is not registered as a Studio yet. **Set up and invite client** runs the steps above. |
-| Waiting for the snippet | The site is registered but the Feega script is not in your code yet. Ship the edits listed in **Changes**, or run **Finish setup** again. |
-| Ready | The site is registered and the script is in place. **Invite client** sends another invite. |
+| Not set up | **Live site address** and **Client email**. **Hand off to client** turns on once both are valid. |
+| Waiting for deploy | "Almost there: deploy your site so the change goes live." Press **Check again** after you deploy. |
+| Ready | "Your client can edit this site", **Open in Studio**, and **Invite someone else** by email. |
 
-**Open in Studio** shows once the site is registered. Setup and invites are for owners and admins. Signed out, the menu asks you to sign in. The editor works without an account.
+Signed out, the menu says "Sign in to hand this site off to a client." The editor works without an account. Only owners and admins hand a site off; everyone else sees "Ask a team admin to hand this site off."

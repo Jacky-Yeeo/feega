@@ -28,12 +28,12 @@ const shot = async (name: string) => {
   await page.screenshot({ path: join(SHOTS, `${name}-${SUFFIX}.png`) });
 };
 const account = (state: AccountState) => panel.reply({ kind: ToView.Account, state, email: state === AccountState.SignedIn ? 'agency@example.com' : undefined });
-const facts = (studio: string | null, code: 'installed' | 'missing', role: string | null = 'admin') => panel.reply({ kind: ToView.HandoffFacts, facts: { site: LIVE, studio, role, code } });
-const open = async (studio: string | null, code: 'installed' | 'missing') => {
+const facts = (studio: string | null, code: 'installed' | 'missing', role: string | null = 'admin', site: string | null = LIVE) => panel.reply({ kind: ToView.HandoffFacts, facts: { site, studio, role, code } });
+const open = async (studio: string | null, code: 'installed' | 'missing', role: string | null = 'admin', site: string | null = LIVE) => {
   await page.locator('[data-testid=handoff-button]').click();
   await page.locator('[data-testid=handoff-popover]').waitFor();
   await page.waitForTimeout(600);
-  await facts(studio, code);
+  await facts(studio, code, role, site);
   await page.waitForTimeout(300);
 };
 const close = async () => {
@@ -44,36 +44,58 @@ const text = (id: string) => page.locator(`[data-testid=${id}]`).textContent();
 const count = (id: string) => page.locator(`[data-testid=${id}]`).count();
 
 const order = (await page.locator('.tb-right button').allTextContents()).map((t) => t.trim());
-assert.ok(order.indexOf('Client Handoff') === order.indexOf('Share') + 1, `Client Handoff sits right of Share: ${order.join('|')}`);
+assert.ok(order.indexOf('Handoff') === order.indexOf('Share') + 1, `Handoff sits right of Share: ${order.join('|')}`);
 
 await account(AccountState.SignedOut);
 await open(null, 'missing');
 assert.equal(await count('handoff-signin'), 1, 'signed out offers sign in');
 assert.equal(await count('handoff-setup'), 0);
-await shot('1-signed-out');
+await shot('v2-1-signed-out');
 await close();
 
 await account(AccountState.SignedIn);
 await open(null, 'missing');
 assert.equal(await text('handoff-studio-state'), 'Not set up');
-assert.equal(await count('handoff-setup'), 1);
-await shot('2-not-set-up');
+assert.equal(await page.locator('[data-testid=handoff-site]').inputValue(), LIVE);
+assert.equal(await page.locator('[data-testid=handoff-setup]').isDisabled(), true);
+assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'handoff-email', 'focus lands on the first empty input');
+await page.locator('[data-testid=handoff-email]').fill('name@client.com');
+assert.equal(await page.locator('[data-testid=handoff-setup]').isDisabled(), false);
+await shot('v2-2-not-set-up');
+await close();
+
+await facts(null, 'missing', 'admin', null);
+await open(null, 'missing', 'admin', null);
+assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'handoff-site', 'no address: focus lands on the address');
+await shot('v2-3-no-address');
 await close();
 
 await open(STUDIO, 'missing');
-assert.equal(await text('handoff-studio-state'), 'Waiting for the snippet');
+assert.equal(await count('handoff-recheck'), 1);
 assert.equal(await count('handoff-studio'), 1);
-await shot('3-waiting-for-snippet');
+await shot('v2-4-waiting');
 await close();
 
 await open(STUDIO, 'installed');
 assert.equal(await text('handoff-studio-state'), 'Ready');
 assert.equal(await count('handoff-invite'), 1);
-await shot('4-ready');
+await shot('v2-5-ready');
+await close();
 
-await page.locator('[data-testid=handoff-invite]').click();
+await facts(null, 'missing');
+await open(null, 'missing', 'developer');
+assert.equal(await count('handoff-setup'), 0);
+await shot('v2-6-non-admin');
+await close();
+
+await open(null, 'missing');
+await page.locator('[data-testid=handoff-email]').fill('name@client.com');
+await page.locator('[data-testid=handoff-setup]').click();
 await page.locator('[data-testid=invite-dialog]').waitFor();
-await shot('5-invite-opened');
+await panel.reply({ kind: ToView.InvitePrepared, state: { repo: 'agency/client-site', branch: 'main', site: LIVE, keyNames: [], role: 'admin' } });
+await page.waitForTimeout(400);
+assert.equal(await page.locator('[data-testid=invite-form]').count(), 0, 'the dialog shows progress, not a second form');
+await shot('v2-7-progress');
 
 console.log('handoff menu shots ok');
 await panel.close();
