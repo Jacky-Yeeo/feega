@@ -1,4 +1,10 @@
-export const START_COMMAND = 'FEEGA_TELEMETRY=0 DO_NOT_TRACK=1 npx feega@latest'
+export function startCommand(platform = process.platform) {
+  if (platform === 'win32') {
+    return "$env:FEEGA_TELEMETRY='0'; $env:DO_NOT_TRACK='1'; npx.cmd --yes feega@latest"
+  }
+  return 'FEEGA_TELEMETRY=0 DO_NOT_TRACK=1 npx --yes feega@latest'
+}
+
 export const TERMINAL_TITLE = 'Feega'
 export const STATE_KEY = 'session'
 
@@ -9,7 +15,7 @@ export const Phase = Object.freeze({
 })
 
 const EDITOR_READY = /editor ready on (http:\/\/\S+)/
-const OPEN_FEEGA = /Open Feega\s*(?:→|->)\s*(http:\/\/\S+)/
+const OPEN_FEEGA = /Open(?:ed)? Feega\s*(?:→|->)\s*(http:\/\/\S+)/
 
 export function editorUrl(lines) {
   const text = lines.join('\n')

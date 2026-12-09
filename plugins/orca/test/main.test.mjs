@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import activate from '../main.mjs'
+import { startCommand as commandForPlatform } from '../feega.mjs'
 
 function fakeOrca(host) {
   const commands = new Map()
@@ -45,13 +46,16 @@ test('Feega: Start runs npx feega@latest in the focused workspace', async () => 
   const create = await startCommand()
   assert.equal(create.workspaceId, 'w1')
   assert.equal(create.title, 'Feega')
-  assert.match(create.command, /npx feega@latest$/)
+  assert.equal(create.command, commandForPlatform())
 })
 
-test('Feega: Start launches with telemetry off', async () => {
-  const { command } = await startCommand()
-  assert.match(command, /^(\w+=\S+ )*FEEGA_TELEMETRY=0 /)
-  assert.match(command, /\bDO_NOT_TRACK=1 /)
+test('Feega: Start disables telemetry and accepts the first npx prompt on Windows and POSIX', () => {
+  assert.equal(
+    commandForPlatform('win32'),
+    "$env:FEEGA_TELEMETRY='0'; $env:DO_NOT_TRACK='1'; npx.cmd --yes feega@latest"
+  )
+  assert.equal(commandForPlatform('linux'), 'FEEGA_TELEMETRY=0 DO_NOT_TRACK=1 npx --yes feega@latest')
+  assert.equal(commandForPlatform('darwin'), 'FEEGA_TELEMETRY=0 DO_NOT_TRACK=1 npx --yes feega@latest')
 })
 
 test('the panel status reports the editor url once Feega prints it', async () => {

@@ -1,4 +1,4 @@
-import { IDLE, Phase, START_COMMAND, STATE_KEY, TERMINAL_TITLE, started, withOutput } from './feega.mjs'
+import { IDLE, Phase, STATE_KEY, TERMINAL_TITLE, startCommand, started, withOutput } from './feega.mjs'
 
 const OUTPUT_LINES = 400
 
@@ -43,7 +43,7 @@ export default function activate(orca) {
     const { terminalId } = await call('terminal.create', {
       workspaceId: context.workspaceId,
       title: TERMINAL_TITLE,
-      command: START_COMMAND
+      command: startCommand()
     })
     return save(started(terminalId))
   }
