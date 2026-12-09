@@ -52,35 +52,68 @@
   </head>
   <body>
     <h1>Feega</h1>
-    <p>Click any element of your running app and edit it. Changes are written to your code.</p>
+    <p data-i18n="intro">Click any element of your running app and edit it. Changes are written to your code.</p>
 
     <div class="row">
-      <button id="start" class="primary">Start Feega</button>
-      <button id="stop">Stop</button>
+      <button id="start" class="primary" data-i18n="start">Start Feega</button>
+      <button id="stop" data-i18n="stop">Stop</button>
     </div>
 
     <div class="status"><span id="dot" class="dot"></span><span id="status"></span></div>
     <div id="error" class="error"></div>
-    <div class="row"><button id="open" class="link" hidden>Open the editor</button></div>
+    <div class="row"><button id="open" class="link" data-i18n="open" hidden>Open the editor</button></div>
     <p><code id="url" hidden></code></p>
 
     <div class="card">
-      <h2>Connect the MCP server</h2>
-      <p>Let your agents drive Feega. In Orca open Settings, MCP servers, add a custom server and use <code>https://oh.feega.app/mcp</code></p>
+      <h2 data-i18n="mcpTitle">Connect the MCP server</h2>
+      <p><span data-i18n="mcpBody">Let your agents drive Feega. In Orca open Settings, MCP servers, add a custom server and use</span> <code>https://oh.feega.app/mcp</code></p>
     </div>
 
     <p>
-      <a data-href="https://docs.feega.app/integrations/orca/">Feega in Orca</a> ·
+      <a data-href="https://docs.feega.app/integrations/orca/" data-i18n="orcaDocs">Feega in Orca</a> ·
       <a data-href="https://docs.feega.app/">docs.feega.app</a>
     </p>
 
     <script>
       'use strict'
       var POLL_MS = 2000
-      var STATUS = {
-        idle: 'Stopped',
-        starting: 'Starting. The first run downloads Feega, this can take a minute.',
-        running: 'Running'
+      var MESSAGES = {
+        en: {
+          intro: 'Click any element of your running app and edit it. Changes are written to your code.',
+          start: 'Start Feega',
+          stop: 'Stop',
+          open: 'Open the editor',
+          mcpTitle: 'Connect the MCP server',
+          mcpBody: 'Let your agents drive Feega. In Orca open Settings, MCP servers, add a custom server and use',
+          orcaDocs: 'Feega in Orca',
+          idle: 'Stopped',
+          starting: 'Starting. The first run downloads Feega, this can take a minute.',
+          running: 'Running',
+          failed: ''
+        },
+        'zh-CN': {
+          intro: '点击正在运行的应用中的任意元素即可编辑，改动会写入代码。',
+          start: '启动 Feega',
+          stop: '停止',
+          open: '打开编辑器',
+          mcpTitle: '连接 MCP 服务器',
+          mcpBody: '要让智能体操作 Feega，请在 Orca 的「设置 → MCP 服务器」中添加自定义服务器，地址填入',
+          orcaDocs: 'Orca 集成指南',
+          idle: '已停止',
+          starting: '正在启动。首次运行需要下载 Feega，可能要等一分钟。',
+          running: '运行中',
+          failed: '操作失败：'
+        }
+      }
+      var LOCALE = /^zh/i.test(navigator.language || '') ? 'zh-CN' : 'en'
+      var TEXT = MESSAGES[LOCALE]
+      document.documentElement.lang = LOCALE
+      document.querySelectorAll('[data-i18n]').forEach(function (el) {
+        el.textContent = TEXT[el.getAttribute('data-i18n')]
+      })      var STATUS = {
+        idle: TEXT.idle,
+        starting: TEXT.starting,
+        running: TEXT.running
       }
 
       var els = {
@@ -107,7 +140,7 @@
       }
 
       function fail(error) {
-        els.error.textContent = error.message
+        els.error.textContent = TEXT.failed + error.message
       }
 
       function request(name) {
