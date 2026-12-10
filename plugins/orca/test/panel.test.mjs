@@ -28,3 +28,9 @@ test('Simplified Chinese strings differ from English', () => {
 test('English stays the default unless the browser language is Chinese', () => {
   assert.match(html, /\/\^zh\/i\.test\(navigator\.language \|\| ''\) \? 'zh-CN' : 'en'/)
 })
+
+test('the panel script parses', () => {
+  for (const [, source] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    assert.doesNotThrow(() => new vm.Script(source))
+  }
+})
